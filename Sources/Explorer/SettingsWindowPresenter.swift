@@ -44,6 +44,11 @@ final class SettingsWindowPresenter: NSObject {
     func openSettingsWindow() {
         show()
     }
+
+    /// 语言切换后只更新标题；勿重建 `NSHostingView`，否则 Picker 二次打开会全屏并崩溃。
+    func updateTitleAfterLanguageChange() {
+        window?.title = L10n.Settings.windowTitle
+    }
 }
 
 @MainActor
@@ -74,7 +79,8 @@ private extension SettingsWindowPresenter {
 
     func installContent(in window: NSWindow) {
         let rootView = SettingsView()
-            .applyInterfaceLanguageEnvironment()
+            // 设置窗保留视图身份，只靠 locale/revision 环境刷新文案。
+            .applyInterfaceLanguageEnvironment(forceRebuildIdentity: false)
             .frame(
                 minWidth: SettingsWindowMetrics.minWidth,
                 minHeight: SettingsWindowMetrics.minHeight

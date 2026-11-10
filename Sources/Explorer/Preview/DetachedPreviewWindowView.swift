@@ -9,6 +9,7 @@ struct DetachedPreviewWindowView: View {
     var initialWindowSize: CGSize? = nil
 
     @ObservedObject private var store = PreviewSessionStore.shared
+    @Environment(\.interfaceLanguageRevision) private var languageRevision
     @Environment(\.dismiss) private var dismiss
 
     private var session: PreviewSession? {
@@ -16,6 +17,7 @@ struct DetachedPreviewWindowView: View {
     }
 
     var body: some View {
+        let _ = languageRevision
         Group {
             if let session {
                 DetachedPreviewWindowContent(

@@ -1,4 +1,5 @@
 import AppKit
+import FileList
 
 /// 强化系统标签栏「当前标签」视觉：macOS 26+ liquid glass 下选中/未选中常几乎无差别。
 /// 通过公开的 `NSGlassEffectView.tintColor` + 标题字重/颜色区分活动标签（无描边）。
@@ -7,10 +8,12 @@ import AppKit
 /// - **禁止**订阅 `NSWindow.didUpdateNotification`：样式写入会触发 update，再 apply 会形成主线程死循环。
 /// - 合并短时多次 `scheduleApply`，避免切标签/resize 风暴时反复 DFS 整棵标题栏视图树。
 /// - 样式未变则跳过写入（`attributedTitle` / layer 变更会再引发 update）。
+/// - 语言切换后短暂压制 apply，避免整树重建时对半残标签按钮写 attributedTitle。
 @MainActor
 enum ExplorerTabBarActiveAppearance {
     private static var didInstall = false
-    private static var applyWorkItem: DispatchWorkItem?
+    private static var applyGeneration = 0
+    private static var suppressUntil = Date.distantPast
     private static var observers: [NSObjectProtocol] = []
     /// 每个 tabGroup 上次应用的活动下标与按钮数；相同则跳过写样式。
     private static var lastAppliedSignatureByGroup: [ObjectIdentifier: AppliedSignature] = [:]
@@ -34,16 +37,28 @@ enum ExplorerTabBarActiveAppearance {
         ]
         observers = names.map { name in
             center.addObserver(forName: name, object: nil, queue: .main) { notification in
-                guard let window = notification.object as? NSWindow,
-                      shouldTrack(window: window) else {
+                guard let window = notification.object as? NSWindow else {
                     return
                 }
-                // 系统可能已重置标签样式；强制重上色。
+                // 通知回调 nonisolated；回主隔离域再读窗口。
                 Task { @MainActor in
+                    guard shouldTrack(window: window) else { return }
+                    // 系统可能已重置标签样式；强制重上色。
                     scheduleApply(forceRestyle: true)
                 }
             }
         }
+        let languageObserver = center.addObserver(
+            forName: ModuleLocalization.languageDidChange,
+            object: nil,
+            queue: .main
+        ) { _ in
+            Task { @MainActor in
+                suppressUntil = Date().addingTimeInterval(0.4)
+                scheduleApply(forceRestyle: true)
+            }
+        }
+        observers.append(languageObserver)
         scheduleApply(forceRestyle: true)
     }
 
@@ -56,14 +71,15 @@ enum ExplorerTabBarActiveAppearance {
         if forceRestyle {
             lastAppliedSignatureByGroup.removeAll(keepingCapacity: true)
         }
-        applyWorkItem?.cancel()
-        let work = DispatchWorkItem {
-            applyWorkItem = nil
+        applyGeneration &+= 1
+        let generation = applyGeneration
+        Task { @MainActor in
+            let remaining = suppressUntil.timeIntervalSinceNow
+            let delay = remaining > 0 ? remaining + 0.016 : 0.016
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard generation == applyGeneration else { return }
             applyToVisibleExplorerWindows()
         }
-        applyWorkItem = work
-        // 合并同一事件循环内的多次 schedule（切标签 / bump revision / resize）。
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: work)
     }
 
     private static func shouldTrack(window: NSWindow) -> Bool {
@@ -133,6 +149,8 @@ enum ExplorerTabBarActiveAppearance {
     }
 
     private static func styleTabButton(_ button: NSView, isActive: Bool) {
+        // 语言切换 / 窗口重建中途视图可能已脱离窗口，写样式会崩。
+        guard button.window != nil, button.superview != nil else { return }
         let fill: NSColor
         let titleColor: NSColor
         let weight: NSFont.Weight

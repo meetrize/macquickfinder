@@ -56,12 +56,13 @@ public enum ModuleLocalization {
         guard previous != language else { return false }
         UserDefaults.standard.set(language.rawValue, forKey: preferenceKey)
         revision &+= 1
-        applyAppleLanguagesOverride()
+        // 故意不在运行时改 AppleLanguages：AppKit 会中途重载本地化，设置窗/主窗易崩溃。
+        // 界面文案走 ModuleLocalization；系统菜单等仍在下次启动时由 applyAppleLanguagesOverride() 对齐。
         NotificationCenter.default.post(name: languageDidChange, object: nil)
         return true
     }
 
-    /// 启动最早阶段调用，使 AppKit 菜单等与偏好一致。
+    /// 启动最早阶段调用，使 AppKit 菜单等与偏好一致。勿在语言切换热路径调用。
     public static func applyAppleLanguagesOverride() {
         if let identifier = currentLanguage.bundleLanguageID {
             UserDefaults.standard.set([identifier, "en"], forKey: "AppleLanguages")

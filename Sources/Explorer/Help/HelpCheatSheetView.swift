@@ -1,7 +1,10 @@
 import SwiftUI
 
 struct HelpCheatSheetView: View {
+    @Environment(\.interfaceLanguageRevision) private var languageRevision
+
     var body: some View {
+        let _ = languageRevision
         GeometryReader { geometry in
             let layout = HelpCheatSheetLayoutEngine.layout(for: geometry.size.width)
 

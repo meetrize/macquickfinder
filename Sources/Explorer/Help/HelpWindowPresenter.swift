@@ -46,7 +46,7 @@ final class HelpWindowPresenter: NSObject {
     private func refreshContent(in window: NSWindow) {
         window.title = L10n.Help.windowTitle
         let rootView = HelpCheatSheetView()
-            .applyInterfaceLanguageEnvironment()
+            .applyInterfaceLanguageEnvironment(forceRebuildIdentity: false)
         let hostingView = NSHostingView(rootView: rootView)
         window.contentView = hostingView
         hostingView.frame = window.contentView?.bounds ?? .zero

@@ -382,6 +382,7 @@ struct ContentView: View {
     private let initialSelectionPath: String?
     private let windowSceneKind: ExplorerWindowSceneKind
 
+    @Environment(\.interfaceLanguageRevision) private var languageRevision
     @Environment(\.openWindow) private var openWindow
     @StateObject private var layout = ExplorerWindowLayoutState()
     @StateObject private var gitStatusStore = GitStatusStore()
@@ -642,6 +643,7 @@ struct ContentView: View {
     }
     
     var body: some View {
+        let _ = languageRevision
         GeometryReader { outer in
             let containerHeight = outer.size.height
             let containerWidth = outer.size.width

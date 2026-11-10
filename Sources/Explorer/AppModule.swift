@@ -691,7 +691,8 @@ struct ExplorerApp: App {
                     )
             }
             .frame(minWidth: 267, minHeight: 200)
-            .applyInterfaceLanguageEnvironment()
+            // 禁止 forceRebuildIdentity：WindowGroup 根上 `.id(revision)` 会关掉主窗（进程仍在）。
+            .applyInterfaceLanguageEnvironment(forceRebuildIdentity: false)
             .background(ExternalFolderOpenBridge())
             .background(ExplorerBrowserWindowSuppressor())
         }
@@ -716,7 +717,7 @@ struct ExplorerApp: App {
                 )
             }
             .frame(minWidth: 267, minHeight: 200)
-            .applyInterfaceLanguageEnvironment()
+            .applyInterfaceLanguageEnvironment(forceRebuildIdentity: false)
             .background(ExternalFolderOpenBridge())
             .background(ExplorerBrowserWindowSuppressor())
         }
@@ -736,7 +737,7 @@ struct ExplorerApp: App {
                     EmptyView()
                 }
             }
-            .applyInterfaceLanguageEnvironment()
+            .applyInterfaceLanguageEnvironment(forceRebuildIdentity: false)
             .background(ExternalFolderOpenBridge())
         }
         .windowStyle(.titleBar)

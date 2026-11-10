@@ -162,6 +162,7 @@ final class FullDiskAccessPromptController: ObservableObject {
 
 struct FullDiskAccessGate<Content: View>: View {
     @ObservedObject private var prompt = FullDiskAccessPromptController.shared
+    @Environment(\.interfaceLanguageRevision) private var languageRevision
     @ViewBuilder private let content: () -> Content
 
     init(@ViewBuilder content: @escaping () -> Content) {
@@ -169,6 +170,7 @@ struct FullDiskAccessGate<Content: View>: View {
     }
 
     var body: some View {
+        let _ = languageRevision
         content()
             .sheet(isPresented: prompt.isPresentedBinding) {
                 FullDiskAccessPromptView()

@@ -130,36 +130,33 @@ private struct FileListSkeletonBlock: View {
 
 private struct FileListShimmerModifier: ViewModifier {
     let delay: Double
-    
-    @State private var phase: CGFloat = -1.2
-    
+    /// 不用 `@State`：部分 Command Line Tools 缺 SwiftUIMacros，宏插件找不到会直接编不过。
+    private let cycleDuration: TimeInterval = 1.15
+
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                GeometryReader { geometry in
-                    LinearGradient(
-                        colors: [
-                            .clear,
-                            Color.white.opacity(0.28),
-                            .clear
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: geometry.size.width * 0.55)
-                    .offset(x: geometry.size.width * phase)
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
+            let elapsed = max(0, context.date.timeIntervalSinceReferenceDate - delay)
+            let progress = elapsed.truncatingRemainder(dividingBy: cycleDuration) / cycleDuration
+            let phase = -1.2 + CGFloat(progress) * 2.4
+
+            content
+                .overlay {
+                    GeometryReader { geometry in
+                        LinearGradient(
+                            colors: [
+                                .clear,
+                                Color.white.opacity(0.28),
+                                .clear
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: geometry.size.width * 0.55)
+                        .offset(x: geometry.size.width * phase)
+                    }
+                    .mask(content)
                 }
-                .mask(content)
-            }
-            .onAppear {
-                withAnimation(
-                    .linear(duration: 1.15)
-                    .repeatForever(autoreverses: false)
-                    .delay(delay)
-                ) {
-                    phase = 1.2
-                }
-            }
+        }
     }
 }
 

@@ -2,11 +2,13 @@ import SwiftUI
 import FileList
 
 struct SettingsView: View {
+    @Environment(\.interfaceLanguageRevision) private var languageRevision
     @State private var selectedTab: SettingsTab = .general
     @State private var previewPrefillExtension: String?
     @State private var showPreviewRuleEditor = false
 
     var body: some View {
+        let _ = languageRevision
         TabView(selection: $selectedTab) {
             GeneralSettingsTab()
                 .tabItem {
