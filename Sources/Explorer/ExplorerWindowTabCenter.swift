@@ -1347,6 +1347,17 @@ final class ExplorerWindowTabCenter: ObservableObject {
         for delay in activationDelays {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self else { return }
+                if delay >= 0.2 {
+                    self.suppressOrderFrontWindowIDs.remove(mergedID)
+                }
+                // Do not take focus back if the user has already chosen another tab.
+                if let group = newTab.tabGroup, group.selectedWindow !== newTab {
+                    return
+                }
+                // The initial activation succeeded; avoid repeatedly disrupting input.
+                if NSApp.isActive && newTab.isKeyWindow {
+                    return
+                }
                 if newTab.tabGroup?.selectedWindow !== newTab {
                     newTab.tabGroup?.selectedWindow = newTab
                 }
@@ -1360,9 +1371,6 @@ final class ExplorerWindowTabCenter: ObservableObject {
                     self.isRevealingMergedTab = true
                     newTab.makeKey()
                     self.isRevealingMergedTab = false
-                }
-                if delay >= 0.2 {
-                    self.suppressOrderFrontWindowIDs.remove(mergedID)
                 }
             }
         }

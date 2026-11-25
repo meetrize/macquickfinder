@@ -330,25 +330,32 @@ extension ContentView {
             rescheduleDirectorySizesIfNeeded()
             guard needsListingReconcileOnClaim else { return }
             needsListingReconcileOnClaim = false
-            let cachedMTime = listingDirectoryMTimeAtResign
+            let cachedMTimeTask = listingDirectoryMTimeAtResign
             listingDirectoryMTimeAtResign = nil
             let secondsSinceResign = listingDirectoryResignedAt.map { Date().timeIntervalSince($0) }
             listingDirectoryResignedAt = nil
-            let isNetwork = DirectoryListingOptions.forPath(path).lightweightMetadata
-            let currentMTime = DirectoryMetadataCache.directoryMTime(path: path)
-            guard TabListingReconcilePolicy.shouldReconcileListingOnClaim(
-                cachedMTime: cachedMTime,
-                currentMTime: currentMTime,
-                isNetwork: isNetwork,
-                secondsSinceResign: secondsSinceResign
-            ) else { return }
-            // 对账重载勿清 selection：内容搜索预览依赖选中，清空会拆掉内联 PreviewSession。
-            // 静默对账：不闪 loading，并保留已有尺寸/计数 overlay。
-            loadItems(
-                clearingSelection: false,
-                showsLoadingIndicator: false,
-                preservesMetadataSession: true
-            )
+            let directoryPath = path
+            Task {
+                let metadata = await Task.detached(priority: .utility) {
+                    let isNetwork = DirectoryListingOptions.forPath(directoryPath).lightweightMetadata
+                    let mtime = isNetwork ? nil : DirectoryMetadataCache.directoryMTime(path: directoryPath)
+                    return (isNetwork, mtime)
+                }.value
+                let cachedMTime = metadata.0 ? nil : await cachedMTimeTask?.value
+                guard generation == claimSessionGeneration, ownsSharedDirectorySession,
+                      path == directoryPath else { return }
+                guard TabListingReconcilePolicy.shouldReconcileListingOnClaim(
+                    cachedMTime: cachedMTime,
+                    currentMTime: metadata.1,
+                    isNetwork: metadata.0,
+                    secondsSinceResign: secondsSinceResign
+                ) else { return }
+                loadItems(
+                    clearingSelection: false,
+                    showsLoadingIndicator: false,
+                    preservesMetadataSession: true
+                )
+            }
         }
     }
 
@@ -356,7 +363,10 @@ extension ContentView {
         // 作废尚未执行的 claim，避免失焦窗抢回 FSEvents。
         claimSessionGeneration &+= 1
         needsListingReconcileOnClaim = true
-        listingDirectoryMTimeAtResign = DirectoryMetadataCache.directoryMTime(path: path)
+        let directoryPath = path
+        listingDirectoryMTimeAtResign = Task.detached(priority: .utility) {
+            DirectoryMetadataCache.directoryMTime(path: directoryPath)
+        }
         listingDirectoryResignedAt = Date()
     }
 
@@ -401,7 +411,7 @@ struct ContentView: View {
     @State private var pendingListingReloadAfterLoad = false
     @State private var needsListingReconcileOnClaim = false
     /// resignKey 时目录 contentModificationDate；切回时与当前 mtime 比较以跳过无谓对账。
-    @State private var listingDirectoryMTimeAtResign: Date?
+    @State private var listingDirectoryMTimeAtResign: Task<Date?, Never>?
     /// resignKey 时刻；网络卷宽限期内跳过全量对账，减轻多标签连点卡顿。
     @State private var listingDirectoryResignedAt: Date?
     /// 推迟 claim 的世代令牌：连点标签时只让最终 key 窗执行。
@@ -412,6 +422,7 @@ struct ContentView: View {
     @State private var fileListFocusToken: UInt = 0
     @State private var showHiddenFiles = false
     @State private var loadGeneration: UInt = 0
+    @State private var listingLoadTask: Task<[FileItem], Error>?
     @State private var pathNavigation = PathNavigationHistory()
     @State private var isApplyingHistoryNavigation = false
     @State private var lastRecordedPath: String?
@@ -914,6 +925,8 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
             guard let closingWindow = notification.object as? NSWindow,
                   closingWindow == hostWindow else { return }
+            listingLoadTask?.cancel()
+            listingLoadTask = nil
             PreviewHostWindowRegistry.shared.unregister(hostWindowID: previewHostWindowID)
             PreviewDetachCoordinator.shared.onHostWindowWillClose(hostWindowID: previewHostWindowID)
         }
@@ -2118,6 +2131,8 @@ struct ContentView: View {
         showsLoadingIndicator: Bool = true,
         preservesMetadataSession: Bool = false
     ) {
+        listingLoadTask?.cancel()
+        listingLoadTask = nil
         loadGeneration += 1
         let currentGeneration = loadGeneration
         let currentPath = path
@@ -2157,14 +2172,12 @@ struct ContentView: View {
             if isNetworkListing, !TrashLoader.isTrashPath(currentPath) {
                 var loadedItems: [FileItem] = []
                 do {
-                    loadedItems = try await Task.detached(priority: .userInitiated) {
-                        try DirectoryListingLoader.loadFileItems(
-                            at: currentPath,
-                            showHiddenFiles: shouldShowHiddenFiles,
-                            options: listingOptions,
-                            onEachURL: { _ in try Task.checkCancellation() }
-                        )
-                    }.value
+                    loadedItems = try await loadDirectoryItems(
+                        path: currentPath,
+                        showHiddenFiles: shouldShowHiddenFiles,
+                        options: listingOptions,
+                        generation: currentGeneration
+                    )
                 } catch is CancellationError {
                     return
                 } catch {
@@ -2237,14 +2250,12 @@ struct ContentView: View {
                 loadedItems = await TrashLoader.loadItems(showHiddenFiles: shouldShowHiddenFiles)
             } else {
                 do {
-                    loadedItems = try await Task.detached(priority: .userInitiated) {
-                        try DirectoryListingLoader.loadFileItems(
-                            at: currentPath,
-                            showHiddenFiles: shouldShowHiddenFiles,
-                            options: listingOptions,
-                            onEachURL: { _ in try Task.checkCancellation() }
-                        )
-                    }.value
+                    loadedItems = try await loadDirectoryItems(
+                        path: currentPath,
+                        showHiddenFiles: shouldShowHiddenFiles,
+                        options: listingOptions,
+                        generation: currentGeneration
+                    )
                 } catch is CancellationError {
                     return
                 } catch {
@@ -2299,6 +2310,31 @@ struct ContentView: View {
                 updateGitWorkspaceFSEventsMonitoring(for: currentPath)
             }
         }
+    }
+
+    @MainActor
+    private func loadDirectoryItems(
+        path: String,
+        showHiddenFiles: Bool,
+        options: DirectoryListingOptions,
+        generation: UInt
+    ) async throws -> [FileItem] {
+        guard generation == loadGeneration else { throw CancellationError() }
+        let task = Task.detached(priority: .userInitiated) {
+            try DirectoryListingLoader.loadFileItems(
+                at: path,
+                showHiddenFiles: showHiddenFiles,
+                options: options,
+                onEachURL: { _ in try Task.checkCancellation() }
+            )
+        }
+        listingLoadTask = task
+        defer {
+            if generation == loadGeneration {
+                listingLoadTask = nil
+            }
+        }
+        return try await task.value
     }
 
     /// - Returns: `true` 当列表签名未变（未写 items / 未 bump focusToken）。
