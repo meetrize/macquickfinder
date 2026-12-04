@@ -14,6 +14,8 @@ public final class FileListTableController: FileListContentController {
 
     var mouseDownRow = -1
     var mouseDownHandledByDisclosureToggle = false
+    /// Shift 范围选择的锚点行；普通单击时更新（与缩略图 `selectionAnchorItem` 对齐）。
+    var selectionAnchorRow: Int?
     var dropHighlightRow: Int?
     var hoverHighlightRow: Int?
     var _rowHoverHighlightEnabled = false

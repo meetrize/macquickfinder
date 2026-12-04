@@ -40,6 +40,36 @@ enum FileListInteractionCoordinator {
         return rows
     }
 
+    /// Shift 范围选：锚点行到目标行（含端点）的连续行集合。
+    static func rowIndexesInShiftRange(
+        anchorRow: Int,
+        targetRow: Int,
+        rowCount: Int
+    ) -> IndexSet {
+        guard rowCount > 0 else { return IndexSet() }
+        let clampedAnchor = min(max(anchorRow, 0), rowCount - 1)
+        let clampedTarget = min(max(targetRow, 0), rowCount - 1)
+        let lower = min(clampedAnchor, clampedTarget)
+        let upper = max(clampedAnchor, clampedTarget)
+        return IndexSet(integersIn: lower...upper)
+    }
+
+    /// ⌘ 点击：在现有选中集合上切换单行。
+    static func rowIndexesAfterCommandToggle(
+        current: IndexSet,
+        row: Int,
+        rowCount: Int
+    ) -> IndexSet {
+        guard row >= 0, row < rowCount else { return current }
+        var next = current
+        if next.contains(row) {
+            next.remove(row)
+        } else {
+            next.insert(row)
+        }
+        return next
+    }
+
     /// ESC / 快速搜索退格与输入 / 无选中时 Backspace 后退。
     static func handleQuickSearchKeys(
         event: NSEvent,

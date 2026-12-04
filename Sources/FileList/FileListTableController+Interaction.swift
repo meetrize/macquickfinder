@@ -83,7 +83,12 @@ extension FileListTableController {
             pendingRenameRow = -1
             return
         }
-        if let tableView, row >= 0, row < displayRows.count {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let isModifierSelect = flags.contains(.command) || flags.contains(.shift)
+        if isModifierSelect {
+            // ⌘/⇧ 多选时禁止误触发文件拖或空白框选，避免刚改完的选中被覆盖。
+            mouseDownCanStartFileDrag = false
+        } else if let tableView, row >= 0, row < displayRows.count {
             // 多选且点在已选中行上：整行可拖（与 Finder 一致）；否则仅图标/文件名区可拖。
             let selection = effectiveSelectionIDs()
             let rowID = displayRows[row].id
@@ -103,7 +108,7 @@ extension FileListTableController {
         dragSessionActive = false
         
         // 在行内非图标/文件名文字区按下时，拖动应进入框选而非文件拖拽。
-        if row >= 0, !mouseDownCanStartFileDrag {
+        if !isModifierSelect, row >= 0, !mouseDownCanStartFileDrag {
             blankMouseDownEvent = event
             blankDragSelecting = false
         } else {
@@ -117,9 +122,8 @@ extension FileListTableController {
         guard row >= 0, row < displayRows.count else { return true }
         // 双击第二下时行往往已选中；须走系统 mouseDown 才能触发 doubleAction。
         if event.clickCount >= 2 { return true }
-        let flags = event.modifierFlags
-        if flags.contains(.command) || flags.contains(.shift) { return true }
-        // 普通单击自行处理选中，避免系统 mouseDown 进入框选追踪。
+        // 普通单击与 ⌘/⇧ 均自行处理：自定义 selectRowIndexes 不会更新 NSTableView
+        // 内部 Shift 锚点，依赖 super.mouseDown 会导致 ⇧ 范围选失效。
         return false
     }
     
@@ -127,9 +131,23 @@ extension FileListTableController {
         if mouseDownHandledByDisclosureToggle { return }
         guard let tableView, row >= 0, row < displayRows.count else { return }
         guard event.clickCount == 1 else { return }
-        let flags = event.modifierFlags
-        if flags.contains(.command) || flags.contains(.shift) { return }
-        
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+
+        if flags.contains(.shift) {
+            applyShiftClickSelection(at: row, in: tableView)
+            pendingRenameRow = -1
+            refreshVisibleRowContentClip()
+            return
+        }
+
+        if flags.contains(.command) {
+            toggleCommandClickSelection(at: row, in: tableView)
+            pendingRenameRow = -1
+            refreshVisibleRowContentClip()
+            return
+        }
+
+        selectionAnchorRow = row
         if !tableView.selectedRowIndexes.contains(row) {
             tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
             syncSelectionFromTable()
@@ -140,6 +158,29 @@ extension FileListTableController {
             pendingRenameRow = -1
         }
         refreshVisibleRowContentClip()
+    }
+
+    private func applyShiftClickSelection(at row: Int, in tableView: NSTableView) {
+        let anchor = selectionAnchorRow
+            ?? tableView.selectedRowIndexes.sorted().first
+            ?? row
+        let indexes = FileListInteractionCoordinator.rowIndexesInShiftRange(
+            anchorRow: anchor,
+            targetRow: row,
+            rowCount: displayRows.count
+        )
+        tableView.selectRowIndexes(indexes, byExtendingSelection: false)
+        syncSelectionFromTable()
+    }
+
+    private func toggleCommandClickSelection(at row: Int, in tableView: NSTableView) {
+        let indexes = FileListInteractionCoordinator.rowIndexesAfterCommandToggle(
+            current: tableView.selectedRowIndexes,
+            row: row,
+            rowCount: displayRows.count
+        )
+        tableView.selectRowIndexes(indexes, byExtendingSelection: false)
+        syncSelectionFromTable()
     }
     
     func didHandleMouseDown(_ event: NSEvent, row: Int) {
@@ -182,6 +223,7 @@ extension FileListTableController {
         if hasBindingSelection {
             selectionSet?([])
         }
+        selectionAnchorRow = nil
         refreshVisibleRowContentClip()
     }
     
@@ -205,6 +247,7 @@ extension FileListTableController {
             in: tableView
         )
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
+        selectionAnchorRow = rows.sorted().first
         syncSelectionFromTable()
         refreshVisibleRowContentClip()
         return true
@@ -346,6 +389,7 @@ extension FileListTableController {
         if row >= 0, row < displayRows.count {
             if !tableView.selectedRowIndexes.contains(row) {
                 tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                selectionAnchorRow = row
                 syncSelectionFromTable()
             }
             let clickedRow = displayRows[row]
