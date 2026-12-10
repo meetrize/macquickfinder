@@ -4,6 +4,8 @@ import FileList
 
 struct FileContentView: View {
     @ObservedObject var session: PreviewSession
+    /// 内联右栏传入当前列表选中项：加载身份以此为准，避免 session.file 晚一拍仍显示上一文件。
+    var inlineSelectedItem: FileItem? = nil
     @ObservedObject private var customPreviewStore = CustomPreviewRuleStore.shared
     @ObservedObject private var shortcutSettings = ShortcutSettingsStore.shared
     @AppStorage(AppPreferences.Preview.codeShowLineNumbers)
@@ -13,7 +15,7 @@ struct FileContentView: View {
     @State private var previewTextSelectionActive = false
 
     private var item: FileItem {
-        session.browseTarget
+        inlineSelectedItem ?? session.browseTarget
     }
 
     private var fileExtension: String {
@@ -70,7 +72,8 @@ struct FileContentView: View {
     }
 
     private var contentLoadTaskID: String {
-        "\(session.browseTarget.id)-\(session.archive.reloadToken)-\(Int(customPreviewStore.revision))"
+        let fileID = inlineSelectedItem?.id ?? session.browseTarget.id
+        return "\(fileID)-\(session.archive.reloadToken)-\(Int(customPreviewStore.revision))"
     }
 
     private var imageDisplayMetricsToken: String {
@@ -476,20 +479,42 @@ struct FileContentView: View {
     @MainActor
     private func applyLoadTaskIfNeeded() async {
         let taskID = contentLoadTaskID
+        let targetItem = inlineSelectedItem ?? session.browseTarget
+
+        // 先把 session 对齐到当前选中，杜绝「UI 已是 B、session/内容仍是 A」。
+        if let inlineSelectedItem,
+           session.file.id != inlineSelectedItem.id || session.folderInlineChild != nil {
+            session.replaceInlineFile(inlineSelectedItem)
+        }
 
         if lastAppliedLoadTaskID == taskID {
             // 上次 beginLoadTask 已登记，但任务可能被 cancel 导致永远停在 .loading。
             if case .loading = session.content.loadPhase {
                 lastAppliedLoadTaskID = nil
-            } else {
+            } else if session.contentLoadedItemID == targetItem.id,
+                      session.file.id == targetItem.id {
                 return
+            } else {
+                lastAppliedLoadTaskID = nil
             }
         }
 
         if session.content.loadPhase == .loaded,
            !session.isLoading,
-           session.contentLoadedItemID == session.browseTarget.id {
+           session.contentLoadedItemID == targetItem.id,
+           session.file.id == targetItem.id {
             lastAppliedLoadTaskID = taskID
+            return
+        }
+
+        // 无法预览：同步落态，跳过防抖 / 指针空闲等待。
+        if PreviewLoadDispatch.isUnavailablePreview(
+            file: targetItem,
+            htmlPreviewMode: session.text.htmlMode
+        ) {
+            lastAppliedLoadTaskID = taskID
+            session.resetControls()
+            session.beginLoadTask(customPreviewRevision: Int(customPreviewStore.revision))
             return
         }
 
@@ -500,10 +525,19 @@ struct FileContentView: View {
             }
         }
 
-        if session.browseContext != nil, lastAppliedLoadTaskID != nil {
+        // 连续切换合并加载；解码结果上屏仍可等指针空闲。
+        if lastAppliedLoadTaskID != nil {
             try? await Task.sleep(nanoseconds: PreviewBrowserStripMetrics.switchDebounceMilliseconds * 1_000_000)
             guard !Task.isCancelled else { return }
         }
+        await session.waitUntilFileListPointerIdle()
+        guard !Task.isCancelled else { return }
+        guard contentLoadTaskID == taskID else { return }
+        // 睡醒后再确认仍是同一个选中目标。
+        if let inlineSelectedItem, session.file.id != inlineSelectedItem.id {
+            session.replaceInlineFile(inlineSelectedItem)
+        }
+        guard (inlineSelectedItem?.id ?? session.browseTarget.id) == targetItem.id else { return }
 
         guard lastAppliedLoadTaskID != taskID else { return }
 

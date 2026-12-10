@@ -20,8 +20,10 @@ struct PreviewLoadPayload {
     var fontContent: FontPreviewContent?
     var model3DContent: Model3DPreviewContent?
     var error: String?
+    /// 明确标记「无内容可预览」，与空失败态区分，便于跳过指针空闲等待。
+    var isUnavailableMarker = false
 
-    static let unavailable = PreviewLoadPayload()
+    static let unavailable = PreviewLoadPayload(isUnavailableMarker: true)
 
     static func media(url: URL) -> PreviewLoadPayload {
         PreviewLoadPayload(mediaURL: url)

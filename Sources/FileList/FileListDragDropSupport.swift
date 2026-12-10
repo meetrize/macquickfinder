@@ -65,6 +65,8 @@ enum FileListDragDropSupport {
             startEvent: startEvent,
             source: source
         ) else {
+            // start 失败时必须配对结束，避免 contentInteractionDepth 粘滞抬高。
+            FileListContentInteractionNotifier.notifyDidEnd()
             return nil
         }
         return FileDragSession(session: session, activeDragURLs: activeDragURLs)

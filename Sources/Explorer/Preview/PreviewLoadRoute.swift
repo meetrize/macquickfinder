@@ -34,6 +34,34 @@ struct PreviewLoadDispatchInput: Equatable {
 }
 
 enum PreviewLoadDispatch {
+    /// 按当前自定义规则与扩展名解析路由（内联预览热路径可同步调用）。
+    @MainActor
+    static func resolve(
+        file: FileItem,
+        htmlPreviewMode: HtmlDisplayMode = .preview
+    ) -> PreviewLoadRoute {
+        let ext = file.url.pathExtension.lowercased()
+        let store = CustomPreviewRuleStore.shared
+        return resolve(
+            PreviewLoadDispatchInput(
+                pathExtension: ext,
+                fileName: file.name,
+                isHtmlFile: PreviewTypeClassifier.isHtmlFile(ext),
+                htmlPreviewMode: htmlPreviewMode,
+                overridingMode: store.overridingRule(for: ext)?.mode,
+                supplementalMode: store.activeMode(for: ext)
+            )
+        )
+    }
+
+    @MainActor
+    static func isUnavailablePreview(
+        file: FileItem,
+        htmlPreviewMode: HtmlDisplayMode = .preview
+    ) -> Bool {
+        resolve(file: file, htmlPreviewMode: htmlPreviewMode) == .unavailable
+    }
+
     static func resolve(_ input: PreviewLoadDispatchInput) -> PreviewLoadRoute {
         let ext = input.pathExtension.lowercased()
 

@@ -5,10 +5,11 @@ import FileList
 @MainActor
 final class ExplorerPaneState: ObservableObject {
     let id: ExplorerPaneID
+    /// 选中独立 store：点选不触发本 pane 的 `objectWillChange`，避免副栏整列（含 makeListRows）重建。
+    let selectionStore = ExplorerWindowSessionStore()
 
     @Published var path: String
     @Published var items: [FileItem] = []
-    @Published var selection: Set<FileItem.ID> = []
     @Published var isLoading = false
     @Published var quickSearchText = ""
     @Published var isQuickSearchVisible = false
@@ -31,6 +32,11 @@ final class ExplorerPaneState: ObservableObject {
     var canNavigateBack: Bool { pathNavigation.canGoBack }
     var canNavigateForward: Bool { pathNavigation.canGoForward }
 
+    var selection: Set<FileItem.ID> {
+        get { selectionStore.selection }
+        set { selectionStore.commitSelection(newValue) }
+    }
+
     var selectedItems: [FileItem] {
         FileItem.resolveSelection(ids: selection, from: items)
     }
@@ -41,7 +47,7 @@ final class ExplorerPaneState: ObservableObject {
 
     /// 仅更新路径与历史；调用方需接着 `loadItems(showHiddenFiles:)`。
     func navigateToDirectory(_ targetPath: String) {
-        selection.removeAll()
+        selection = []
         if path != targetPath {
             recordNavigationIfNeeded(to: targetPath)
             path = targetPath
@@ -53,7 +59,7 @@ final class ExplorerPaneState: ObservableObject {
         guard let previous = pathNavigation.goBack(from: path) else { return false }
         isApplyingHistoryNavigation = true
         path = previous
-        selection.removeAll()
+        selection = []
         lastRecordedPath = previous
         isApplyingHistoryNavigation = false
         return true
@@ -64,7 +70,7 @@ final class ExplorerPaneState: ObservableObject {
         guard let next = pathNavigation.goForward(from: path) else { return false }
         isApplyingHistoryNavigation = true
         path = next
-        selection.removeAll()
+        selection = []
         lastRecordedPath = next
         isApplyingHistoryNavigation = false
         return true
@@ -74,7 +80,7 @@ final class ExplorerPaneState: ObservableObject {
         pathNavigation.jump(to: target, from: path)
         isApplyingHistoryNavigation = true
         path = target
-        selection.removeAll()
+        selection = []
         lastRecordedPath = target
         isApplyingHistoryNavigation = false
     }
@@ -107,7 +113,7 @@ final class ExplorerPaneState: ObservableObject {
             isLoading = true
         }
         if clearingSelection {
-            selection.removeAll()
+            selection = []
         }
 
         Task {
@@ -152,7 +158,7 @@ final class ExplorerPaneState: ObservableObject {
     func releaseResources() {
         loadGeneration &+= 1
         items = []
-        selection.removeAll()
+        selection = []
         isLoading = false
         quickSearchText = ""
         isQuickSearchVisible = false

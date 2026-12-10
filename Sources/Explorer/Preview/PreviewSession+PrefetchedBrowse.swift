@@ -24,7 +24,7 @@ extension PreviewSession {
             let maxPixelSize = imagePreviewDisplayMaxPixelSize(for: url)
             let decoded = await ImagePreviewLoader.decodeImage(data: prefetched, maxPixelSize: maxPixelSize)
             guard !Task.isCancelled, browseTarget.id == itemID, let decoded else { return false }
-            applied = applyDecodedImage(
+            applied = await applyDecodedImage(
                 decoded,
                 sourceURL: url,
                 maxPixelSize: maxPixelSize,
@@ -32,7 +32,7 @@ extension PreviewSession {
             )
         } else if resolvesToPDFPreview(extension: ext, customMode: customMode) {
             guard !Task.isCancelled, browseTarget.id == itemID else { return false }
-            applied = applyLoadPayload(PreviewLoadPayload(pdfData: prefetched), expectedItemID: itemID)
+            applied = await applyLoadPayload(PreviewLoadPayload(pdfData: prefetched), expectedItemID: itemID)
         } else {
             return false
         }

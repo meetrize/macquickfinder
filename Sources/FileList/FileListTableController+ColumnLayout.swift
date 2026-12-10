@@ -402,17 +402,7 @@ extension FileListTableController {
             self.schedulePaddingColumnLayout()
         }
 
-        headerRightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) {
-            [weak self] event in
-            guard let self, let tableView = self.tableView,
-                  let headerView = tableView.headerView,
-                  event.window === headerView.window else { return event }
-            let pointInHeader = headerView.convert(event.locationInWindow, from: nil)
-            guard headerView.bounds.contains(pointInHeader) else { return event }
-            let columnID = self.columnID(at: pointInHeader, in: tableView)
-            self.presentHeaderMenu(for: event, clickedColumnID: columnID)
-            return nil
-        }
+        FileListLocalEventMonitors.registerHeaderRightClick(self)
 
         if let scrollView {
             scrollView.contentView.postsBoundsChangedNotifications = true
@@ -460,16 +450,17 @@ extension FileListTableController {
         }
         if let columnResizeObserver {
             NotificationCenter.default.removeObserver(columnResizeObserver)
+            self.columnResizeObserver = nil
         }
         if let columnMoveObserver {
             NotificationCenter.default.removeObserver(columnMoveObserver)
+            self.columnMoveObserver = nil
         }
         if let scrollBoundsObserver {
             NotificationCenter.default.removeObserver(scrollBoundsObserver)
+            self.scrollBoundsObserver = nil
         }
-        if let headerRightClickMonitor {
-            NSEvent.removeMonitor(headerRightClickMonitor)
-        }
+        FileListLocalEventMonitors.unregisterHeaderRightClick(self)
     }
 
     func columnID(at pointInHeader: NSPoint, in tableView: NSTableView) -> FileListColumnID? {

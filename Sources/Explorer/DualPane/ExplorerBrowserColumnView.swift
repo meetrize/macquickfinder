@@ -112,13 +112,11 @@ struct ExplorerBrowserColumnView: View {
         let isNetworkVolume = DirectorySizeVolumeFilter.isNetworkVolume(path: pane.path)
         return FileListView(
             items: pane.items,
-            selection: Binding(
-                get: { pane.selection },
-                set: { newValue in
-                    onActivate()
-                    pane.selection = newValue
-                }
-            ),
+            selectionGet: { pane.selection },
+            selectionSet: { newValue in
+                onActivate()
+                pane.selection = newValue
+            },
             showPreview: showPreview,
             searchText: "",
             isContentSearchActive: false,

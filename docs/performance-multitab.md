@@ -65,6 +65,91 @@ Tahoe liquid glass 下系统 `NSTabBar` 选中/未选中常几乎无差别。`Ex
 - **仅**在 key / resignKey / resize / occlusion 与 `bumpTabBarRevision` 时合并重绘  
 - **禁止**订阅 `didUpdate`（写样式会触发 update，形成主线程死循环）  
 
+## 双标签点选高亮延迟（2026-12）
+
+症状：只要打开 **两个标签**，点击文件要等很久才出现选中高亮（关预览也慢）。
+
+根因：`selectRowIndexes` 同步触发 `selectionDidChange` → `selectionSet` → `ContentView.@State selection`，在 **同一 mouseDown 栈**里重建整棵 Explorer（侧栏/列表行/工具栏/输出栏/右栏）。自定义 `FileListRowView.drawSelection` 要等主线程空出来才画，体感就是「点了半天才高亮」。
+
+修复：
+
+1. `scheduleSelectionSet`：AppKit 先改选中并 `displayIfNeeded`，SwiftUI binding **下一拍**再写  
+2. `pendingSwiftUISelectionIDs`：防止 `updateNSView` 用旧 binding 把高亮冲掉  
+3. 去掉 mouseDown 里重复的同步 `syncSelectionFromTable`（delegate 已处理）  
+4. `refreshVisibleNameLabels` / ContentView `onChange(selection)` 侧栏 Git 再延后  
+
+验收：两标签连点，高亮应跟手；预览/Git 可略滞后。
+
+## Phase A：选中迁出 ContentView 根（2026-12）
+
+目标：多标签下点选不再触发整棵 `ContentView` 重建。
+
+| 机制 | 说明 |
+|------|------|
+| `ExplorerWindowSessionStore` | 每窗口选中真相；`commitSelection` / `primaryPreviewID` |
+| `ExplorerWindowSessionHolder` | ContentView 用 `@State` 持有引用，**不**订阅 `@Published` |
+| Selection Lanes | 右栏显隐 / FileList Binding / Output / 副作用叶子订 store |
+| FileList 粘贴板 | 去掉 `@ObservedObject`，只 `onReceive($cutItemPaths)` |
+
+### Phase B / C（续）：Browser 热路径 + PreviewLane（2026-12）
+
+| 机制 | 说明 |
+|------|------|
+| `FileListView` 闭包选中 | `selectionGet` / `selectionSet`，点选**不再**重建 `makeListRows` |
+| Host 无 `@Binding` selection | `updateNSView` 不因写回 store 触发；listing 指纹未变走 selection-only |
+| `ExplorerFileListExternalSelectionSyncLane` | Reveal / 外部清空时对账 AppKit 选中 |
+| 副栏 `selectionStore` | `ExplorerPaneState` 选中独立 store，点选不刷整列 |
+| `ExplorerRightPanelVisibilityLane` | 不用 `@ObservedObject`；仅 `hasReal` 翻转才挂/卸右栏 |
+| `ExplorerPreviewSelectionLane` | 防抖主文件；多选扩展不拆预览树 |
+| Output / SideEffects | 叶子 `onReceive(epoch)`，不订整棵 ContentView |
+
+### 预览上屏与点选解耦（2026-12）
+
+症状：开着预览点文件 A 后，再点 B 高亮极慢——预览解码/挂树占满主线程。
+
+| 机制 | 说明 |
+|------|------|
+| `showPendingReloadPlaceholder` | 主文件将变时立刻卸旧图/PDF/文本，只留 loading |
+| 列表指针空闲门闩 | `waitUntilFileListPointerIdle`：点选/拖拽中不把解码结果写回 UI |
+| PreviewLane 自适应推迟 | 指针仍活跃则继续延后 commit；防抖 200ms |
+| `clearLoadedContent` 批量刷新 | 抑制嵌套 `objectWillChange` 风暴 |
+
+后续：Phase D TabHibernator。
+
+## 右栏预览与列表操作解耦（2026-12）
+
+症状：打开右侧预览后面板点选 / 多选 / 拖动明显变慢；关掉预览就恢复。
+
+| 根因 | 修复 |
+|------|------|
+| `FilePreviewSessionHost.id(selectedItem.id)` 每次选中拆建整棵预览树 | 去掉宿主 `.id(file)`，按窗口复用 `PreviewSession` |
+| `previewSelection` 与列表 `selection` 同步更新，堵在 mouseDown 同栈 | 主文件变化时防抖 120ms 再提交预览目标；多选主文件不变则立刻同步集合 |
+| `Set.first` 作预览主文件，多选时主文件乱跳 | 按目录列表顺序取首个真实选中项 |
+| 内容搜索 reveal 需要立即对齐 | 收到 reveal 通知时立刻 `commitPreviewSelection`，不走防抖 |
+
+验收：开着预览连点、⌘/⇧ 多选、拖出文件，列表高亮与拖动应接近关预览时的手感；预览内容可略滞后一帧。
+
+## 关标签后仍慢：根因与修复（2026-12）
+
+症状：开多标签后点选/拖动变慢；**关回只剩 1 个标签仍回不到冷启动手感**。
+
+| 根因 | 修复 |
+|------|------|
+| `isInSelectedTabWindow` 在 `window == nil` 时恒为 true，孤儿控制器继续吃元数据/外观刷新 | 仅「尚未挂过 window」的首帧为 true；`prepareForDismantle` 后恒 false |
+| `FileListTableHost` / `ThumbnailHost` 无 `dismantleNSView`，`unregister` 为死代码；闭包可能挂住控制器 | Host 拆除时 `unregister` + `tearDownObservers` + `clearHostBindings` |
+| 每标签一份 `NSEvent.addLocalMonitor` → 点击路径 O(N) | `FileListLocalEventMonitors` 进程级单例，按 window 路由 |
+| 拖拽 `notifyDidBegin` 在 session 失败时不配对 | `beginFileDrag` 失败时 `notifyDidEnd` |
+| 拖拽 ghost 直调 `NSWorkspace.icon`；图标 LRU touch O(n) | 走 `FileListWorkspaceIconCache`；双向链表 O(1) LRU |
+| 进程级缩略图/悬停缓存关标签不回缩 | `TabResourceGovernor`：登记浏览窗 ≤ 1 时 warning 级清理 + 清空悬停缓存 |
+| 关窗未停副栏 FSEvents / 全文搜索 | `ContentView.willClose` 显式 `secondaryFSEventsBridge.stop()` + `contentSearchSession.cancel()` |
+
+### 验收（关标签恢复）
+
+1. Release 安装后冷启动：单标签点选/拖动作基线  
+2. 开 6–10 标签浏览不同目录，点选/拖动  
+3. **关回 1 标签**后再点选/拖动，应接近步骤 1  
+4. Debug：关窗后 `FileListFocusRegistry.allTables.count` 应为 1（双栏为 2），不随「曾打开过的标签」累积  
+
 ## 后续可选
 
 - `DirectoryMetadataOverlay` 按窗口/会话隔离（彻底消除跨标签 size 串扰）  

@@ -57,10 +57,12 @@ struct FilePreviewSessionHost: View {
         self.onOpenTerminalAtPath = onOpenTerminalAtPath
         self.detachCoordinator = detachCoordinator
         _detachPlacement = State(initialValue: detachCoordinator.placement)
-        let session = PreviewSessionStore.shared.existingInlineSession(
-            hostWindowID: hostWindowID,
-            fileID: selectedItem.id
-        ) ?? PreviewSession(hostWindowID: hostWindowID, file: selectedItem)
+        // 按窗口复用内联会话，避免每次选中新建 PreviewSession + 拆掉旧树。
+        let session = PreviewSessionStore.shared.existingInlineSession(hostWindowID: hostWindowID)
+            ?? PreviewSession(hostWindowID: hostWindowID, file: selectedItem)
+        if session.file.id != selectedItem.id {
+            session.replaceInlineFile(selectedItem)
+        }
         _session = StateObject(wrappedValue: session)
         PreviewSessionStore.shared.register(session)
     }
@@ -77,7 +79,8 @@ struct FilePreviewSessionHost: View {
         VStack(spacing: 0) {
             PreviewChromeView(
                 session: session,
-                title: session.previewContentItem?.name ?? selectedItem.name,
+                // 标题跟列表选中走；session 尚未 replace 时也显示当前文件名。
+                title: selectedItem.name,
                 titleMaxWidth: previewToolbarTitleMaxWidth,
                 isContentCollapsed: layout.isPreviewContentCollapsed,
                 placement: .inlinePanel,
@@ -123,7 +126,16 @@ struct FilePreviewSessionHost: View {
             applyContentSearchReveal()
         }
         .onChange(of: selectedItem.id) { _ in
+            // 选中变化时立刻对齐 session，避免子视图首帧仍用上一文件内容。
+            if session.file.id != selectedItem.id || session.folderInlineChild != nil {
+                session.replaceInlineFile(selectedItem)
+            }
             applyContentSearchReveal()
+        }
+        .task(id: selectedItem.id) {
+            if session.file.id != selectedItem.id || session.folderInlineChild != nil {
+                session.replaceInlineFile(selectedItem)
+            }
         }
         .onChange(of: previewFolderContents) { enabled in
             if !enabled {
@@ -160,7 +172,8 @@ struct FilePreviewSessionHost: View {
     @ViewBuilder
     private var inlinePreviewContent: some View {
         if let folderInlineChild = session.folderInlineChild {
-            FileContentView(session: session)
+            // 仅文件夹子项预览需要独立身份；普通选中切换靠 selectedItem + .task(id:)。
+            FileContentView(session: session, inlineSelectedItem: folderInlineChild)
                 .id(folderInlineChild.id)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if selectedItem.isDirectory {
@@ -176,11 +189,9 @@ struct FilePreviewSessionHost: View {
                 onPreviewChild: { session.folderInlineChild = $0 },
                 onOpenChild: onOpenItem
             )
-            .id(selectedItem.id)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            FileContentView(session: session)
-                .id(selectedItem.id)
+            FileContentView(session: session, inlineSelectedItem: selectedItem)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

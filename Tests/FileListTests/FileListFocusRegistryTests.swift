@@ -41,4 +41,25 @@ final class FileListFocusRegistryTests: XCTestCase {
         XCTAssertEqual(seen, 1)
         FileListFocusRegistry.unregister(table)
     }
+
+    func testPrepareForDismantleUnregistersAndStopsSelectedTabWork() {
+        let table = FileListTableController()
+        XCTAssertTrue(FileListFocusRegistry.allTables.contains { $0 === table })
+        table.prepareForDismantle()
+        XCTAssertFalse(FileListFocusRegistry.allTables.contains { $0 === table })
+        XCTAssertFalse(table.isInSelectedTabWindow)
+
+        var seen = 0
+        FileListFocusRegistry.forEachSelectedTabTable { controller in
+            if controller === table { seen += 1 }
+        }
+        XCTAssertEqual(seen, 0)
+    }
+
+    func testPrepareForDismantleIsIdempotent() {
+        let table = FileListTableController()
+        table.prepareForDismantle()
+        table.prepareForDismantle()
+        XCTAssertFalse(FileListFocusRegistry.allTables.contains { $0 === table })
+    }
 }

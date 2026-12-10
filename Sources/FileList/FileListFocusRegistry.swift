@@ -80,6 +80,11 @@ public enum FileListFocusRegistry {
         }
     }
 
+    /// 主动清理已释放控制器的弱引用槽（关标签回收时调用）。
+    public static func pruneStaleEntries() {
+        prune()
+    }
+
     public static func claimActive(_ controller: FileListTableController) {
         if !tableBoxes.contains(where: { $0.value === controller }) {
             tableBoxes.append(WeakTableBox(controller))
@@ -119,6 +124,17 @@ public enum FileListFocusRegistry {
         for thumbnail in allThumbnails where thumbnail.isInSelectedTabWindow {
             body(thumbnail)
         }
+    }
+
+    /// 选中标签内列表是否仍在鼠标点选/框选/拖拽中。预览上屏应避开这段时间。
+    public static var isAnySelectedTabListPointerActive: Bool {
+        for table in allTables where table.isInSelectedTabWindow {
+            if table.isUserPointerActive { return true }
+        }
+        for thumbnail in allThumbnails where thumbnail.isInSelectedTabWindow {
+            if thumbnail.isUserPointerActive { return true }
+        }
+        return false
     }
 
     // MARK: - Private

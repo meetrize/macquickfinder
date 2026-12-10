@@ -48,8 +48,9 @@ extension FileListThumbnailController {
 
         selectionAnchorItem = item
         if !collectionView.selectionIndexPaths.contains(indexPath) {
+            // 赋值会走 didSelect/didDeselect → syncSelectionFromCollection（已异步）。
             collectionView.selectionIndexPaths = [indexPath]
-            syncSelectionFromCollection()
+            syncSelectionFromCollection(immediate: false)
         } else if shouldBeginRenameOnMouseUp(indexPath: indexPath, pointInCollection: collectionView.convert(event.locationInWindow, from: nil)) {
             pendingRenameIndexPath = indexPath
         }
@@ -66,7 +67,7 @@ extension FileListThumbnailController {
             itemCount: displayRows.count
         )
         collectionView.selectionIndexPaths = indexPaths
-        syncSelectionFromCollection()
+        syncSelectionFromCollection(immediate: false)
     }
 
     private func toggleCommandClickSelection(at indexPath: IndexPath, in collectionView: NSCollectionView) {
@@ -77,7 +78,7 @@ extension FileListThumbnailController {
             selection.insert(indexPath)
         }
         collectionView.selectionIndexPaths = selection
-        syncSelectionFromCollection()
+        syncSelectionFromCollection(immediate: false)
     }
     
     func didHandleItemMouseDown(_ event: NSEvent) {
@@ -138,7 +139,7 @@ extension FileListThumbnailController {
         
         collectionView.selectionIndexPaths = []
         selectionAnchorItem = nil
-        selectionSet?([])
+        scheduleSelectionSet([])
         refreshVisibleItemAppearance()
     }
     

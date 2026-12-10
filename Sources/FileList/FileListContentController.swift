@@ -8,12 +8,16 @@ public class FileListContentController: NSObject {
     var displayRows: [FileListRow] = []
     var selectionGet: (() -> Set<String>)?
     var selectionSet: ((Set<String>) -> Void)?
+    /// AppKit 已改选中、尚未写回 SwiftUI 的集合。避免 updateNSView 用旧 binding 把高亮打回。
+    var pendingSwiftUISelectionIDs: Set<String>?
+    private var pendingSelectionSyncWorkItem: DispatchWorkItem?
     weak var preferencesStore: FileListPreferencesStore?
     var interaction = FileListTableInteraction()
 
     var lastSearchText = ""
     var lastQuickSearchText = ""
     var lastListingSignatureHash = 0
+    var lastAppliedSort: FileListSortState?
 
     let renameCoordinator = FileListRenameCoordinator()
     let dragThreshold = FileListInteractionCoordinator.dragThreshold
@@ -91,6 +95,74 @@ public class FileListContentController: NSObject {
         self.preferencesStore = preferencesStore
     }
 
+    /// listing / 搜索 / 排序未变时可供 Host 走轻量路径（只重绑 selection / interaction）。
+    func isListingFingerprintUnchanged(
+        rows: [FileListRow],
+        interaction: FileListTableInteraction,
+        sort: FileListSortState
+    ) -> Bool {
+        FileListListingSignature.hash(for: rows) == lastListingSignatureHash
+            && interaction.searchText == lastSearchText
+            && interaction.quickSearchText == lastQuickSearchText
+            && lastAppliedSort == sort
+            && !sourceRows.isEmpty
+    }
+
+    /// 宿主 dismantle / 关标签时断开对 SwiftUI 闭包的强引用，避免控制器滞留。
+    func clearHostBindings() {
+        pendingSelectionSyncWorkItem?.cancel()
+        pendingSelectionSyncWorkItem = nil
+        pendingSwiftUISelectionIDs = nil
+        selectionGet = nil
+        selectionSet = nil
+        onOpenRow = nil
+        onVisibleDirectoryPathsChanged = nil
+        onHoverRowChange = nil
+        lastHoverReportedRowID = nil
+        interaction = FileListTableInteraction()
+        preferencesStore = nil
+        directorySizeDisplay = nil
+        directoryItemCountDisplay = nil
+    }
+
+    /// 供 sync-to-view 使用：优先 pending，避免延后写 binding 期间把 AppKit 高亮冲掉。
+    func resolvedBindingSelection() -> Set<String> {
+        pendingSwiftUISelectionIDs ?? selectionGet?() ?? []
+    }
+
+    /// 先让 AppKit 完成本次事件的选中绘制，再异步写 SwiftUI（多标签时 ContentView 整树重建很贵）。
+    func scheduleSelectionSet(_ ids: Set<String>) {
+        pendingSwiftUISelectionIDs = ids
+        pendingSelectionSyncWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingSelectionSyncWorkItem = nil
+            guard let selectionSet = self.selectionSet else {
+                self.pendingSwiftUISelectionIDs = nil
+                return
+            }
+            let current = self.selectionGet?() ?? []
+            if current != ids {
+                selectionSet(ids)
+            }
+            if self.pendingSwiftUISelectionIDs == ids {
+                self.pendingSwiftUISelectionIDs = nil
+            }
+        }
+        pendingSelectionSyncWorkItem = work
+        DispatchQueue.main.async(execute: work)
+    }
+
+    func applySelectionSetNow(_ ids: Set<String>) {
+        pendingSelectionSyncWorkItem?.cancel()
+        pendingSelectionSyncWorkItem = nil
+        pendingSwiftUISelectionIDs = nil
+        guard let selectionSet else { return }
+        if selectionGet?() != ids {
+            selectionSet(ids)
+        }
+    }
+
     func prepareListingUpdate(
         rows: [FileListRow],
         metadataProviders: FileListDirectoryMetadataRefresh.Providers
@@ -122,6 +194,7 @@ public class FileListContentController: NSObject {
         sourceRows = mergedRows
 
         let sort = preferencesStore?.sort ?? FileListSortState.default
+        lastAppliedSort = sort
         let previousDisplayRows = displayRows
         let newDisplay = FileListSortEngine.sorted(mergedRows, by: sort)
         let orderChanged = newDisplay.map(\.id) != previousDisplayRows.map(\.id)

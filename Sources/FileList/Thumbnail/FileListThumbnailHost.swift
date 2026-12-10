@@ -2,10 +2,13 @@ import AppKit
 import SwiftUI
 
 /// 缩略图网格 NSCollectionView 宿主。
+///
+/// 选中用 get/set 闭包而非 `@Binding`，避免点选写回 store 时走全量 listing `updateNSView`。
 public struct FileListThumbnailHost: NSViewRepresentable {
     public let rows: [FileListRow]
     public let interaction: FileListTableInteraction
-    @Binding public var selection: Set<String>
+    public let selectionGet: () -> Set<String>
+    public let selectionSet: (Set<String>) -> Void
     @ObservedObject public var preferencesStore: FileListPreferencesStore
     public let cellSize: CGFloat
     public var onCellSizeChange: ((CGFloat) -> Void)?
@@ -20,7 +23,8 @@ public struct FileListThumbnailHost: NSViewRepresentable {
     public init(
         rows: [FileListRow],
         interaction: FileListTableInteraction,
-        selection: Binding<Set<String>>,
+        selectionGet: @escaping () -> Set<String>,
+        selectionSet: @escaping (Set<String>) -> Void,
         preferencesStore: FileListPreferencesStore,
         cellSize: CGFloat,
         onCellSizeChange: ((CGFloat) -> Void)? = nil,
@@ -34,7 +38,8 @@ public struct FileListThumbnailHost: NSViewRepresentable {
     ) {
         self.rows = rows
         self.interaction = interaction
-        _selection = selection
+        self.selectionGet = selectionGet
+        self.selectionSet = selectionSet
         self.preferencesStore = preferencesStore
         self.cellSize = cellSize
         self.onCellSizeChange = onCellSizeChange
@@ -75,8 +80,8 @@ public struct FileListThumbnailHost: NSViewRepresentable {
         controller.update(
             rows: rows,
             interaction: interaction,
-            selectionGet: { selection },
-            selectionSet: { selection = $0 },
+            selectionGet: selectionGet,
+            selectionSet: selectionSet,
             preferencesStore: preferencesStore,
             cellSize: cellSize,
             preferWorkspaceIcons: preferWorkspaceIcons,
@@ -84,5 +89,9 @@ public struct FileListThumbnailHost: NSViewRepresentable {
         )
         controller.refreshDirectorySizeColumnIfNeeded(directorySizeProvider)
         controller.refreshDirectoryItemCountColumnIfNeeded(directoryItemCountProvider)
+    }
+
+    public static func dismantleNSView(_ nsView: NSScrollView, coordinator: FileListThumbnailController) {
+        coordinator.prepareForDismantle()
     }
 }

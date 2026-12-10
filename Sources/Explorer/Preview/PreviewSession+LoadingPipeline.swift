@@ -27,10 +27,10 @@ extension PreviewSession {
             await loadBuiltInImage(url: url, itemID: itemID)
         case .builtInQuickLookImage:
             guard !Task.isCancelled else { return }
-            applyLoadPayload(.office(url: url), expectedItemID: itemID)
+            await applyLoadPayload(.office(url: url), expectedItemID: itemID)
         case .builtInMedia:
             guard !Task.isCancelled else { return }
-            applyLoadPayload(.media(url: url), expectedItemID: itemID)
+            await applyLoadPayload(.media(url: url), expectedItemID: itemID)
         case .docx:
             await loadDOCXPreview(url: url, itemID: itemID)
         case .doc:
@@ -51,7 +51,7 @@ extension PreviewSession {
             await loadModel3DPreview(url: url, itemID: itemID)
         case .builtInOffice:
             guard !Task.isCancelled else { return }
-            applyLoadPayload(.office(url: url), expectedItemID: itemID)
+            await applyLoadPayload(.office(url: url), expectedItemID: itemID)
         case .builtInPDF:
             await loadBuiltInPDF(url: url, itemID: itemID)
         case .archive:
@@ -62,7 +62,7 @@ extension PreviewSession {
             await loadCustomPreview(mode: mode, url: url, itemID: itemID)
         case .unavailable:
             guard !Task.isCancelled else { return }
-            applyLoadPayload(.unavailable, expectedItemID: itemID)
+            commitUnavailablePreview(expectedItemID: itemID)
         }
     }
 
@@ -70,7 +70,7 @@ extension PreviewSession {
         let maxPixelSize = imagePreviewDisplayMaxPixelSize(for: url)
         if let prefetched = browseContentPrefetcher.consume(for: itemID) {
             guard !Task.isCancelled else { return }
-            applyLoadPayload(
+            await applyLoadPayload(
                 PreviewLoadPayload(imageData: prefetched, imageMaxPixelSize: maxPixelSize),
                 expectedItemID: itemID
             )
@@ -87,14 +87,14 @@ extension PreviewSession {
                 }
                 return "Unable to decode image format"
             }()
-            applyLoadPayload(.failure(errorMessage), expectedItemID: itemID)
+            await applyLoadPayload(.failure(errorMessage), expectedItemID: itemID)
             scheduleBrowseContentPrefetch(
                 settleDelayMilliseconds: PreviewBrowserStripMetrics.contentPrefetchImmediateDelay
             )
             return
         }
         guard !Task.isCancelled else { return }
-        _ = applyDecodedImage(
+        _ = await applyDecodedImage(
             decodedImage,
             sourceURL: url,
             maxPixelSize: maxPixelSize,
@@ -108,7 +108,7 @@ extension PreviewSession {
     private func loadBuiltInPDF(url: URL, itemID: String) async {
         if let prefetched = browseContentPrefetcher.consume(for: itemID) {
             guard !Task.isCancelled else { return }
-            applyLoadPayload(PreviewLoadPayload(pdfData: prefetched), expectedItemID: itemID)
+            await applyLoadPayload(PreviewLoadPayload(pdfData: prefetched), expectedItemID: itemID)
             scheduleBrowseContentPrefetch(
                 settleDelayMilliseconds: PreviewBrowserStripMetrics.contentPrefetchImmediateDelay
             )
@@ -117,9 +117,9 @@ extension PreviewSession {
         let pdfData = await PreviewContentLoader.loadMappedData(from: url)
         guard !Task.isCancelled else { return }
         if let pdfData {
-            applyLoadPayload(PreviewLoadPayload(pdfData: pdfData), expectedItemID: itemID)
+            await applyLoadPayload(PreviewLoadPayload(pdfData: pdfData), expectedItemID: itemID)
         } else {
-            applyLoadPayload(.failure("Unable to load PDF document"), expectedItemID: itemID)
+            await applyLoadPayload(.failure("Unable to load PDF document"), expectedItemID: itemID)
         }
         scheduleBrowseContentPrefetch(
             settleDelayMilliseconds: PreviewBrowserStripMetrics.contentPrefetchImmediateDelay
@@ -129,10 +129,10 @@ extension PreviewSession {
     private func loadDOCXPreview(url: URL, itemID: String) async {
         guard !Task.isCancelled else { return }
         if let richText = await PreviewContentLoader.loadDOCXRichText(from: url) {
-            applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
+            await applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
             office.wordDocumentMode = .text
         } else {
-            applyLoadPayload(.office(url: url), expectedItemID: itemID)
+            await applyLoadPayload(.office(url: url), expectedItemID: itemID)
             office.wordDocumentMode = .formatted
         }
     }
@@ -140,10 +140,10 @@ extension PreviewSession {
     private func loadDOCPreview(url: URL, itemID: String) async {
         guard !Task.isCancelled else { return }
         if let richText = await PreviewContentLoader.loadDOCRichText(from: url) {
-            applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
+            await applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
             office.wordDocumentMode = .text
         } else {
-            applyLoadPayload(.office(url: url), expectedItemID: itemID)
+            await applyLoadPayload(.office(url: url), expectedItemID: itemID)
             office.wordDocumentMode = .formatted
         }
     }
@@ -151,10 +151,10 @@ extension PreviewSession {
     private func loadRTFPreview(url: URL, itemID: String) async {
         guard !Task.isCancelled else { return }
         if let richText = await PreviewContentLoader.loadRTFRichText(from: url) {
-            applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
+            await applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
             office.wordDocumentMode = .formatted
         } else {
-            applyLoadPayload(.failure("Unable to load RTF document"), expectedItemID: itemID)
+            await applyLoadPayload(.failure("Unable to load RTF document"), expectedItemID: itemID)
         }
     }
 
@@ -164,10 +164,10 @@ extension PreviewSession {
         guard !Task.isCancelled else { return }
         switch result {
         case .success(let package):
-            applyLoadPayload(.epub(package), expectedItemID: itemID)
+            await applyLoadPayload(.epub(package), expectedItemID: itemID)
             epub.currentChapterIndex = 0
         case .failure(let error):
-            applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
+            await applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
         }
     }
 
@@ -177,9 +177,9 @@ extension PreviewSession {
         guard !Task.isCancelled else { return }
         switch result {
         case .success(let content):
-            applyLoadPayload(.eml(content), expectedItemID: itemID)
+            await applyLoadPayload(.eml(content), expectedItemID: itemID)
         case .failure(let error):
-            applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
+            await applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
         }
     }
 
@@ -189,9 +189,9 @@ extension PreviewSession {
         guard !Task.isCancelled else { return }
         switch result {
         case .success(let content):
-            applyLoadPayload(.font(content), expectedItemID: itemID)
+            await applyLoadPayload(.font(content), expectedItemID: itemID)
         case .failure(let error):
-            applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
+            await applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
         }
     }
 
@@ -201,19 +201,19 @@ extension PreviewSession {
         guard !Task.isCancelled else { return }
         switch result {
         case .success(let content):
-            applyLoadPayload(.model3D(content), expectedItemID: itemID)
+            await applyLoadPayload(.model3D(content), expectedItemID: itemID)
         case .failure(let error):
-            applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
+            await applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
         }
     }
 
     private func loadSpreadsheetPreview(url: URL, itemID: String) async {
         guard !Task.isCancelled else { return }
         if let text = await PreviewContentLoader.loadSpreadsheetText(from: url) {
-            applyLoadPayload(.spreadsheetText(text, officeURL: url), expectedItemID: itemID)
+            await applyLoadPayload(.spreadsheetText(text, officeURL: url), expectedItemID: itemID)
             office.spreadsheetMode = .text
         } else {
-            applyLoadPayload(.office(url: url), expectedItemID: itemID)
+            await applyLoadPayload(.office(url: url), expectedItemID: itemID)
             office.spreadsheetMode = .quickLook
         }
     }
@@ -222,12 +222,12 @@ extension PreviewSession {
         guard !Task.isCancelled else { return }
         do {
             let loadedText = try await PreviewContentLoader.loadText(from: url)
-            applyLoadPayload(.spreadsheetText(loadedText, officeURL: url), expectedItemID: itemID)
+            await applyLoadPayload(.spreadsheetText(loadedText, officeURL: url), expectedItemID: itemID)
             office.spreadsheetMode = .text
         } catch {
             guard !Task.isCancelled else { return }
             if error is CancellationError { return }
-            applyLoadPayload(.office(url: url), expectedItemID: itemID)
+            await applyLoadPayload(.office(url: url), expectedItemID: itemID)
             office.spreadsheetMode = .quickLook
         }
     }
@@ -240,7 +240,7 @@ extension PreviewSession {
     private func loadBuiltInText(url: URL, itemID: String, deferSourceLoad: Bool) async {
         if deferSourceLoad {
             guard !Task.isCancelled else { return }
-            applyLoadPayload(.unavailable, expectedItemID: itemID)
+            await applyLoadPayload(.unavailable, expectedItemID: itemID)
             scheduleDeferredTextLoad(from: url, itemID: itemID)
             return
         }
@@ -248,11 +248,11 @@ extension PreviewSession {
         do {
             let loadedText = try await PreviewContentLoader.loadText(from: url)
             guard !Task.isCancelled else { return }
-            applyLoadPayload(.text(loadedText), expectedItemID: itemID)
+            await applyLoadPayload(.text(loadedText), expectedItemID: itemID)
         } catch {
             guard !Task.isCancelled else { return }
             if error is CancellationError { return }
-            applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
+            await applyLoadPayload(.failure(error.localizedDescription), expectedItemID: itemID)
         }
     }
 }

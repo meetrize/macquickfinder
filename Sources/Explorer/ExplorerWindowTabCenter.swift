@@ -121,6 +121,8 @@ final class ExplorerWindowTabCenter: ObservableObject {
                     self?.windowSceneKinds.removeValue(forKey: id)
                     // 关闭后标签组可能只剩 1 个：等系统更新完再隐藏标签栏。
                     self?.scheduleHideTabBarIfSingleTab(relatedTo: window)
+                    // 关回单标签时回收进程级缓存，恢复接近冷启动的响应。
+                    TabResourceGovernor.recoverIfSingleExplorerTabRemains(excluding: window)
                 }
             },
         ]

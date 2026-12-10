@@ -48,6 +48,10 @@ enum ContentSearchRevealNotification {
         return request
     }
 
+    static func pending(for hostWindowID: UUID) -> ContentSearchRevealRequest? {
+        pendingByHost[hostWindowID]
+    }
+
     static func clearPending(for hostWindowID: UUID) {
         pendingByHost.removeValue(forKey: hostWindowID)
     }

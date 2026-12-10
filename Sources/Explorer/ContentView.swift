@@ -20,7 +20,7 @@ extension ContentView {
             syncSecondaryFSEvents()
             return
         }
-        selection.removeAll()
+        selection = []
         if path != targetPath {
             // 与 onChange(path) 同源：升到祖先时预置选中；onChange 若随后触发会因 pending 已有而跳过。
             if pendingExternalSelectionPath == nil,
@@ -163,7 +163,7 @@ extension ContentView {
                 into: items,
                 sort: FileListPreferencesStore.shared.sort
             )
-            selection.subtract(removed)
+            sessionStore.subtractFromSelection(removed)
             return
         }
 
@@ -402,7 +402,8 @@ struct ContentView: View {
     private var previewDoubleClickActionRaw = PreviewDoubleClickAction.defaultValue.rawValue
     @State private var path: String
     @State private var items: [FileItem] = []
-    @State private var selection: Set<FileItem.ID> = []
+    /// 选中走 session store；ContentView 用 Holder 持有，避免 `@StateObject`/`@Published` 一点文件整树重建。
+    @State private var sessionHolder = ExplorerWindowSessionHolder()
     @State private var sortOrder: SortOrder = .nameAscending
     private let fileListPreferences = FileListPreferencesStore.shared
     private let directoryMetadataOverlay = DirectoryMetadataOverlay.shared
@@ -553,13 +554,21 @@ struct ContentView: View {
         layout.fileListViewMode
     }
 
+    /// 动作 / 非 body 路径读取选中；**禁止**在 `body` 里依赖此属性驱动大块 UI（改走 SelectionLane）。
+    private var selection: Set<FileItem.ID> {
+        get { sessionHolder.store.selection }
+        nonmutating set { sessionHolder.store.commitSelection(newValue) }
+    }
+
+    private var sessionStore: ExplorerWindowSessionStore { sessionHolder.store }
+
     /// 真实选中（排除 `..` 父目录虚拟项）；auto 模式下决定右侧面板是否生效。
     /// 内容搜索可选中当前列表外的子文件，也必须算真实选中，否则右侧栏不会弹出。
     private var hasRealSelection: Bool {
         if isSecondaryPaneActive {
             return secondaryPane.hasRealSelection
         }
-        return FileItem.hasRealSelection(ids: selection, in: items)
+        return sessionStore.hasRealSelection(in: items)
     }
 
     private var isDualPaneActive: Bool { layout.isDualPaneEnabled }
@@ -711,13 +720,33 @@ struct ContentView: View {
                     HStack(spacing: 0) {
                         explorerMainBrowserArea
 
-                        if layout.isRightPanelEffectivelyVisible(hasSelection: hasRealSelection) {
+                        // 右栏显隐 / 预览选中均在叶子订阅；hasReal 未翻转时不拆建右栏。
+                        ExplorerRightPanelVisibilityLane(
+                            sessionStore: sessionStore,
+                            secondarySelectionStore: secondaryPane.selectionStore,
+                            layout: layout,
+                            useSecondarySelection: isSecondaryPaneActive,
+                            primaryItems: items,
+                            secondaryItems: secondaryPane.items
+                        ) { hasSelection in
                             if deferHeavyRightPanels || deferRightPanelForSelectionReveal {
                                 Color.clear
                                     .frame(width: livePreviewPanelWidth)
                                     .frame(maxHeight: .infinity)
                             } else {
-                                explorerRightPanelColumn(maxPreviewWidth: maxPreviewWidth)
+                                ExplorerPreviewSelectionLane(
+                                    sessionStore: sessionStore,
+                                    secondarySelectionStore: secondaryPane.selectionStore,
+                                    useSecondary: isSecondaryPaneActive,
+                                    items: activeBrowseItems,
+                                    hostWindowID: previewHostWindowID
+                                ) { selectionBinding in
+                                    explorerRightPanelColumn(
+                                        maxPreviewWidth: maxPreviewWidth,
+                                        selection: selectionBinding,
+                                        hasSelection: hasSelection
+                                    )
+                                }
                             }
                         }
                     }
@@ -739,18 +768,17 @@ struct ContentView: View {
                         }
                     }
 
-                    OutputPanelView(
+                    ExplorerOutputSelectionLane(
+                        sessionStore: sessionStore,
+                        secondarySelectionStore: secondaryPane.selectionStore,
                         layout: layout,
+                        useSecondarySelection: isSecondaryPaneActive,
+                        secondaryItems: secondaryPane.items,
+                        primaryItems: activeBrowseItems,
+                        cwd: activeBrowsePath,
+                        showHiddenFiles: showHiddenFiles,
                         containerHeight: containerHeight,
                         maxPanelHeight: outputMaxHeight,
-                        executionContext: OutputExecutionContext(
-                            cwd: activeBrowsePath,
-                            selectedItems: FileItem.resolveSelection(
-                                ids: activeBrowseSelection,
-                                from: activeBrowseItems
-                            ),
-                            showHiddenFiles: showHiddenFiles
-                        ),
                         onNavigateToDirectory: navigateToDirectory
                     )
                     .zIndex(1)
@@ -873,12 +901,22 @@ struct ContentView: View {
             }
             updateGitWorkspaceFSEventsMonitoring()
         }
-        .onChange(of: selection) { _ in
-            scheduleDeferredRightPanelRevealIfNeeded()
-            scheduleGitRefreshIfPanelVisible(cwd: path)
-            updateGitWorkspaceFSEventsMonitoring()
-        }
-        .onChange(of: secondaryPane.selection) { _ in
+        .background(
+            ExplorerSelectionSideEffectsLane(sessionStore: sessionStore) {
+                DispatchQueue.main.async {
+                    scheduleDeferredRightPanelRevealIfNeeded()
+                    scheduleGitRefreshIfPanelVisible(cwd: path)
+                    updateGitWorkspaceFSEventsMonitoring()
+                }
+            }
+        )
+        .background(
+            ExplorerFileListExternalSelectionSyncLane(
+                sessionStore: sessionStore,
+                secondarySelectionStore: secondaryPane.selectionStore
+            )
+        )
+        .onReceive(secondaryPane.selectionStore.$selectionEpoch) { _ in
             scheduleDeferredRightPanelRevealIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: .gitWorkingTreeMayHaveChanged)) { notification in
@@ -927,6 +965,8 @@ struct ContentView: View {
                   closingWindow == hostWindow else { return }
             listingLoadTask?.cancel()
             listingLoadTask = nil
+            secondaryFSEventsBridge.stop()
+            contentSearchSession.cancel()
             PreviewHostWindowRegistry.shared.unregister(hostWindowID: previewHostWindowID)
             PreviewDetachCoordinator.shared.onHostWindowWillClose(hostWindowID: previewHostWindowID)
         }
@@ -1442,8 +1482,8 @@ struct ContentView: View {
             thumbnailCellSize: thumbnailCellSize,
             useIconPreview: useIconPreview,
             hoverPreviewEnabled: hoverPreviewEnabled,
-            rightPanelPreviewVisible: layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showPreview,
-            rightPanelPreviewURL: selectedItems.first(where: { !$0.isParentDirectoryEntry })?.url,
+            rightPanelPreviewVisible: layout.showPreview,
+            rightPanelPreviewURL: nil,
             directoryMetadataOverlay: directoryMetadataOverlay,
             contextActions: secondaryFileContextActions,
             blankMenuActions: secondaryBlankMenuActions,
@@ -2046,7 +2086,11 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func explorerRightPanelColumn(maxPreviewWidth: CGFloat) -> some View {
+    private func explorerRightPanelColumn(
+        maxPreviewWidth: CGFloat,
+        selection: Binding<Set<FileItem.ID>>,
+        hasSelection: Bool
+    ) -> some View {
         HorizontalResizeDivider(
             trailingWidth: $livePreviewPanelWidth,
             minTrailingWidth: minPreviewPanelWidth,
@@ -2056,14 +2100,14 @@ struct ContentView: View {
             }
         )
         .horizontalResizeDividerChrome()
-        
-                RightPanelStackView(
+
+        RightPanelStackView(
             layout: layout,
             gitStatusStore: gitStatusStore,
             hostWindowID: previewHostWindowID,
-            selection: activeSelectionBinding,
+            selection: selection,
             items: activeBrowseItems,
-            hasSelection: hasRealSelection,
+            hasSelection: hasSelection,
             cwd: activeBrowsePath,
             sortOrder: sortOrder,
             showHiddenFiles: showHiddenFiles,
@@ -2080,10 +2124,12 @@ struct ContentView: View {
     }
     
     private var explorerFileListSection: some View {
+        // 闭包读写 store：点选不重建 FileListView / makeListRows。
         let isNetworkVolume = DirectorySizeVolumeFilter.isNetworkVolume(path: path)
         return FileListView(
             items: filteredItems,
-            selection: $selection,
+            selectionGet: { sessionStore.selection },
+            selectionSet: { sessionStore.commitSelection($0) },
             showPreview: $layout.showPreview,
             searchText: searchText,
             isContentSearchActive: isContentSearchActive,
@@ -2101,8 +2147,9 @@ struct ContentView: View {
             preferWorkspaceIconsInThumbnail: isNetworkVolume,
             isLoading: isLoading,
             hoverPreviewEnabled: hoverPreviewEnabled,
-            rightPanelPreviewVisible: layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showPreview,
-            rightPanelPreviewURL: selectedItems.first(where: { !$0.isParentDirectoryEntry })?.url,
+            // 悬停与右栏协调：用 layout 开关近似，避免 body 读 selection。
+            rightPanelPreviewVisible: layout.showPreview,
+            rightPanelPreviewURL: nil,
             onThumbnailCellSizeChange: { layout.thumbnailCellSizeValue = $0 },
             onItemOpen: { item, openInDetachedPreview in
                 openItem(item, openInDetachedPreview: openInDetachedPreview)
@@ -2149,7 +2196,7 @@ struct ContentView: View {
             isLoading = true
         }
         if clearingSelection {
-            selection.removeAll()
+            selection = []
         }
         // 标签静默对账：保留尺寸/计数 overlay，避免切回时徽标闪空。
         if shouldOwnSharedDirectorySession, !preservesMetadataSession {
@@ -2599,7 +2646,7 @@ struct ContentView: View {
     }
     
     private func handleFileListItemsChanged(_ invalidatedPaths: [String]) {
-        selection.removeAll()
+        selection = []
         loadItems(invalidatingPaths: invalidatedPaths)
     }
 
@@ -2613,7 +2660,7 @@ struct ContentView: View {
         guard isHostWindow || !pathsVisibleInList.isEmpty else { return }
 
         let pathsToRefresh = isHostWindow ? event.invalidatedPaths : pathsVisibleInList
-        selection.subtract(pathsToRefresh)
+        sessionStore.subtractFromSelection(Set(pathsToRefresh))
         items.removeAll { pathsToRefresh.contains($0.id) }
         loadItems(invalidatingPaths: pathsToRefresh)
     }
@@ -2828,7 +2875,7 @@ struct ContentView: View {
     private func openItemInSidebarPreview(_ item: FileItem) {
         if item.isDirectory {
             path = item.url.path
-            selection.removeAll()
+            selection = []
             layout.showPreview = true
             return
         }
@@ -3046,7 +3093,7 @@ struct ContentView: View {
             refresh: { loadItems() },
             emptyTrash: {
                 FileOperations.emptyTrash {
-                    selection.removeAll()
+                    selection = []
                     loadItems()
                 }
             },
@@ -3086,7 +3133,7 @@ struct ContentView: View {
             delete: { items in
                 let paths = items.map(\.id)
                 FileOperations.delete(items) {
-                    selection.removeAll()
+                    selection = []
                     loadItems(invalidatingPaths: paths)
                 }
             },
@@ -3107,20 +3154,20 @@ struct ContentView: View {
             canEmptyTrash: TrashLoader.isTrashPath(path) && items.contains { !$0.isParentDirectoryEntry },
             emptyTrash: {
                 FileOperations.emptyTrash {
-                    selection.removeAll()
+                    selection = []
                     loadItems()
                 }
             },
             putBack: { items in
                 FileOperations.putBack(items) {
-                    selection.removeAll()
+                    selection = []
                     loadItems()
                 }
             },
             deleteImmediately: { items in
                 let paths = items.map(\.id)
                 FileOperations.deleteImmediately(items) {
-                    selection.removeAll()
+                    selection = []
                     loadItems(invalidatingPaths: paths)
                 }
             },
@@ -3185,7 +3232,7 @@ struct ContentView: View {
             if FileManager.default.fileExists(atPath: first, isDirectory: &isDirectory),
                isDirectory.boolValue {
                 path = first
-                selection.removeAll()
+                selection = []
                 return
             }
         }
@@ -3203,7 +3250,7 @@ struct ContentView: View {
         if let inlineRenamePath {
             pendingInlineRenamePath = inlineRenamePath
         }
-        selection.removeAll()
+        selection = []
         PasteboardPasteAvailability.shared.refreshNow()
         DirectoryFSEventsMonitor.shared.noteUserInitiatedListingRefresh()
 
@@ -3317,18 +3364,7 @@ struct ContentView: View {
         )
     }
 
-    private var activeSelectionBinding: Binding<Set<FileItem.ID>> {
-        Binding(
-            get: { activeBrowseSelection },
-            set: { newValue in
-                if isSecondaryPaneActive {
-                    secondaryPane.selection = newValue
-                } else {
-                    selection = newValue
-                }
-            }
-        )
-    }
+    // 右栏 selection Binding 改由 ExplorerActiveSelectionBindingLane 提供，避免 ContentView body 订选中。
 
     private func toggleActivePane() {
         guard isDualPaneActive else { return }
@@ -3441,10 +3477,10 @@ struct ContentView: View {
 
     private func reloadActivePaneListing() {
         if isSecondaryPaneActive {
-            secondaryPane.selection.removeAll()
+            secondaryPane.selection = []
             secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
         } else {
-            selection.removeAll()
+            selection = []
             loadItems()
         }
     }
@@ -3623,13 +3659,13 @@ struct ContentView: View {
         actions.openInDetachedPreview = { openItemInSecondaryPane($0, openInDetachedPreview: true) }
         actions.delete = { deleted in
             FileOperations.delete(deleted) {
-                secondaryPane.selection.removeAll()
+                secondaryPane.selection = []
                 secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
             }
         }
         actions.deleteImmediately = { deleted in
             FileOperations.deleteImmediately(deleted) {
-                secondaryPane.selection.removeAll()
+                secondaryPane.selection = []
                 secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
             }
         }
@@ -3640,13 +3676,13 @@ struct ContentView: View {
         }
         actions.emptyTrash = {
             FileOperations.emptyTrash {
-                secondaryPane.selection.removeAll()
+                secondaryPane.selection = []
                 secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
             }
         }
         actions.putBack = { putBackItems in
             FileOperations.putBack(putBackItems) {
-                secondaryPane.selection.removeAll()
+                secondaryPane.selection = []
                 secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
             }
         }
@@ -3717,7 +3753,7 @@ struct ContentView: View {
             },
             emptyTrash: {
                 FileOperations.emptyTrash {
-                    secondaryPane.selection.removeAll()
+                    secondaryPane.selection = []
                     secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
                 }
             }

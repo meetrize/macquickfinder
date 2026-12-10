@@ -17,24 +17,21 @@ struct FilePreviewView: View {
     let onNavigate: (String) -> Void
     let onOpenItem: (FileItem) -> Void
     let onOpenTerminalAtPath: (String) -> Void
-    /// 不用 `@ObservedObject`：invalidate/reveal revision 不应重绘整个预览面板。
+    /// 不用 `@ObservedObject`：仅跟踪 placement，避免其它 revision 重绘预览内容。
     private let detachCoordinator = PreviewDetachCoordinator.shared
     @State private var detachPlacement: PreviewPlacement = PreviewDetachCoordinator.shared.placement
-    @State private var previewSelection: Set<FileItem.ID> = []
+    /// 对账短暂清空 selection 时保留上一份非空选中，避免预览树被拆掉。
+    @State private var lastNonEmptySelection: Set<FileItem.ID> = []
 
     private var resolvedSelection: Set<FileItem.ID> {
-        if previewSelection.isEmpty, !selection.isEmpty {
-            return selection
+        if selection.isEmpty {
+            return lastNonEmptySelection
         }
-        return previewSelection
-    }
-
-    private var selectedItems: [FileItem] {
-        FileItem.resolveSelection(ids: resolvedSelection, from: items)
+        return selection
     }
 
     private var selectedItem: FileItem? {
-        selectedItems.first
+        primaryPreviewItem(from: resolvedSelection)
     }
 
     var body: some View {
@@ -68,6 +65,7 @@ struct FilePreviewView: View {
                         }
                     ))
                 } else {
+                    // 故意不加 `.id(selectedItem.id)`：复用宿主与 PreviewSession，避免每次点击拆建预览树拖慢列表。
                     FilePreviewSessionHost(
                         hostWindowID: hostWindowID,
                         selectedItem: selectedItem,
@@ -84,38 +82,53 @@ struct FilePreviewView: View {
                         onOpenTerminalAtPath: onOpenTerminalAtPath,
                         detachCoordinator: detachCoordinator
                     )
-                    .id(selectedItem.id)
                 }
             } else {
                 FilePreviewEmptyChrome(showPreview: $showPreview, layout: layout)
             }
         }
         .onReceive(detachCoordinator.$placement) { detachPlacement = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: .contentSearchRevealMatch)) { notification in
+            guard let request = ContentSearchRevealNotification.request(from: notification),
+                  request.hostWindowID == hostWindowID else { return }
+            if !selection.isEmpty {
+                lastNonEmptySelection = selection
+            }
+        }
         .onAppear {
             detachPlacement = detachCoordinator.placement
-            previewSelection = selection
+            if !selection.isEmpty {
+                lastNonEmptySelection = selection
+            }
         }
         .onChange(of: directoryPath) { _ in
-            // 换目录时同步清空，避免「空 selection 保留预览」把上个目录文件粘住。
-            previewSelection = selection
+            lastNonEmptySelection = selection
         }
         .onChange(of: selection) { newSelection in
             handleSelectionChange(to: newSelection)
         }
     }
 
+    /// 列表顺序下的首个真实选中项，保证多选扩展时预览主文件稳定。
+    private func primaryPreviewItem(from ids: Set<FileItem.ID>) -> FileItem? {
+        guard !ids.isEmpty else { return nil }
+        for item in items where ids.contains(item.id) && !item.isParentDirectoryEntry {
+            return item
+        }
+        return FileItem.resolveSelection(ids: ids, from: items)
+            .first { !$0.isParentDirectoryEntry }
+    }
+
     private func handleSelectionChange(to newSelection: Set<FileItem.ID>) {
-        guard newSelection != previewSelection else { return }
-        // 失去 key 后对账会 `loadItems` 并短暂 `selection.removeAll()`；若同步清空
-        // previewSelection，内联 PreviewSession 会 onDisappear 被拆掉，预览变空白。
-        // 内容搜索选中子目录文件时，旧逻辑也无法从当前 listing 恢复选中。
+        // 失去 key 后对账会短暂 `selection.removeAll()`；保留 lastNonEmpty，避免预览被拆掉。
         if newSelection.isEmpty {
             return
         }
-        let previousSelection = previewSelection
-        // 无未保存编辑时同步切换，保证内容搜索 reveal 通知打到正确预览宿主。
-        if PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(hostWindowID: hostWindowID) == nil {
-            previewSelection = newSelection
+        let previousSelection = lastNonEmptySelection
+        lastNonEmptySelection = newSelection
+
+        // 未保存文本编辑：确认后再接受新选中（拒绝则写回列表选中）。
+        guard PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(hostWindowID: hostWindowID) != nil else {
             return
         }
         Task { @MainActor in
@@ -124,10 +137,10 @@ struct FilePreviewView: View {
             ) {
                 guard await session.confirmDiscardTextEditsIfNeeded() else {
                     selection = previousSelection
+                    lastNonEmptySelection = previousSelection
                     return
                 }
             }
-            previewSelection = newSelection
         }
     }
 }

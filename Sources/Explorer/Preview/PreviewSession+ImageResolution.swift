@@ -29,6 +29,28 @@ extension PreviewSession {
         sourceURL: URL,
         maxPixelSize: Int?,
         expectedItemID: String
+    ) async -> Bool {
+        await waitUntilFileListPointerIdle()
+        guard !Task.isCancelled, browseTarget.id == expectedItemID else { return false }
+
+        content.image = decodedImage
+        if let fileSize = ImageFileDimensionsReader.pixelSize(for: sourceURL) {
+            image.sourcePixelSize = fileSize
+        } else {
+            image.sourcePixelSize = ImagePreviewTransformApplier.pixelSize(of: decodedImage)
+        }
+        image.decodedMaxPixelSize = maxPixelSize ?? 0
+        content.loadPhase = .loaded
+        contentLoadedItemID = expectedItemID
+        return true
+    }
+
+    @discardableResult
+    func applyDecodedImageNow(
+        _ decodedImage: NSImage,
+        sourceURL: URL,
+        maxPixelSize: Int?,
+        expectedItemID: String
     ) -> Bool {
         guard !Task.isCancelled, browseTarget.id == expectedItemID else { return false }
 
@@ -60,7 +82,7 @@ extension PreviewSession {
             content.loadPhase = .failed("Unable to decode image format")
             return true
         }
-        return applyDecodedImage(
+        return applyDecodedImageNow(
             decoded,
             sourceURL: url,
             maxPixelSize: maxPixelSize,
@@ -75,7 +97,7 @@ extension PreviewSession {
         let itemID = item.id
         guard let fullImage = await ImagePreviewLoader.loadImage(from: url, maxPixelSize: nil) else { return }
         guard !Task.isCancelled, browseTarget.id == itemID else { return }
-        _ = applyDecodedImage(fullImage, sourceURL: url, maxPixelSize: nil, expectedItemID: itemID)
+        _ = await applyDecodedImage(fullImage, sourceURL: url, maxPixelSize: nil, expectedItemID: itemID)
     }
 
     /// 预览区变大时在后台提高解码分辨率，不进入 loading 态、不清空当前图片。
@@ -106,7 +128,7 @@ extension PreviewSession {
 
         guard let decoded = await ImagePreviewLoader.loadImage(from: url, maxPixelSize: desiredMax) else { return }
         guard !Task.isCancelled, browseTarget.id == itemID else { return }
-        _ = applyDecodedImage(
+        _ = await applyDecodedImage(
             decoded,
             sourceURL: url,
             maxPixelSize: desiredMax,

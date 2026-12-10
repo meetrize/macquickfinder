@@ -31,12 +31,19 @@ public final class FileListTableController: FileListContentController {
         useIconPreview: Bool,
         rowHoverHighlight: Bool
     )?
+    /// 是否曾挂到过 NSWindow。关窗后 window 变 nil 时必须当非选中，避免孤儿控制器继续吃刷新。
+    private var hasEverHadWindow = false
+    private var isDismantled = false
 
-    /// 宿主窗是否为当前选中标签；尚未挂上 window 时视为可更新（首帧）。
+    /// 宿主窗是否为当前选中标签；仅「尚未挂过 window 的首帧」视为可更新。
     public var isInSelectedTabWindow: Bool {
+        if isDismantled { return false }
         let window = tableView?.window ?? scrollView?.window
-        guard let window else { return true }
-        return FileListFocusRegistry.isSelectedTabWindow(window)
+        if let window {
+            hasEverHadWindow = true
+            return FileListFocusRegistry.isSelectedTabWindow(window)
+        }
+        return !hasEverHadWindow
     }
 
     var columnResizeObserver: NSObjectProtocol?
@@ -44,7 +51,6 @@ public final class FileListTableController: FileListContentController {
     var scrollBoundsObserver: NSObjectProtocol?
     var memoryPressureObserver: NSObjectProtocol?
     var windowDidBecomeKeyObserver: NSObjectProtocol?
-    var headerRightClickMonitor: Any?
     var widthSaveWorkItem: DispatchWorkItem?
     var paddingAfterResizeWorkItem: DispatchWorkItem?
     var isApplyingColumnLayout = false
@@ -71,8 +77,25 @@ public final class FileListTableController: FileListContentController {
     }
 
     deinit {
-        // unregister 需在 MainActor；deinit 非隔离，仅 tearDown。
+        // unregister 应在 dismantleNSView（主线程）完成；此处仅兜底卸观察者。
         tearDownObservers()
+    }
+
+    /// `NSViewRepresentable.dismantleNSView` 调用：从注册表移除并断开 SwiftUI 绑定。
+    public func prepareForDismantle() {
+        guard !isDismantled else { return }
+        isDismantled = true
+        FileListFocusRegistry.unregister(self)
+        tearDownObservers()
+        clearHostBindings()
+        suspendedInactiveListing = nil
+        deferredRowsWhileRenaming = nil
+        visibleIconPreviewLoadWorkItem?.cancel()
+        visibleIconPreviewLoadWorkItem = nil
+        widthSaveWorkItem?.cancel()
+        widthSaveWorkItem = nil
+        paddingAfterResizeWorkItem?.cancel()
+        paddingAfterResizeWorkItem = nil
     }
 
     // MARK: - Setup
@@ -167,11 +190,11 @@ public final class FileListTableController: FileListContentController {
         syncRowHoverTrackingEnabled()
 
         let structureToken = columnStructureToken(from: preferencesStore.configuration)
-        if structureToken != lastColumnStructureToken {
+        let columnStructureChanged = structureToken != lastColumnStructureToken
+        if columnStructureChanged {
             lastColumnStructureToken = structureToken
             applyColumnLayout(from: preferencesStore.configuration, full: true)
         }
-
         // 内联改名中：不刷新、不自动提交，等用户回车或主动失焦。
         if isRenaming {
             deferredRowsWhileRenaming = rows
@@ -179,6 +202,18 @@ public final class FileListTableController: FileListContentController {
             return
         }
         deferredRowsWhileRenaming = nil
+
+        // Phase B：listing/搜索/排序未变时跳过排序与 reload，只对账选中。
+        if !iconPreviewChanged,
+           !columnStructureChanged,
+           isListingFingerprintUnchanged(
+            rows: rows,
+            interaction: interaction,
+            sort: preferencesStore.sort
+           ) {
+            syncSelectionToTable()
+            return
+        }
 
         let previousDisplayRows = displayRows
         let plan = prepareListingUpdate(
@@ -416,6 +451,7 @@ public final class FileListTableController: FileListContentController {
         // 避免 @Published 同步触发整窗 SwiftUI 重建，拖慢点击响应。
         let previousRows = displayRows
         displayRows = FileListSortEngine.sorted(sourceRows, by: sort)
+        lastAppliedSort = sort
         invalidateRowHoverHighlightState()
         FileListTableAnimations.performWithoutAnimation {
             reloadDataPreservingVisibleRowAnchor(previousRows: previousRows)
@@ -460,17 +496,21 @@ public final class FileListTableController: FileListContentController {
 
     // MARK: - Selection
 
-    func syncSelectionToTable() {
-        guard let tableView, let selectionGet, let selectionSet else { return }
-        let selected = selectionGet()
+    public func syncSelectionToTable() {
+        guard let tableView, selectionGet != nil, selectionSet != nil else { return }
+        let selected = resolvedBindingSelection()
         let tableSelectedIDs = Set(
             tableView.selectedRowIndexes.compactMap { row -> String? in
                 guard row >= 0, row < displayRows.count else { return nil }
                 return displayRows[row].id
             }
         )
+        // AppKit 刚点选、SwiftUI 尚未跟上：以表格为准，不要把高亮冲掉。
+        if let pending = pendingSwiftUISelectionIDs, pending == tableSelectedIDs {
+            return
+        }
         if selected.isEmpty, !tableSelectedIDs.isEmpty {
-            selectionSet(tableSelectedIDs)
+            scheduleSelectionSet(tableSelectedIDs)
             return
         }
         var indexes = IndexSet()
@@ -540,16 +580,20 @@ public final class FileListTableController: FileListContentController {
         tableView.scrollRowToVisible(anchorRow)
     }
 
-    func syncSelectionFromTable() {
-        guard let tableView, let selectionGet, let selectionSet else { return }
+    func syncSelectionFromTable(immediate: Bool = false) {
+        guard let tableView else { return }
         let ids = Set(
             tableView.selectedRowIndexes.compactMap { row -> String? in
                 guard row >= 0, row < displayRows.count else { return nil }
                 return displayRows[row].id
             }
         )
-        if selectionGet() != ids {
-            selectionSet(ids)
+        let current = resolvedBindingSelection()
+        guard current != ids else { return }
+        if immediate {
+            applySelectionSetNow(ids)
+        } else {
+            scheduleSelectionSet(ids)
         }
     }
 }

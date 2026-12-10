@@ -88,6 +88,13 @@ final class PreviewSessionStore: ObservableObject {
         }
     }
 
+    /// 任意内联会话（按窗口），供选中切换时复用，避免 `.id(file)` 拆建。
+    func existingInlineSession(hostWindowID: UUID) -> PreviewSession? {
+        sessions.values.first { session in
+            session.hostWindowID == hostWindowID && !session.location.isDetached
+        }
+    }
+
     func existingInlineSession(hostWindowID: UUID, browseTargetID: FileItem.ID) -> PreviewSession? {
         sessions.values.first { session in
             session.hostWindowID == hostWindowID

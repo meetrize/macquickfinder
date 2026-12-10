@@ -10,7 +10,8 @@ import PDFKit
 final class PreviewSession: ObservableObject, Identifiable {
     let id: PreviewSessionID
     let hostWindowID: UUID
-    let file: FileItem
+    /// 内联预览复用同一会话切换文件时会更新（避免每次选中拆建整棵预览树）。
+    @Published var file: FileItem
 
     @Published var location: PreviewSessionLocation = .inline
     @Published var folderInlineChild: FileItem?
@@ -40,10 +41,14 @@ final class PreviewSession: ObservableObject, Identifiable {
     var imageResolutionUpgradeTask: Task<Void, Never>?
     /// 当前 `content` 所对应的文件 ID；用于避免同一文件重复整页重载。
     @Published var contentLoadedItemID: String?
+    /// 已同步落过「无法预览」的文件 ID，避免 FileContentView 再跑一遍加载任务。
+    var lastAppliedUnavailableItemID: String?
     /// 标签切走时释放了解码内容；切回后需重新 `beginLoadTask`。
     var needsReloadAfterTabSuspend = false
     private var browseContextCancellable: AnyCancellable?
     private var nestedStateCancellables = Set<AnyCancellable>()
+    /// `clearLoadedContent` 批量写嵌套状态时抑制逐字段转发，只发一次 session 级刷新。
+    var suppressNestedObjectWillChange = false
     let browseContentPrefetcher = PreviewBrowserContentPrefetcher()
 
     var isLoading: Bool { content.isLoading }
@@ -100,6 +105,39 @@ final class PreviewSession: ObservableObject, Identifiable {
     /// 切换预览文件或文件夹内联子项时重置工具栏控件。
     func resetControls() {
         PreviewSessionStateReset.resetAllToolbarControls(on: self)
+    }
+
+    /// 内联面板切换选中文件：保留会话对象，仅换目标；加载由 `FileContentView.task` 触发。
+    func replaceInlineFile(_ newFile: FileItem) {
+        let sameID = file.id == newFile.id
+        folderInlineChild = nil
+        file = newFile
+        needsReloadAfterTabSuspend = false
+        if sameID { return }
+        cancelLoad()
+        // 无法预览：同步落「无法预览」态，不走 loading / 防抖空等。
+        if PreviewLoadDispatch.isUnavailablePreview(file: newFile, htmlPreviewMode: text.htmlMode) {
+            commitUnavailablePreview(expectedItemID: newFile.id)
+            return
+        }
+        // 立刻卸掉上一份大图/PDF/文本，避免连点时主线程仍在绘制旧预览。
+        showPendingReloadPlaceholder()
+    }
+
+    /// 预览目标尚未提交（防抖中）时也可先卸内容，把主线程还给列表点选。
+    func showPendingReloadPlaceholder() {
+        cancelLoad()
+        clearLoadedContent()
+        content.loadPhase = .loading
+    }
+
+    /// 同步标记为无法预览（`loadPhase = .loaded` 且无内容 → 显示 CustomPreviewUnavailableView）。
+    func commitUnavailablePreview(expectedItemID: String) {
+        cancelLoad()
+        clearLoadedContent()
+        content.loadPhase = .loaded
+        contentLoadedItemID = expectedItemID
+        lastAppliedUnavailableItemID = expectedItemID
     }
 
     func cancelLoad() {

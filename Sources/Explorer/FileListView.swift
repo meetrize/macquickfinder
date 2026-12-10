@@ -4,7 +4,9 @@ import FileList
 
 struct FileListView: View {
     let items: [FileItem]
-    @Binding var selection: Set<FileItem.ID>
+    /// 闭包读写选中，避免 `@Binding` / ObservedObject 在点选时重建本视图与 `makeListRows`。
+    let selectionGet: () -> Set<FileItem.ID>
+    let selectionSet: (Set<FileItem.ID>) -> Void
     @Binding var showPreview: Bool
     let searchText: String
     let isContentSearchActive: Bool
@@ -37,7 +39,8 @@ struct FileListView: View {
     let onNavigateToDirectory: (String) -> Void
     
     private let preferencesStore = FileListPreferencesStore.shared
-    @ObservedObject private var pasteboardAvailability = PasteboardPasteAvailability.shared
+    /// 不用 `@ObservedObject`：多标签下粘贴板轮询会刷 N 份 FileListView；菜单弹出时按需 refresh。
+    private let pasteboardAvailability = PasteboardPasteAvailability.shared
     @StateObject private var hoverPreviewController = HoverPreviewController()
     @State private var isCurrentDirectoryDropTargeted = false
     @State private var isQuickSearchFieldFocused = false
@@ -183,7 +186,8 @@ struct FileListView: View {
                 expandingDirectoryIDs.removeAll()
             }
         }
-        .onChange(of: pasteboardAvailability.cutItemPaths) { _ in
+        .onReceive(pasteboardAvailability.$cutItemPaths) { _ in
+            // 只订 cut 路径，避免粘贴板其它变化刷整份 FileListView。
             FileListFocusRegistry.forEachSelectedTabTable { $0.refreshCutItemAppearance() }
             FileListFocusRegistry.forEachSelectedTabThumbnail { $0.refreshCutItemAppearance() }
         }
@@ -228,10 +232,8 @@ struct FileListView: View {
         return FileListTableHost(
             rows: listRows,
             interaction: tableInteraction,
-            selection: Binding(
-                get: { selection },
-                set: { selection = $0 }
-            ),
+            selectionGet: selectionGet,
+            selectionSet: selectionSet,
             preferencesStore: preferencesStore,
             onOpenRow: { intent in
                 guard let item = tableRowItems.first(where: { $0.id == intent.row.id }) else { return }
@@ -256,10 +258,8 @@ struct FileListView: View {
         return FileListThumbnailHost(
             rows: listRows,
             interaction: tableInteraction,
-            selection: Binding(
-                get: { selection },
-                set: { selection = $0 }
-            ),
+            selectionGet: selectionGet,
+            selectionSet: selectionSet,
             preferencesStore: preferencesStore,
             cellSize: thumbnailCellSize,
             onCellSizeChange: onThumbnailCellSizeChange,
@@ -290,16 +290,17 @@ struct FileListView: View {
             isContentSearchActive: isContentSearchActive,
             blankMenuActions: blankMenuActions,
             onBlankSingleClick: {
-                if !selection.isEmpty {
-                    selection.removeAll()
+                if !selectionGet().isEmpty {
+                    selectionSet([])
                 }
             },
             onBlankDoubleClick: onBlankDoubleClick,
             canDelete: {
-                !selection.isEmpty && !selection.contains(FileItem.parentDirectoryID)
+                let selected = selectionGet()
+                return !selected.isEmpty && !selected.contains(FileItem.parentDirectoryID)
             },
             onDelete: {
-                let deletable = items(for: selection).filter { !$0.isParentDirectoryEntry }
+                let deletable = items(for: selectionGet()).filter { !$0.isParentDirectoryEntry }
                 contextActions.delete(deletable)
             },
             canNavigateBack: { canNavigateBack },
@@ -347,7 +348,7 @@ struct FileListView: View {
                 let oldPath = item.id
                 switch FileOperations.moveItem(item, toNewName: newName) {
                 case .success(let newURL):
-                    selection = [newURL.path]
+                    selectionSet([newURL.path])
                     resetTreeState(keepExpanded: true)
                     onItemsChanged([oldPath])
                     completion(true)
@@ -394,7 +395,7 @@ struct FileListView: View {
                 isCurrentDirectoryDropTargeted = isTargeted
             },
             onSpacePreview: {
-                guard !selection.isEmpty else { return }
+                guard !selectionGet().isEmpty else { return }
                 showPreview = true
             },
             onQuickSearchMatchSelected: { _ in

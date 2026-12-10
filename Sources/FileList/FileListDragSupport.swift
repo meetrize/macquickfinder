@@ -37,7 +37,7 @@ enum FileListDragSupport {
     }
     
     static func makeDragGhost(for path: String, name: String, showLabel: Bool) -> DragGhost {
-        let icon = NSWorkspace.shared.icon(forFile: path)
+        let icon = FileListWorkspaceIconCache.icon(forPath: path)
         let iconDrawSize = NSSize(width: iconSize, height: iconSize)
         icon.size = iconDrawSize
         

@@ -55,6 +55,13 @@ final class HoverPreviewCache {
         }
     }
 
+    /// 关回单标签时清空，帮助恢复冷启动级内存占用。
+    func removeAll() {
+        order.removeAll(keepingCapacity: false)
+        storage.removeAll(keepingCapacity: false)
+        totalCost = 0
+    }
+
     private func trimIfNeeded() {
         while totalCost > HoverPreviewMetrics.cacheBudgetBytes
             || order.count > HoverPreviewMetrics.cacheMaxEntries

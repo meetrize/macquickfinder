@@ -13,7 +13,6 @@ public final class FileListThumbnailController: FileListContentController {
     
     private var cellSize: CGFloat = FileListThumbnailMetrics.defaultCellSize
     
-    private var scrollWheelMonitor: Any?
     private var scrollBoundsObserver: NSObjectProtocol?
     private var memoryPressureObserver: NSObjectProtocol?
     private var windowDidBecomeKeyObserver: NSObjectProtocol?
@@ -42,11 +41,19 @@ public final class FileListThumbnailController: FileListContentController {
         rowHoverHighlight: Bool
     )?
 
-    /// 宿主窗是否为当前选中标签；尚未挂上 window 时视为可更新（首帧）。
+    /// 是否曾挂到过 NSWindow。关窗后 window 变 nil 时必须当非选中，避免孤儿控制器继续吃刷新。
+    private var hasEverHadWindow = false
+    private var isDismantled = false
+
+    /// 宿主窗是否为当前选中标签；仅「尚未挂过 window 的首帧」视为可更新。
     public var isInSelectedTabWindow: Bool {
+        if isDismantled { return false }
         let window = collectionView?.window ?? scrollView?.window
-        guard let window else { return true }
-        return FileListFocusRegistry.isSelectedTabWindow(window)
+        if let window {
+            hasEverHadWindow = true
+            return FileListFocusRegistry.isSelectedTabWindow(window)
+        }
+        return !hasEverHadWindow
     }
 
     var dropHighlightIndexPath: IndexPath?
@@ -68,6 +75,23 @@ public final class FileListThumbnailController: FileListContentController {
     
     deinit {
         tearDownObservers()
+    }
+
+    /// `NSViewRepresentable.dismantleNSView` 调用：从注册表移除并断开 SwiftUI 绑定。
+    public func prepareForDismantle() {
+        guard !isDismantled else { return }
+        isDismantled = true
+        FileListFocusRegistry.unregister(self)
+        tearDownObservers()
+        clearHostBindings()
+        onCellSizeChange = nil
+        suspendedInactiveListing = nil
+        deferredRowsWhileRenaming = nil
+        pendingDisplayRows = nil
+        visibleThumbnailLoadWorkItem?.cancel()
+        visibleThumbnailLoadWorkItem = nil
+        pendingCollectionUpdateWorkItem?.cancel()
+        pendingCollectionUpdateWorkItem = nil
     }
     
     // MARK: - Setup
@@ -164,6 +188,18 @@ public final class FileListThumbnailController: FileListContentController {
             return
         }
         deferredRowsWhileRenaming = nil
+
+        // Phase B：listing/搜索/排序未变时跳过集合 reload，只对账选中。
+        if !preferIconsChanged,
+           !cellSizeChanged,
+           isListingFingerprintUnchanged(
+            rows: rows,
+            interaction: interaction,
+            sort: preferencesStore.sort
+           ) {
+            syncSelectionToCollection()
+            return
+        }
         
         let plan = prepareListingUpdate(
             rows: rows,
@@ -598,16 +634,19 @@ public final class FileListThumbnailController: FileListContentController {
     // MARK: - Selection
     
     private func syncSelectionIndexPathsOnly() {
-        guard let collectionView, let selectionGet, let selectionSet else { return }
-        let selected = selectionGet()
+        guard let collectionView, selectionGet != nil, selectionSet != nil else { return }
+        let selected = resolvedBindingSelection()
         let collectionSelectedIDs = Set(
             collectionView.selectionIndexPaths.compactMap { indexPath -> String? in
                 guard indexPath.item >= 0, indexPath.item < displayRows.count else { return nil }
                 return displayRows[indexPath.item].id
             }
         )
+        if let pending = pendingSwiftUISelectionIDs, pending == collectionSelectedIDs {
+            return
+        }
         if selected.isEmpty, !collectionSelectedIDs.isEmpty {
-            selectionSet(collectionSelectedIDs)
+            scheduleSelectionSet(collectionSelectedIDs)
             return
         }
         
@@ -620,24 +659,31 @@ public final class FileListThumbnailController: FileListContentController {
         }
     }
     
-    func syncSelectionToCollection() {
+    public func syncSelectionToCollection() {
         syncSelectionIndexPathsOnly()
         refreshVisibleItemAppearance()
     }
     
-    func syncSelectionFromCollection() {
-        guard let collectionView, let selectionGet, let selectionSet else { return }
+    func syncSelectionFromCollection(immediate: Bool = false) {
+        guard let collectionView else { return }
         let ids = Set(
             collectionView.selectionIndexPaths.compactMap { indexPath -> String? in
                 guard indexPath.item >= 0, indexPath.item < displayRows.count else { return nil }
                 return displayRows[indexPath.item].id
             }
         )
-        if selectionGet() != ids {
-            selectionSet(ids)
+        let current = resolvedBindingSelection()
+        if current != ids {
+            if immediate {
+                applySelectionSetNow(ids)
+            } else {
+                scheduleSelectionSet(ids)
+            }
         }
         recordRenameSelectionTimestamps()
-        refreshVisibleItemAppearance()
+        DispatchQueue.main.async { [weak self] in
+            self?.refreshVisibleItemAppearance()
+        }
     }
     
     override func applyQuickSearchMatchFocus(at row: Int) {
@@ -721,31 +767,35 @@ public final class FileListThumbnailController: FileListContentController {
     }
     
     // MARK: - Observers
+
+    /// 进程级 ⌘-scroll monitor 回调；已处理返回 `true`（吞掉事件）。
+    func handleCommandScrollWheelMonitorEvent(_ event: NSEvent) -> Bool {
+        guard !isDismantled, let collectionView else { return false }
+        guard event.window === collectionView.window else { return false }
+        guard collectionView.window?.firstResponder === collectionView else { return false }
+        guard event.modifierFlags.contains(.command) else { return false }
+
+        let delta = event.scrollingDeltaY
+        guard abs(delta) > 0.5 else { return false }
+        let direction: CGFloat = delta > 0 ? 1 : -1
+        let next = FileListThumbnailMetrics.steppedCellSize(
+            from: cellSize + direction * FileListThumbnailMetrics.cellSizeStep
+        )
+        guard next != cellSize else { return false }
+        cellSize = next
+        thumbnailGenerator.cancelInFlightRequests()
+        applyGridLayout(to: collectionView, cellSize: next)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.onCellSizeChange?(next)
+            self.pendingCollectionReloadFull = true
+            self.scheduleCollectionReload()
+        }
+        return true
+    }
     
     private func installObservers() {
-        scrollWheelMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self, let collectionView = self.collectionView else { return event }
-            guard event.window === collectionView.window else { return event }
-            guard collectionView.window?.firstResponder === collectionView else { return event }
-            guard event.modifierFlags.contains(.command) else { return event }
-            
-            let delta = event.scrollingDeltaY
-            guard abs(delta) > 0.5 else { return event }
-            let direction: CGFloat = delta > 0 ? 1 : -1
-            let next = FileListThumbnailMetrics.steppedCellSize(
-                from: self.cellSize + direction * FileListThumbnailMetrics.cellSizeStep
-            )
-            guard next != self.cellSize else { return event }
-            self.cellSize = next
-            self.thumbnailGenerator.cancelInFlightRequests()
-            self.applyGridLayout(to: collectionView, cellSize: next)
-            DispatchQueue.main.async {
-                self.onCellSizeChange?(next)
-                self.pendingCollectionReloadFull = true
-                self.scheduleCollectionReload()
-            }
-            return nil
-        }
+        FileListLocalEventMonitors.registerThumbnailScrollWheel(self)
         
         if let scrollView {
             scrollBoundsObserver = NotificationCenter.default.addObserver(
@@ -782,7 +832,7 @@ public final class FileListThumbnailController: FileListContentController {
         }
     }
     
-    private func tearDownObservers() {
+    func tearDownObservers() {
         if let memoryPressureObserver {
             NotificationCenter.default.removeObserver(memoryPressureObserver)
             self.memoryPressureObserver = nil
@@ -791,10 +841,7 @@ public final class FileListThumbnailController: FileListContentController {
             NotificationCenter.default.removeObserver(windowDidBecomeKeyObserver)
             self.windowDidBecomeKeyObserver = nil
         }
-        if let scrollWheelMonitor {
-            NSEvent.removeMonitor(scrollWheelMonitor)
-            self.scrollWheelMonitor = nil
-        }
+        FileListLocalEventMonitors.unregisterThumbnailScrollWheel(self)
         if let scrollBoundsObserver {
             NotificationCenter.default.removeObserver(scrollBoundsObserver)
             self.scrollBoundsObserver = nil

@@ -149,8 +149,8 @@ extension FileListTableController {
 
         selectionAnchorRow = row
         if !tableView.selectedRowIndexes.contains(row) {
+            // selectRowIndexes → selectionDidChange 已 scheduleSelectionSet；勿同步再写 SwiftUI。
             tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-            syncSelectionFromTable()
             pendingRenameRow = -1
         } else if shouldBeginRenameOnMouseUp(row: row, pointInTable: tableView.convert(event.locationInWindow, from: nil)) {
             pendingRenameRow = row
@@ -170,7 +170,6 @@ extension FileListTableController {
             rowCount: displayRows.count
         )
         tableView.selectRowIndexes(indexes, byExtendingSelection: false)
-        syncSelectionFromTable()
     }
 
     private func toggleCommandClickSelection(at row: Int, in tableView: NSTableView) {
@@ -180,7 +179,6 @@ extension FileListTableController {
             rowCount: displayRows.count
         )
         tableView.selectRowIndexes(indexes, byExtendingSelection: false)
-        syncSelectionFromTable()
     }
     
     func didHandleMouseDown(_ event: NSEvent, row: Int) {
@@ -219,9 +217,8 @@ extension FileListTableController {
         
         if hasTableSelection {
             tableView.deselectAll(nil)
-        }
-        if hasBindingSelection {
-            selectionSet?([])
+        } else if hasBindingSelection {
+            scheduleSelectionSet([])
         }
         selectionAnchorRow = nil
         refreshVisibleRowContentClip()

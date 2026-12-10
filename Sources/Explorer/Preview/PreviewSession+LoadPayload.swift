@@ -4,10 +4,29 @@ import Foundation
 import PDFKit
 
 extension PreviewSession {
+    /// 将加载结果写入 session；列表点选进行中会先让出主线程。
+    /// 「无法预览」立即提交，不排队等指针空闲。
+    @discardableResult
+    func applyLoadPayload(_ payload: PreviewLoadPayload, expectedItemID: String) async -> Bool {
+        if payload.isUnavailableMarker {
+            guard !Task.isCancelled, browseTarget.id == expectedItemID else { return false }
+            return commitLoadPayload(payload, expectedItemID: expectedItemID)
+        }
+        await waitUntilFileListPointerIdle()
+        guard !Task.isCancelled, browseTarget.id == expectedItemID else { return false }
+        return commitLoadPayload(payload, expectedItemID: expectedItemID)
+    }
+
     /// 将加载结果写入 session；若 item 已切换或任务已取消则返回 false。
     @discardableResult
-    func applyLoadPayload(_ payload: PreviewLoadPayload, expectedItemID: String) -> Bool {
+    func commitLoadPayload(_ payload: PreviewLoadPayload, expectedItemID: String) -> Bool {
         guard !Task.isCancelled, browseTarget.id == expectedItemID else { return false }
+
+        suppressNestedObjectWillChange = true
+        defer {
+            suppressNestedObjectWillChange = false
+            objectWillChange.send()
+        }
 
         if let imageData = payload.imageData {
             let url = browseTarget.url

@@ -515,7 +515,10 @@ extension PreviewSession {
         // 触发 “Publishing changes from within view updates” 并丢失刷新。
         child.objectWillChange
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .sink { [weak self] _ in
+                guard let self, !self.suppressNestedObjectWillChange else { return }
+                self.objectWillChange.send()
+            }
             .store(in: &storage)
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import FileList
 import Foundation
 import PDFKit
 
@@ -13,6 +14,11 @@ extension PreviewSession {
 
     func beginLoadTask(customPreviewRevision: Int) {
         cancelLoad()
+        let target = browseTarget
+        if PreviewLoadDispatch.isUnavailablePreview(file: target, htmlPreviewMode: text.htmlMode) {
+            commitUnavailablePreview(expectedItemID: target.id)
+            return
+        }
         let revision = customPreviewRevision
         prepareForLoad()
         loadTask = Task {
@@ -21,6 +27,7 @@ extension PreviewSession {
     }
 
     func clearLoadedContent() {
+        suppressNestedObjectWillChange = true
         content.textContent = ""
         content.image = nil
         content.pdfDocument = nil
@@ -40,6 +47,21 @@ extension PreviewSession {
         content.model3DContent = nil
         content.loadPhase = .idle
         contentLoadedItemID = nil
+        lastAppliedUnavailableItemID = nil
+        suppressNestedObjectWillChange = false
+        objectWillChange.send()
+    }
+
+    /// 列表仍在点选时，推迟把解码结果挂到 SwiftUI，避免下一击高亮被预览上屏堵住。
+    func waitUntilFileListPointerIdle() async {
+        var spins = 0
+        while FileListFocusRegistry.isAnySelectedTabListPointerActive {
+            spins += 1
+            if spins > 120 { break } // ~2s 兜底，避免异常卡住加载
+            try? await Task.sleep(nanoseconds: PreviewBrowserStripMetrics.listPointerIdlePollNanoseconds)
+            if Task.isCancelled { return }
+        }
+        try? await Task.sleep(nanoseconds: PreviewBrowserStripMetrics.listPointerIdleSettleNanoseconds)
     }
 
     func loadTextContentIfNeeded() async {

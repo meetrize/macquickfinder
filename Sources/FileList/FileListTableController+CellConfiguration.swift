@@ -78,9 +78,14 @@ extension FileListTableController: NSTableViewDataSource, NSTableViewDelegate {
             commitActiveRenameIfPossible()
         }
         recordRenameSelectionTimestamps()
-        syncSelectionFromTable()
+        // 先让 AppKit 完成本次选中绘制，再异步写 SwiftUI / 刷 name 样式，避免双标签点选卡高亮。
+        syncSelectionFromTable(immediate: false)
         refreshVisibleRowContentClip()
-        refreshVisibleNameLabels()
+        // 自定义 drawSelection：在把主线程交给 SwiftUI 之前强制画完高亮。
+        tableView?.displayIfNeeded()
+        DispatchQueue.main.async { [weak self] in
+            self?.refreshVisibleNameLabels()
+        }
         // 选中同步常发生在 reload / layout 中；延后刷新悬停，避免 rowView(atRow:) 重入崩溃。
         scheduleRefreshRowHoverHighlightFromCurrentMouseLocation()
     }
