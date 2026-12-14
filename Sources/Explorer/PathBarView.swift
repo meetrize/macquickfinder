@@ -40,6 +40,10 @@ enum BarTextFieldFocusRegistry {
         }
     }
 
+    static func registeredField(_ id: BarTextFieldID, in window: NSWindow) -> NSTextField? {
+        field(for: id, in: window)
+    }
+
     static func register(_ field: NSTextField, for id: BarTextFieldID) {
         guard let window = field.window else { return }
         let windowState = state(for: window)
@@ -70,6 +74,10 @@ enum BarTextFieldFocusRegistry {
 
     static func focus(_ id: BarTextFieldID, in window: NSWindow) {
         guard let field = field(for: id, in: window) else { return }
+        // 已在编辑该字段时不要再 makeFirstResponder：会拆掉 field editor，打断中文 IME 组字。
+        if window.firstResponder === field { return }
+        if let editor = field.currentEditor(), window.firstResponder === editor { return }
+        if let responder = window.firstResponder as? NSView, responder.isDescendant(of: field) { return }
         clearCompetingFirstResponderIfNeeded(for: field, in: window)
         window.makeFirstResponder(field)
     }
@@ -806,21 +814,30 @@ struct BarTextField: View {
                     .foregroundStyle(.secondary)
             }
             
-            TextField(prompt, text: $text)
-                .textFieldStyle(.plain)
-                .onSubmit { onSubmit?() }
-                .background(
-                    BarTextFieldFocusObserver(
-                        fieldID: fieldID,
-                        text: $text,
-                        activeField: $activeField,
-                        clearTextOnEscape: clearTextOnEscape
-                    )
+            // AppKit 输入框：避免 SwiftUI TextField 在父视图刷新/清按钮插入时重建，打断中文 IME。
+            BarPlainTextFieldRepresentable(
+                fieldID: fieldID,
+                prompt: prompt,
+                text: $text,
+                activeField: $activeField,
+                onSubmit: { onSubmit?() }
+            )
+            .background(
+                BarTextFieldFocusObserver(
+                    fieldID: fieldID,
+                    text: $text,
+                    activeField: $activeField,
+                    clearTextOnEscape: clearTextOnEscape
                 )
+            )
             
-            if showsClearButton, !text.isEmpty {
+            if showsClearButton {
                 Button {
                     text = ""
+                    if let window = NSApp.keyWindow,
+                       let field = BarTextFieldFocusRegistry.registeredField(fieldID, in: window) {
+                        field.stringValue = ""
+                    }
                     activeField = fieldID
                     if let window = NSApp.keyWindow {
                         BarTextFieldFocusRegistry.focus(fieldID, in: window)
@@ -831,6 +848,9 @@ struct BarTextField: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .opacity(text.isEmpty ? 0 : 1)
+                .disabled(text.isEmpty)
+                .allowsHitTesting(!text.isEmpty)
                 .instantHoverTooltip(L10n.Pathbar.clear)
             }
         }
@@ -861,6 +881,161 @@ struct BarTextField: View {
                 }
             }
             .allowsHitTesting(false)
+        }
+    }
+}
+
+/// 工具栏搜索等用的 AppKit 单行输入框（支持 ⌘C/V/X/A/Z，IME 组字期间不被 SwiftUI 回写打断）。
+private final class BarPlainTextField: NSTextField {
+    var onCommit: (() -> Void)?
+    var onTextChange: ((String) -> Void)?
+    var onEditingBegan: (() -> Void)?
+    var onEditingEnded: (() -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        configure()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        configure()
+    }
+
+    private func configure() {
+        isEditable = true
+        isSelectable = true
+        isBordered = false
+        isBezeled = false
+        drawsBackground = false
+        focusRingType = .none
+        backgroundColor = .clear
+        usesSingleLineMode = true
+        lineBreakMode = .byTruncatingTail
+        cell?.wraps = false
+        cell?.isScrollable = true
+        cell?.truncatesLastVisibleLine = true
+        font = .systemFont(ofSize: NSFont.systemFontSize)
+        delegate = self
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if TextEditingCommands.performEditKeyEquivalent(with: event, on: self) {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+extension BarPlainTextField: NSTextFieldDelegate {
+    func controlTextDidBeginEditing(_ obj: Notification) {
+        onEditingBegan?()
+    }
+
+    func controlTextDidChange(_ obj: Notification) {
+        onTextChange?(stringValue)
+    }
+
+    func controlTextDidEndEditing(_ obj: Notification) {
+        onEditingEnded?()
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            onCommit?()
+            return true
+        }
+        return false
+    }
+}
+
+private struct BarPlainTextFieldRepresentable: NSViewRepresentable {
+    let fieldID: BarTextFieldID
+    let prompt: String
+    @Binding var text: String
+    @Binding var activeField: BarTextFieldID?
+    var onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, activeField: $activeField)
+    }
+
+    func makeNSView(context: Context) -> BarPlainTextField {
+        let field = BarPlainTextField()
+        field.stringValue = text
+        field.placeholderString = prompt
+        field.onCommit = { [weak coordinator = context.coordinator] in
+            coordinator?.onSubmit()
+        }
+        field.onTextChange = { [weak coordinator = context.coordinator] newValue in
+            coordinator?.text.wrappedValue = newValue
+        }
+        field.onEditingBegan = { [weak coordinator = context.coordinator] in
+            DispatchQueue.main.async {
+                guard let coordinator else { return }
+                coordinator.activeField.wrappedValue = coordinator.fieldID
+            }
+        }
+        field.onEditingEnded = { [weak coordinator = context.coordinator] in
+            coordinator?.handleEditingEnded()
+        }
+        context.coordinator.field = field
+        context.coordinator.fieldID = fieldID
+        return field
+    }
+
+    func updateNSView(_ nsView: BarPlainTextField, context: Context) {
+        BarTextFieldFocusRegistry.register(nsView, for: fieldID)
+        context.coordinator.text = $text
+        context.coordinator.activeField = $activeField
+        context.coordinator.onSubmit = onSubmit
+        context.coordinator.fieldID = fieldID
+        nsView.onCommit = { [weak coordinator = context.coordinator] in
+            coordinator?.onSubmit()
+        }
+        nsView.onTextChange = { [weak coordinator = context.coordinator] newValue in
+            coordinator?.text.wrappedValue = newValue
+        }
+
+        if nsView.placeholderString != prompt {
+            nsView.placeholderString = prompt
+        }
+
+        applyTextIfSafe(nsView, text: text)
+    }
+
+    /// 编辑中/IME 组字时禁止用 Binding 回写 stringValue，否则会清掉 marked text。
+    private func applyTextIfSafe(_ nsView: BarPlainTextField, text: String) {
+        guard nsView.stringValue != text else { return }
+        if let editor = nsView.currentEditor() as? NSTextView, editor.hasMarkedText() {
+            return
+        }
+        if nsView.currentEditor() != nil {
+            // 仅接受外部清空（清按钮 / Esc / 模式切换），避免组字过程被父视图刷新打断。
+            guard text.isEmpty else { return }
+        }
+        nsView.stringValue = text
+    }
+
+    final class Coordinator {
+        var fieldID: BarTextFieldID = .search
+        var text: Binding<String>
+        var activeField: Binding<BarTextFieldID?>
+        var onSubmit: () -> Void = {}
+        weak var field: BarPlainTextField?
+
+        init(text: Binding<String>, activeField: Binding<BarTextFieldID?>) {
+            self.text = text
+            self.activeField = activeField
+        }
+
+        func handleEditingEnded() {
+            guard activeField.wrappedValue == fieldID else { return }
+            if let window = field?.window {
+                activeField.wrappedValue = BarTextFieldFocusRegistry.currentEditingField(in: window)
+            } else {
+                activeField.wrappedValue = nil
+            }
         }
     }
 }

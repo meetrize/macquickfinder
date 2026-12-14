@@ -57,6 +57,26 @@ enum DirectoryContentSearchKeyboardPriority {
     static func setPreviewSearchFieldFocused(_ active: Bool) {
         isPreviewSearchFieldFocused = active
     }
+
+    /// 顶栏搜索/路径编辑中，或 IME 组字中：空格/方向键/回车必须交给文本系统，不能当成结果区快捷键。
+    static func shouldDeferToTextInput(for event: NSEvent, in window: NSWindow?) -> Bool {
+        guard let window else { return false }
+
+        if let textView = window.firstResponder as? NSTextView, textView.hasMarkedText() {
+            return true
+        }
+
+        guard BarTextFieldFocusRegistry.currentEditingField(in: window) != nil else {
+            return false
+        }
+
+        switch event.keyCode {
+        case 49, 36, 76, 123, 124, 125, 126:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 struct DirectoryContentSearchKeyboardMonitor: NSViewRepresentable {
@@ -139,6 +159,17 @@ struct DirectoryContentSearchKeyboardMonitor: NSViewRepresentable {
         private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
             guard isActive else { return event }
             guard let action = DirectoryContentSearchKeyboard.action(for: event) else { return event }
+
+            let deferToTextInput = MainActor.assumeIsolated {
+                DirectoryContentSearchKeyboardPriority.shouldDeferToTextInput(
+                    for: event,
+                    in: event.window
+                )
+            }
+            if deferToTextInput {
+                return event
+            }
+
             let previewSearchFocused = MainActor.assumeIsolated {
                 DirectoryContentSearchKeyboardPriority.isPreviewSearchFieldFocused
             }

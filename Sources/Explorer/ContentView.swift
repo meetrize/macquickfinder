@@ -1197,6 +1197,15 @@ struct ContentView: View {
         }
         .onChange(of: contentQuery) { newValue in
             contentSearchSession.query = newValue
+            // 结果区挂载/列表刷新可能抢走焦点；IME 空格上屏后需保持搜索框可继续输入。
+            restoreToolbarSearchFocusIfNeeded()
+        }
+        .onChange(of: searchText) { _ in
+            restoreToolbarSearchFocusIfNeeded()
+        }
+        .onChange(of: shouldShowContentSearchResults) { showing in
+            guard showing else { return }
+            restoreToolbarSearchFocusIfNeeded()
         }
         .onChange(of: searchModeRaw) { _ in
             handleDirectorySearchModeChange()
@@ -1358,6 +1367,17 @@ struct ContentView: View {
     private func focusFindInFolder() {
         searchModeRaw = DirectorySearchMode.content.rawValue
         activeBarField = .search
+    }
+
+    /// 搜索文案变化或内容结果区出现后，把焦点补回顶栏搜索框，避免 IME 空格上屏后无法继续输入。
+    private func restoreToolbarSearchFocusIfNeeded() {
+        guard activeBarField == .search, let hostWindow else { return }
+        DispatchQueue.main.async {
+            if BarTextFieldFocusRegistry.currentEditingField(in: hostWindow) == .search {
+                return
+            }
+            BarTextFieldFocusRegistry.focus(.search, in: hostWindow)
+        }
     }
 
     private func handleContentSearchMatchSelected(_ match: ContentSearchMatch) {
@@ -1666,6 +1686,10 @@ struct ContentView: View {
         }
         .onChange(of: activeBarField) { field in
             guard let field, let hostWindow else { return }
+            // 已在编辑时勿再抢焦点，否则会拆掉 field editor 并打断中文 IME。
+            if BarTextFieldFocusRegistry.currentEditingField(in: hostWindow) == field {
+                return
+            }
             BarTextFieldFocusRegistry.focus(field, in: hostWindow)
         }
         .background {

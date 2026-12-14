@@ -17,6 +17,38 @@ final class DirectoryContentSearchKeyboardTests: XCTestCase {
         XCTAssertEqual(DirectoryContentSearchKeyboard.action(for: event), .dismiss)
     }
 
+    func testSpaceMapsToShowPreview() {
+        let event = keyEvent(keyCode: 49)
+        XCTAssertEqual(DirectoryContentSearchKeyboard.action(for: event), .showPreview)
+    }
+
+    @MainActor
+    func testDeferToTextInputWhenMarkedText() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 180, height: 40))
+        window.contentView = textView
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(textView)
+        textView.setMarkedText(
+            "ni",
+            selectedRange: NSRange(location: 2, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0)
+        )
+
+        let space = keyEvent(keyCode: 49)
+        XCTAssertTrue(
+            DirectoryContentSearchKeyboardPriority.shouldDeferToTextInput(for: space, in: window)
+        )
+
+        textView.unmarkText()
+        window.close()
+    }
+
     private func keyEvent(
         keyCode: UInt16,
         modifiers: NSEvent.ModifierFlags = [],

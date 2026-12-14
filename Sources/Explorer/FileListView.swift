@@ -707,8 +707,13 @@ private struct QuickSearchTextField: NSViewRepresentable {
         context.coordinator.onTab = onTab
         context.coordinator.isFocusedBinding = $isFocused
         nsView.onTabKeyUp = onTabKeyUp
+        // 编辑中/IME 组字时禁止回写，避免打断中文输入。
         if nsView.stringValue != text {
-            nsView.stringValue = text
+            let editor = nsView.currentEditor() as? NSTextView
+            let hasMarked = editor?.hasMarkedText() == true
+            if nsView.currentEditor() == nil || (text.isEmpty && !hasMarked) {
+                nsView.stringValue = text
+            }
         }
         if nsView.placeholderString != placeholder {
             nsView.placeholderString = placeholder
