@@ -1,3 +1,4 @@
+import AppKit
 import FileList
 import SwiftUI
 
@@ -6,6 +7,9 @@ struct SnippetListItemView: View {
     let isSelected: Bool
     let onExecute: () -> Void
     let onSelect: () -> Void
+
+    /// 只用一个单击手势自行判定双击，避免与外层 `onTapGesture(count: 2)` 互相抢事件。
+    @State private var lastClickUptime: TimeInterval = 0
 
     var body: some View {
         HStack(spacing: 6) {
@@ -28,7 +32,7 @@ struct SnippetListItemView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { onSelect() }
+            .onTapGesture { handleContentTap() }
 
             Button(action: onExecute) {
                 Image(systemName: "play.fill")
@@ -49,6 +53,20 @@ struct SnippetListItemView: View {
             if hovering {
                 onSelect()
             }
+        }
+    }
+
+    private func handleContentTap() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let isDoubleClick = lastClickUptime > 0
+            && now - lastClickUptime <= NSEvent.doubleClickInterval
+
+        if isDoubleClick {
+            lastClickUptime = 0
+            onExecute()
+        } else {
+            lastClickUptime = now
+            onSelect()
         }
     }
 }

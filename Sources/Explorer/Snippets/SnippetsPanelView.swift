@@ -179,13 +179,11 @@ struct SnippetsPanelView: View {
                                 resignSearchFocus()
                                 execute(snippet)
                             },
-                            onSelect: { selectedSnippetID = snippet.id }
+                            onSelect: {
+                                resignSearchFocus()
+                                selectedSnippetID = snippet.id
+                            }
                         )
-                        .simultaneousGesture(TapGesture().onEnded { resignSearchFocus() })
-                        .onTapGesture(count: 2) {
-                            resignSearchFocus()
-                            execute(snippet)
-                        }
                         .contextMenu { snippetContextMenu(for: snippet) }
                     }
                 }
