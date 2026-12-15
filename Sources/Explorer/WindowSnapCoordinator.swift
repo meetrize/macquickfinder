@@ -41,12 +41,6 @@ enum NSWindowSnapFrameHook {
             original: #selector(NSWindow.orderFrontRegardless),
             swizzled: #selector(NSWindow.mf_snap_orderFrontRegardless)
         )
-        // 系统标签栏「+」发往 NSWindow.newWindowForTab:；SwiftUI 下 AppDelegate 常收不到。
-        swizzle(
-            NSWindow.self,
-            original: #selector(NSWindow.newWindowForTab(_:)),
-            swizzled: #selector(NSWindow.mf_explorer_newWindowForTab(_:))
-        )
     }
 
     private static func swizzle(_ cls: AnyClass, original: Selector, swizzled: Selector) {
@@ -58,62 +52,33 @@ enum NSWindowSnapFrameHook {
 
 extension NSWindow {
     @objc dynamic func mf_snap_setFrameOrigin(_ point: NSPoint) {
-        if let locked = ExplorerWindowTabCenter.shared.lockedFrame(for: self) {
-            mf_snap_setFrameOrigin(locked.origin)
-            return
-        }
         mf_snap_setFrameOrigin(point)
         WindowSnapCoordinator.shared.leaderFrameUpdated(self)
     }
 
     @objc dynamic func mf_snap_setFrame(_ frameRect: NSRect, display flag: Bool) {
-        let rect = ExplorerWindowTabCenter.shared.lockedFrame(for: self) ?? frameRect
-        mf_snap_setFrame(rect, display: flag)
-        if ExplorerWindowTabCenter.shared.lockedFrame(for: self) == nil {
-            WindowSnapCoordinator.shared.leaderFrameUpdated(self)
-        }
+        mf_snap_setFrame(frameRect, display: flag)
+        WindowSnapCoordinator.shared.leaderFrameUpdated(self)
     }
 
     @objc dynamic func mf_snap_setFrame(_ frameRect: NSRect, display flag: Bool, animate: Bool) {
-        if let locked = ExplorerWindowTabCenter.shared.lockedFrame(for: self) {
-            // 标签栏出现时的动画撑高：直接落到锁定 frame，且不动画。
-            mf_snap_setFrame(locked, display: flag, animate: false)
-            return
-        }
         mf_snap_setFrame(frameRect, display: flag, animate: animate)
         WindowSnapCoordinator.shared.leaderFrameUpdated(self)
     }
 
     @objc dynamic func mf_snap_orderFront(_ sender: Any?) {
-        if ExplorerWindowTabCenter.shared.interceptOrderFrontIfPendingNewTab(self) {
-            return
-        }
         mf_snap_orderFront(sender)
         WindowSnapCoordinator.shared.windowOrderedFront(self)
     }
 
     @objc dynamic func mf_snap_makeKeyAndOrderFront(_ sender: Any?) {
-        if ExplorerWindowTabCenter.shared.interceptOrderFrontIfPendingNewTab(self) {
-            return
-        }
         mf_snap_makeKeyAndOrderFront(sender)
         WindowSnapCoordinator.shared.windowOrderedFront(self)
     }
 
     @objc dynamic func mf_snap_orderFrontRegardless() {
-        if ExplorerWindowTabCenter.shared.interceptOrderFrontIfPendingNewTab(self) {
-            return
-        }
         mf_snap_orderFrontRegardless()
         WindowSnapCoordinator.shared.windowOrderedFront(self)
-    }
-
-    @objc dynamic func mf_explorer_newWindowForTab(_ sender: Any?) {
-        // 与 ⌘T / 工具栏同路径；不要再走「只写 pending + 等系统壳」那条易吞掉加号的路径。
-        if ExplorerWindowTabCenter.shared.handleTabBarPlusLikeCommandT(from: self, sender: sender) {
-            return
-        }
-        mf_explorer_newWindowForTab(sender)
     }
 }
 
@@ -454,16 +419,6 @@ final class WindowSnapCoordinator {
                 dragLeader = nil
                 stopContinuousSync()
             }
-            return
-        }
-
-        // 标签栏落在 contentLayoutRect 之上，会被当成标题栏；若抢拖会与系统切标签/拖排冲突。
-        if ExplorerTabBarHitTesting.isMouseInTabBar(of: leader, atScreenPoint: mouse) {
-            snapDragCandidate = nil
-            isSnapTitleBarDragSession = false
-            isTitleBarDragActive = false
-            dragLeader = nil
-            stopContinuousSync()
             return
         }
 

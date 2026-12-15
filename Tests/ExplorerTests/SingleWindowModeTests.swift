@@ -1,24 +1,25 @@
 import XCTest
 @testable import Explorer
 
+@MainActor
 final class SingleWindowModeDecisionTests: XCTestCase {
     func testNoAnchorCreatesBrowserWindow() {
         XCTAssertEqual(
             ExternalFolderOpenCenter.singleWindowOpenDecision(
                 hasBrowserAnchor: false,
-                sameDirectoryTabInAnchorGroup: false
+                sameDirectoryWindowExists: false
             ),
             .createBrowserWindow
         )
     }
 
-    func testSameDirectoryTabReuses() {
+    func testSameDirectoryWindowReuses() {
         XCTAssertEqual(
             ExternalFolderOpenCenter.singleWindowOpenDecision(
                 hasBrowserAnchor: true,
-                sameDirectoryTabInAnchorGroup: true
+                sameDirectoryWindowExists: true
             ),
-            .reuseSameDirectoryTab
+            .reuseSameDirectoryWindow
         )
     }
 
@@ -26,9 +27,9 @@ final class SingleWindowModeDecisionTests: XCTestCase {
         XCTAssertEqual(
             ExternalFolderOpenCenter.singleWindowOpenDecision(
                 hasBrowserAnchor: true,
-                sameDirectoryTabInAnchorGroup: false
+                sameDirectoryWindowExists: false
             ),
-            .navigateInPlaceOnSelectedTab
+            .navigateInPlaceOnFrontWindow
         )
     }
 
@@ -37,7 +38,7 @@ final class SingleWindowModeDecisionTests: XCTestCase {
         XCTAssertNotEqual(
             ExternalFolderOpenCenter.singleWindowOpenDecision(
                 hasBrowserAnchor: true,
-                sameDirectoryTabInAnchorGroup: false
+                sameDirectoryWindowExists: false
             ),
             .createBrowserWindow
         )
@@ -87,18 +88,35 @@ final class SingleWindowModeOpenCenterTests: XCTestCase {
         XCTAssertNil(center.consumePendingRequest())
     }
 
-    func testDisabledModeWarmWithoutAnchorStillOpensFolderWindow() {
+    func testDisabledModeWarmWithoutAnchorOpensNewWindowViaFallback() {
         let center = ExternalFolderOpenCenter.shared
         center.markSessionEstablished()
         UserDefaults.standard.set(false, forKey: AppPreferences.General.singleWindowMode)
 
         var openedDirectory: String?
+        var selectionPath: String?
         center.setOpenFolderWindowHandler { request in
             openedDirectory = request.directoryPath
+            selectionPath = request.selectionPath
         }
 
         center.requestOpen(urls: [URL(fileURLWithPath: "/tmp/multi-window-reveal.png")])
 
         XCTAssertEqual(openedDirectory, "/tmp")
+        XCTAssertEqual(selectionPath, "/tmp/multi-window-reveal.png")
+        XCTAssertNil(center.consumePendingRequest())
+    }
+
+    func testWarmDefaultIsNewWindowNotNavigateInPlace() {
+        XCTAssertFalse(ExternalFolderOpenCenter.isSingleWindowModeEnabled)
+        XCTAssertEqual(
+            ExternalFolderOpenCenter.singleWindowOpenDecision(
+                hasBrowserAnchor: true,
+                sameDirectoryWindowExists: false
+            ),
+            .navigateInPlaceOnFrontWindow
+        )
+        // 默认关闭 singleWindowMode 时温启动走新窗口，而非上面的原地跳转决策。
+        XCTAssertFalse(ExternalFolderOpenCenter.isSingleWindowModeEnabled)
     }
 }

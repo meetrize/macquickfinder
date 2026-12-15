@@ -19,9 +19,6 @@ final class ShortcutSettingsStore: ObservableObject {
         }
     }
 
-    @Published var newTabBinding: ShortcutBinding {
-        didSet { persistNewTabBinding() }
-    }
 
     @Published var copyPathBinding: ShortcutBinding {
         didSet { persistCopyPathBinding() }
@@ -37,7 +34,6 @@ final class ShortcutSettingsStore: ObservableObject {
             default: true
         )
         globalToggleBinding = Self.loadGlobalToggleBinding()
-        newTabBinding = Self.loadNewTabBinding()
         copyPathBinding = Self.loadCopyPathBinding()
         previewTextEditBinding = Self.loadPreviewTextEditBinding()
     }
@@ -46,9 +42,6 @@ final class ShortcutSettingsStore: ObservableObject {
         globalToggleBinding = .defaultGlobalToggle
     }
 
-    func resetNewTabBinding() {
-        newTabBinding = .defaultNewTab
-    }
 
     func resetCopyPathBinding() {
         copyPathBinding = .defaultCopyPath
@@ -78,25 +71,6 @@ final class ShortcutSettingsStore: ObservableObject {
         return ShortcutBinding(keyCode: keyCode, modifiers: modifiers)
     }
 
-    private func persistNewTabBinding() {
-        UserDefaultsStorage.set(Int(newTabBinding.keyCode), forKey: AppPreferences.Shortcuts.newTabKeyCode)
-        UserDefaultsStorage.set(Int(newTabBinding.modifiers), forKey: AppPreferences.Shortcuts.newTabModifiers)
-    }
-
-    private static func loadNewTabBinding() -> ShortcutBinding {
-        guard UserDefaults.standard.object(forKey: AppPreferences.Shortcuts.newTabKeyCode) != nil else {
-            return .defaultNewTab
-        }
-        let keyCode = UInt16(UserDefaultsStorage.int(
-            forKey: AppPreferences.Shortcuts.newTabKeyCode,
-            default: Int(ShortcutBinding.defaultNewTab.keyCode)
-        ))
-        let modifiers = UInt(UserDefaultsStorage.int(
-            forKey: AppPreferences.Shortcuts.newTabModifiers,
-            default: Int(ShortcutBinding.defaultNewTab.modifiers)
-        ))
-        return ShortcutBinding(keyCode: keyCode, modifiers: modifiers)
-    }
 
     private func persistCopyPathBinding() {
         UserDefaultsStorage.set(Int(copyPathBinding.keyCode), forKey: AppPreferences.Shortcuts.copyPathKeyCode)

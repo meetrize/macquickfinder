@@ -10,10 +10,6 @@ struct ShortcutBinding: Codable, Equatable, Hashable {
         modifiers: NSEvent.ModifierFlags([.command, .option]).rawValue
     )
 
-    static let defaultNewTab = ShortcutBinding(
-        keyCode: 17,
-        modifiers: NSEvent.ModifierFlags.command.rawValue
-    )
 
     static let defaultCopyPath = ShortcutBinding(
         keyCode: 8,

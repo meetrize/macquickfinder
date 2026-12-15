@@ -956,9 +956,8 @@ final class ExternalFolderOpenCenter: ObservableObject {
             "requestOpen anchor path=\(anchor.flatMap { tabs.path(for: $0) } ?? "nil") key=\(anchor?.isKeyWindow ?? false) session=\(isSessionEstablished) registered=\(tabs.hasRegisteredWindows) singleWindow=\(Self.isSingleWindowModeEnabled)"
         )
 
-        // 温启动（有会话或已登记窗）：默认每次 Reveal 新开标签；单窗口模式则原地导航/同组复用。
+        // 温启动（有会话或已登记窗）：默认新窗口；单窗口模式则原地导航。
         // 保留微信路径：无锚点时 openFolderWindow，避免「完全无响应」。
-        // 不单靠 isSessionEstablished：冷启动后若 mark 漏掉，二次 Reveal 会误走 cold-pending。
         let warm = isSessionEstablished || tabs.hasRegisteredWindows
         if warm {
             if Self.isSingleWindowModeEnabled {
@@ -970,44 +969,16 @@ final class ExternalFolderOpenCenter: ObservableObject {
                 )
                 return
             }
-            if let anchor {
-                let currentDir = tabs.path(for: anchor).map {
-                    ExternalSelectionPathMatcher.standardizedPath($0)
-                }
-                ExternalOpenDiagnostic.logRaw(
-                    "requestOpen warm-new-tab ALWAYS from=\(currentDir ?? "nil") to=\(targetDir) selection=\(resolvedRequest.selectionPath ?? "nil")"
-                )
-                if !isSessionEstablished {
-                    markSessionEstablished()
-                }
-                deliverOpenRequestInNewTab(resolvedRequest, anchor: anchor)
-                return
+            if !isSessionEstablished {
+                markSessionEstablished()
             }
-
+            let currentDir = anchor.flatMap { tabs.path(for: $0) }.map {
+                ExternalSelectionPathMatcher.standardizedPath($0)
+            }
             ExternalOpenDiagnostic.logRaw(
-                "requestOpen warm-no-anchor → try any browser or openFolderWindow"
+                "requestOpen warm-new-window from=\(currentDir ?? "nil") to=\(targetDir) selection=\(resolvedRequest.selectionPath ?? "nil")"
             )
-            if let anyBrowser = NSApp.windows.first(where: {
-                !$0.isMiniaturized && $0.canBecomeKey
-                    && tabs.path(for: $0) != nil
-                    && (tabs.sceneKind(for: $0) == .main || tabs.sceneKind(for: $0) == .folder)
-            }) {
-                if !isSessionEstablished { markSessionEstablished() }
-                deliverOpenRequestInNewTab(resolvedRequest, anchor: anyBrowser)
-                return
-            }
-            if let key = NSApp.keyWindow {
-                if !isSessionEstablished { markSessionEstablished() }
-                deliverOpenRequestInNewTab(resolvedRequest, anchor: key)
-                return
-            }
-            // 会话已建立但暂无可用宿主窗：回退新建文件夹窗，禁止静默吞掉请求
-            // （微信/系统「在访达中显示」在此路径上会表现为完全无响应）。
-            if !isSessionEstablished { markSessionEstablished() }
-            ExternalOpenDiagnostic.logRaw(
-                "requestOpen warm-no-anchor → openFolderWindow dir=\(resolvedRequest.directoryPath)"
-            )
-            openFolderWindow?(resolvedRequest)
+            deliverOpenRequestInNewWindow(resolvedRequest, from: anchor)
             return
         }
 
@@ -1060,7 +1031,7 @@ final class ExternalFolderOpenCenter: ObservableObject {
         recentlyHandledRequestKeys.removeAll()
     }
 
-    /// 同目录复用入口（含 `openExternalRevealTab` 双保险 abort）。
+    /// 同目录复用入口。
     func deliverReuseSelection(directoryPath: String, selectionPath: String?, window: NSWindow) {
         deliverOpenRequestToWindow(
             OpenRequest(directoryPath: directoryPath, selectionPath: selectionPath),
@@ -1068,7 +1039,7 @@ final class ExternalFolderOpenCenter: ObservableObject {
         )
     }
 
-    /// 单窗口模式：在指定窗原地导航（不新建标签/窗口，也不关闭其它用户窗）。
+    /// 单窗口模式：在指定窗原地导航（不新建窗口，也不关闭其它用户窗）。
     func deliverNavigateInPlace(_ request: OpenRequest, window: NSWindow) {
         // 禁止落到 path=nil 壳：该壳随后常被 deferred-orphan 关掉，造成崩溃或跳转丢失。
         guard let registeredPath = ExplorerWindowTabCenter.shared.path(for: window),
@@ -1111,20 +1082,20 @@ final class ExternalFolderOpenCenter: ObservableObject {
 
     /// 单窗口模式路由决策（可单测）。
     enum SingleWindowOpenDecision: Equatable {
-        case reuseSameDirectoryTab
-        case navigateInPlaceOnSelectedTab
+        case reuseSameDirectoryWindow
+        case navigateInPlaceOnFrontWindow
         case createBrowserWindow
     }
 
     static func singleWindowOpenDecision(
         hasBrowserAnchor: Bool,
-        sameDirectoryTabInAnchorGroup: Bool
+        sameDirectoryWindowExists: Bool
     ) -> SingleWindowOpenDecision {
         guard hasBrowserAnchor else { return .createBrowserWindow }
-        if sameDirectoryTabInAnchorGroup {
-            return .reuseSameDirectoryTab
+        if sameDirectoryWindowExists {
+            return .reuseSameDirectoryWindow
         }
-        return .navigateInPlaceOnSelectedTab
+        return .navigateInPlaceOnFrontWindow
     }
 
     private func handleSingleWindowModeOpen(
@@ -1136,8 +1107,6 @@ final class ExternalFolderOpenCenter: ObservableObject {
         if !isSessionEstablished {
             markSessionEstablished()
         }
-        // 必须落在「已登记 path」的浏览标签上。选中的 path=nil 壳若被当作 landing，
-        // 随后 deferred-orphan 会把同一窗关掉 → 无法跳转 / NSWindowStackController SIGABRT。
         guard let landing = preferredSingleWindowLanding(tabs: tabs)
             ?? anchor.flatMap({ window -> NSWindow? in
                 guard let path = tabs.path(for: window), !path.isEmpty else { return nil }
@@ -1151,11 +1120,11 @@ final class ExternalFolderOpenCenter: ObservableObject {
             return
         }
 
-        if let sameDirTab = tabs.windowShowingDirectory(targetDir, inTabGroupOf: landing) {
+        if let sameDir = tabs.windowShowingDirectory(targetDir, preferringGroupOf: landing) {
             ExternalOpenDiagnostic.logRaw(
-                "requestOpen warm-reuse-tab (single-window) dir=\(targetDir) selection=\(request.selectionPath ?? "nil") landing=\(tabs.path(for: sameDirTab) ?? "nil")"
+                "requestOpen warm-reuse-window (single-window) dir=\(targetDir) selection=\(request.selectionPath ?? "nil") landing=\(tabs.path(for: sameDir) ?? "nil")"
             )
-            deliverNavigateInPlace(request, window: sameDirTab)
+            deliverNavigateInPlace(request, window: sameDir)
             return
         }
 
@@ -1165,7 +1134,7 @@ final class ExternalFolderOpenCenter: ObservableObject {
         deliverNavigateInPlace(request, window: landing)
     }
 
-    /// 单窗口模式落地窗：前台浏览标签组内、已登记 path 的标签（绝不返回 path=nil 壳）。
+    /// 单窗口模式落地窗：前台已登记 path 的浏览窗（绝不返回 path=nil 壳）。
     private func preferredSingleWindowLanding(tabs: ExplorerWindowTabCenter) -> NSWindow? {
         func isBrowser(_ window: NSWindow) -> Bool {
             let kind = tabs.sceneKind(for: window)
@@ -1176,41 +1145,10 @@ final class ExternalFolderOpenCenter: ObservableObject {
             guard let path = tabs.path(for: window), !path.isEmpty else { return false }
             return true
         }
-        func registeredMembers(around window: NSWindow) -> [NSWindow] {
-            let members: [NSWindow]
-            if let group = window.tabGroup {
-                members = Array(group.windows)
-            } else {
-                members = [window]
-            }
-            return members.filter {
-                isBrowser($0) && hasRegisteredPath($0) && !$0.isMiniaturized
-            }
-        }
-        func pickLanding(from registered: [NSWindow], hint: NSWindow) -> NSWindow? {
-            guard !registered.isEmpty else { return nil }
-            if let selected = hint.tabGroup?.selectedWindow,
-               hasRegisteredPath(selected),
-               registered.contains(where: { $0 === selected }) {
-                return selected
-            }
-            if hasRegisteredPath(hint),
-               registered.contains(where: { $0 === hint }) {
-                return hint
-            }
-            if let key = NSApp.keyWindow,
-               hasRegisteredPath(key),
-               registered.contains(where: { $0 === key }) {
-                return key
-            }
-            return registered.min(by: { $0.orderedIndex < $1.orderedIndex })
-        }
 
         for window in NSApp.orderedWindows {
-            guard !window.isMiniaturized, isBrowser(window) else { continue }
-            if let landing = pickLanding(from: registeredMembers(around: window), hint: window) {
-                return landing
-            }
+            guard !window.isMiniaturized, isBrowser(window), hasRegisteredPath(window) else { continue }
+            return window
         }
 
         let fallback = NSApp.windows.filter {
@@ -1230,10 +1168,7 @@ final class ExternalFolderOpenCenter: ObservableObject {
     /// 投递给指定窗；激活竞态下多次 bump generation，避免 pending 因单次 !isKey 永丢。
     private func deliverOpenRequestToWindow(_ request: OpenRequest, window: NSWindow) {
         ExplorerWindowTabCenter.shared.beginExternalDocumentOpenSuppression(duration: 1.2)
-        // 关掉同路径的其它窗（背后幽灵独立窗），只留 keeper 所在标签组。
         closeDetachedDuplicateWindows(of: window, directoryPath: request.directoryPath)
-        // 只关「与 keeper 同路径」的游离窗；勿在 suppression 下误关前台其它目录标签组。
-        closeOrphanDuplicatesOnly(of: window, directoryPath: request.directoryPath)
         ExplorerWindowTabCenter.shared.activateExplorerWindow(window, forceFrontmost: true)
         ExternalOpenDiagnostic.logWindowSnapshot("after-reuse-activate")
         pendingRequest = request
@@ -1241,10 +1176,9 @@ final class ExternalFolderOpenCenter: ObservableObject {
         targetRequest = nil
         openRequestGeneration &+= 1
         schedulePendingApplyRetries()
-        // 勿再 forceFrontmost：activate 内部已合并重试；重复 force 会打满主线程、卡死微信 AE。
         for delay in [0.15, 0.5] as [TimeInterval] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                self.closeOrphanDuplicatesOnly(of: window, directoryPath: request.directoryPath)
+                self.closeDetachedDuplicateWindows(of: window, directoryPath: request.directoryPath)
                 ExplorerWindowTabCenter.shared.activateExplorerWindow(window, forceFrontmost: false)
                 if self.pendingRequest != nil,
                    self.pendingDeliveryWindowID == ObjectIdentifier(window) {
@@ -1254,23 +1188,15 @@ final class ExternalFolderOpenCenter: ObservableObject {
         }
     }
 
-    /// 仅关闭与目标目录同路径、且不在 keeper 标签组内的窗（比全面 closeDetachedBrowserWindows 更安全）。
-    private func closeOrphanDuplicatesOnly(of keeper: NSWindow, directoryPath: String) {
-        closeDetachedDuplicateWindows(of: keeper, directoryPath: directoryPath)
-    }
-
-    /// 关闭与目标目录同路径、但不在 keeper 标签组内的窗（含误拆出的独立窗）。
+    /// 关闭与目标目录同路径、但不是 keeper 的其它窗。
     private func closeDetachedDuplicateWindows(of keeper: NSWindow, directoryPath: String) {
         let target = ExternalSelectionPathMatcher.standardizedPath(directoryPath)
-        let keeperGroup = keeper.tabGroup
         for window in NSApp.windows {
             guard window !== keeper else { continue }
             let kind = ExplorerWindowTabCenter.shared.sceneKind(for: window)
             guard kind == .main || kind == .folder else { continue }
             guard let path = ExplorerWindowTabCenter.shared.path(for: window) else { continue }
             guard ExternalSelectionPathMatcher.standardizedPath(path) == target else { continue }
-            let sameGroup = (keeperGroup != nil && window.tabGroup === keeperGroup)
-            if sameGroup { continue }
             ExternalOpenDiagnostic.logRaw(
                 "close detached duplicate window path=\(path)"
             )
@@ -1281,69 +1207,30 @@ final class ExternalFolderOpenCenter: ObservableObject {
         }
     }
 
-    /// 外部 Reveal 到不同/相同目录：folder WindowValue 开标签并合并，禁止无参 main 叠 Desktop。
-    private func deliverOpenRequestInNewTab(_ request: OpenRequest, anchor: NSWindow) {
+    /// 外部 Reveal：默认开独立新窗口。
+    private func deliverOpenRequestInNewWindow(_ request: OpenRequest, from anchor: NSWindow?) {
         pendingRequest = nil
         targetRequest = nil
         pendingDeliveryWindowID = nil
         ExplorerWindowTabCenter.shared.beginExternalDocumentOpenSuppression(duration: 1.2)
-        ExplorerWindowTabCenter.shared.clearStalePendingOpen(reason: "deliverOpenRequestInNewTab")
+        ExplorerWindowTabCenter.shared.clearStalePendingOpen(reason: "deliverOpenRequestInNewWindow")
         ExternalOpenDiagnostic.logRaw(
-            "deliverOpenRequestInNewTab dir=\(request.directoryPath) selection=\(request.selectionPath ?? "nil")"
+            "deliverOpenRequestInNewWindow dir=\(request.directoryPath) selection=\(request.selectionPath ?? "nil")"
         )
-        ExplorerWindowTabCenter.shared.openExternalRevealTab(
-            path: request.directoryPath,
-            selectionPath: request.selectionPath,
-            from: anchor,
-            activatesTab: true
-        )
-        let revealDir = request.directoryPath
-        let selection = request.selectionPath
-        let activateNewTab: (Bool) -> Void = { force in
-            // 同目录多标签：必须激活「刚合并」的那一页，不能 windowShowingDirectory（会命中旧 Excel 标签）。
-            let newTab = ExplorerWindowTabCenter.shared.lastMergedRevealTab()
-                ?? ExplorerWindowTabCenter.shared.windowShowingDirectory(
-                    revealDir,
-                    preferringGroupOf: anchor
-                )
-            if let newTab {
-                ExplorerWindowTabCenter.shared.activateExplorerWindow(newTab, forceFrontmost: force)
-                ExternalOpenDiagnostic.logRaw(
-                    "deliverOpenRequestInNewTab activate win path=\(ExplorerWindowTabCenter.shared.path(for: newTab) ?? "nil") selection=\(selection ?? "nil")"
-                )
-            } else {
-                ExplorerWindowTabCenter.shared.activateExplorerWindow(anchor, forceFrontmost: force)
-                ExternalOpenDiagnostic.logRaw("deliverOpenRequestInNewTab activate fallback=anchor")
-            }
-            ExternalOpenDiagnostic.logWindowSnapshot("after-new-tab-activate")
+        if ExplorerWindowOpenBridge.shared.openFolderWindow != nil {
+            ExplorerWindowTabCenter.shared.openNewWindow(
+                path: request.directoryPath,
+                selectionPath: request.selectionPath,
+                from: anchor
+            )
+        } else {
+            // 测试 / bridge 未挂载时回退，避免温启动静默吞掉请求。
+            ExternalOpenDiagnostic.logRaw(
+                "deliverOpenRequestInNewWindow fallback openFolderWindow dir=\(request.directoryPath)"
+            )
+            openFolderWindow?(request)
         }
-        activateNewTab(true)
-        // tabsOnly：只收壳/游离窗，不要 coalesce 掉同目录的旧业务标签。
-        DuplicateExplorerWindowCloser.scheduleCoalesce(keeping: request, tabsOnly: true)
-        let anchorRef = anchor
-        // 后续只做轻量确认；force 重试已在 activateExplorerWindow 内合并。
-        for delay in [0.25, 0.7] as [TimeInterval] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                activateNewTab(false)
-                if let newTab = ExplorerWindowTabCenter.shared.lastMergedRevealTab() {
-                    // keeper 必须是锚点组：若新标签短暂落在独立组，以锚点为准收游离复本，避免误清旧窗。
-                    let keeperForDetach: NSWindow = {
-                        if let anchorGroup = anchorRef.tabGroup,
-                           newTab.tabGroup === anchorGroup {
-                            return newTab
-                        }
-                        return anchorRef
-                    }()
-                    DuplicateExplorerWindowCloser.closeDetachedBrowserWindows(
-                        keepingTabGroupOf: keeperForDetach
-                    )
-                    ExplorerWindowTabCenter.shared.pruneDuplicateAnchorTabsForReveal(
-                        anchor: anchorRef,
-                        newTab: newTab
-                    )
-                }
-            }
-        }
+        DuplicateExplorerWindowCloser.scheduleCoalesce(keeping: request)
     }
 
     private func schedulePendingApplyRetries() {
@@ -1420,9 +1307,10 @@ final class ExternalFolderOpenCenter: ObservableObject {
 
         let browser = app.windows.first { window in
             guard !window.isMiniaturized, window.canBecomeKey else { return false }
-            guard window.tabbingMode != .disallowed else { return false }
             let kind = ExplorerWindowTabCenter.shared.sceneKind(for: window)
-            return kind == .main || kind == .folder
+            if kind == .main || kind == .folder { return true }
+            // 尚未 register scene 时，已登记 path 的浏览窗也可前置。
+            return ExplorerWindowTabCenter.shared.path(for: window) != nil
         }
         if let browser {
             ExplorerWindowTabCenter.shared.activateExplorerWindow(browser, forceFrontmost: true)
@@ -1510,7 +1398,6 @@ private final class ExplorerAppDelegate: NSObject, NSApplicationDelegate {
         AppMemoryPressure.installHandler()
         PasteboardPasteAvailability.shared.install()
         GlobalHotkeyService.shared.start()
-        ExplorerTabBarActiveAppearance.installIfNeeded()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -1544,16 +1431,6 @@ private final class ExplorerAppDelegate: NSObject, NSApplicationDelegate {
         // 导致其返回 false，窗永远不出现 → 微信/系统 Reveal 完全无响应。
         ExternalOpenDiagnostic.logRaw("shouldOpenUntitledFile=true (cold — need window for pending)")
         return true
-    }
-
-    @MainActor
-    @objc func newWindowForTab(_ sender: Any?) {
-        ExternalOpenDiagnostic.logRaw(
-            "AppDelegate newWindowForTab sender=\(sender as? NSWindow != nil ? "window" : String(describing: sender))"
-        )
-        let host = (sender as? NSWindow) ?? NSApp.keyWindow
-        // 与窗口 swizzle / ⌘T 同一入口，避免「保留系统壳」却永远等不到消费。
-        _ = ExplorerWindowTabCenter.shared.handleTabBarPlusLikeCommandT(from: host, sender: sender)
     }
 
     @MainActor

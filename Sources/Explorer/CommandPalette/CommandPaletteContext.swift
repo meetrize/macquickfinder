@@ -13,7 +13,6 @@ struct CommandPaletteContext {
     var blankMenuActions: FileListBlankMenuActions
     var previewDetach: PreviewDetachCommands?
     var previewBrowse: PreviewBrowseCommands?
-    var tabBarState: ExplorerTabBarState
     var showHiddenFiles: Bool
 
     var canNavigateBack: Bool

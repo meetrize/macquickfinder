@@ -13,14 +13,10 @@ struct ExplorerToolbarEnvironment {
     var deletableSelectedItems: [FileItem]
     var leftPanelMode: LeftPanelMode
     var isCustomizing: Bool
-    var tabBarState: ExplorerTabBarState
     var isOperationRecording: Bool
 
     var toggleLeftPanelVisibility: () -> Void
     var openNewWindow: () -> Void
-    var openNewTab: () -> Void
-    var showAllTabs: () -> Void
-    var toggleTabBar: () -> Void
     var createNewFolder: () -> Void
     var createNewFile: () -> Void
     var deleteSelectedItems: () -> Void
@@ -54,12 +50,6 @@ enum ToolbarBuiltinDispatcher {
             environment.layout.toggleRightPanel()
         case .newWindow:
             environment.openNewWindow()
-        case .newTab:
-            environment.openNewTab()
-        case .showAllTabs:
-            environment.showAllTabs()
-        case .toggleTabBar:
-            environment.toggleTabBar()
         case .preview:
             environment.layout.showPreview.toggle()
         case .snippets:

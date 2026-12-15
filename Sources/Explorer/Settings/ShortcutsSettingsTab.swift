@@ -58,17 +58,7 @@ struct ShortcutsSettingsTab: View {
 
     private var navigationSection: some View {
         Section {
-            LabeledContent(L10n.Settings.Shortcuts.newTab) {
-                HStack(spacing: 8) {
-                    ShortcutRecorderView(binding: $settings.newTabBinding)
-
-                    Button(L10n.Settings.Shortcuts.reset) {
-                        settings.resetNewTabBinding()
-                    }
-                }
-            }
-
-            ForEach(AppShortcutRegistry.entries(for: .navigation).filter { $0.id != "new_tab" }) { entry in
+            ForEach(AppShortcutRegistry.entries(for: .navigation)) { entry in
                 shortcutRow(name: entry.name, shortcut: entry.shortcut)
             }
         } header: {

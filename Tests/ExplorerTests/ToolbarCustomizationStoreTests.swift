@@ -44,12 +44,9 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
 
         let mainIDs = layout.items(in: .main).map(\.id)
         XCTAssertEqual(
-            mainIDs.prefix(4).map { $0 },
+            mainIDs.prefix(1).map { $0 },
             [
                 ToolbarBuiltinID.newWindow.rawValue,
-                ToolbarBuiltinID.newTab.rawValue,
-                ToolbarBuiltinID.showAllTabs.rawValue,
-                ToolbarBuiltinID.toggleTabBar.rawValue,
             ]
         )
         XCTAssertEqual(

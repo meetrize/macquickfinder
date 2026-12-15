@@ -4,8 +4,8 @@ import Foundation
 /// 多文件列表并存时的焦点与广播注册表。
 ///
 /// - **active**：接收全局动作（重命名、快搜循环等）的当前栏控制器
-/// - **selected tab**：当前选中标签（或无标签组时的可见窗）内的列表；元数据刷新应只打这里
-/// - **all**：仅用于确需跨标签同步的少数场景
+/// - **selected / front window**：当前 key 浏览窗内的列表；元数据刷新应只打这里
+/// - **all**：仅用于确需跨窗口同步的少数场景
 ///
 /// 单栏时行为与旧 `FileListTableController.shared` 一致（后创建 / 获焦者成为 active）。
 /// 约定：仅在主线程读写（与 AppKit 列表生命周期一致）。
@@ -39,13 +39,15 @@ public enum FileListFocusRegistry {
         return thumbnailBoxes.compactMap(\.value)
     }
 
-    /// 判断窗口是否为当前应刷新 UI 的标签页（多标签时仅 `selectedWindow`）。
+    /// 判断窗口是否为当前应刷新 UI 的前台浏览窗（多窗口时仅 key 窗）。
     public static func isSelectedTabWindow(_ window: NSWindow?) -> Bool {
         guard let window else { return false }
-        if let group = window.tabGroup {
-            return group.selectedWindow === window
+        if window.isKeyWindow || window.isMainWindow { return true }
+        // 冷启动/激活中 keyWindow 常为 nil：允许可见浏览窗完成首帧列表与选中同步。
+        if NSApp.keyWindow == nil {
+            return window.isVisible
         }
-        return window.isVisible || window.isKeyWindow
+        return false
     }
 
     // MARK: - Registration
@@ -113,7 +115,7 @@ public enum FileListFocusRegistry {
         }
     }
 
-    /// 仅刷新当前选中标签内的列表（含双栏同窗的两个表）；跳过后台标签以避免 O(标签数) 主线程开销。
+    /// 仅刷新当前前台窗内的列表（含双栏同窗的两个表）；跳过后台窗以避免 O(窗口数) 主线程开销。
     public static func forEachSelectedTabTable(_ body: (FileListTableController) -> Void) {
         for table in allTables where table.isInSelectedTabWindow {
             body(table)
@@ -126,7 +128,7 @@ public enum FileListFocusRegistry {
         }
     }
 
-    /// 选中标签内列表是否仍在鼠标点选/框选/拖拽中。预览上屏应避开这段时间。
+    /// 前台窗内列表是否仍在鼠标点选/框选/拖拽中。预览上屏应避开这段时间。
     public static var isAnySelectedTabListPointerActive: Bool {
         for table in allTables where table.isInSelectedTabWindow {
             if table.isUserPointerActive { return true }

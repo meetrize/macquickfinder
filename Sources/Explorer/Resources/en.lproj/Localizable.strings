@@ -834,8 +834,8 @@
 "settings.general.right_panel_mode" = "Right Panel";
 "settings.general.right_panel_mode_footer" = "Auto-hide is the default: the right panel stays hidden with no file or folder selected, and restores the last Preview / Snippets / Git combination once you select something. Pinned keeps the current behavior regardless of selection.";
 "settings.general.right_panel_pinned" = "Pinned";
-"settings.general.single_window_mode" = "Single Window Mode";
-"settings.general.single_window_mode_footer" = "When enabled, folders opened from other apps navigate in the frontmost window’s current tab instead of opening a new window or tab. Manually created windows and tabs are unaffected.";
+"settings.general.single_window_mode" = "Open External Folders in Current Window";
+"settings.general.single_window_mode_footer" = "When enabled, folders opened from other apps navigate in the frontmost browser window instead of opening a new window. Manually created windows are unaffected.";
 "settings.git.choose" = "Choose…";
 "settings.git.choose_panel_title" = "Choose Git Executable";
 "settings.git.executable" = "Git Executable";

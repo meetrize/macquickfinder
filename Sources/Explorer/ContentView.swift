@@ -74,10 +74,28 @@ extension ContentView {
             )
             return false
         }
+        // 冷启动/切目录时，items 可能仍是上一目录。文件名兜底会误命中同名文件并清掉 pending，
+        // 真正列表到位后就再也选不中。必须确认命中项属于当前 path。
+        if isLoading, !listingBelongsToCurrentDirectory(items) {
+            ExternalOpenDiagnostic.logRaw(
+                "selection WAIT stale-listing path=\(selectionPath) loading=\(isLoading) dir=\(path) items=\(items.count)"
+            )
+            return false
+        }
         guard let item = ExternalSelectionPathMatcher.matchingItem(in: items, selectionPath: selectionPath) else {
             let sample = items.prefix(5).map(\.name).joined(separator: ",")
             ExternalOpenDiagnostic.logRaw(
                 "selection MISS want=\(selectionPath) dir=\(path) items=\(items.count) sample=[\(sample)]"
+            )
+            return false
+        }
+        let itemDirectory = ExternalSelectionPathMatcher.standardizedPath(
+            (item.id as NSString).deletingLastPathComponent
+        )
+        let currentDirectory = ExternalSelectionPathMatcher.standardizedPath(path)
+        guard itemDirectory == currentDirectory else {
+            ExternalOpenDiagnostic.logRaw(
+                "selection WAIT item-dir-mismatch want=\(selectionPath) itemDir=\(itemDirectory) dir=\(currentDirectory)"
             )
             return false
         }
@@ -87,6 +105,18 @@ extension ContentView {
         ExternalOpenDiagnostic.logRaw(
             "selection HIT name=\(item.name) id=\(item.id) dir=\(path)"
         )
+        return true
+    }
+
+    /// 当前 `items` 是否已是 `path` 目录的列表（防止用旧列表做外部选中）。
+    private func listingBelongsToCurrentDirectory(_ items: [FileItem]) -> Bool {
+        let currentDirectory = ExternalSelectionPathMatcher.standardizedPath(path)
+        for item in items where !item.isParentDirectoryEntry {
+            let itemDirectory = ExternalSelectionPathMatcher.standardizedPath(
+                (item.id as NSString).deletingLastPathComponent
+            )
+            return itemDirectory == currentDirectory
+        }
         return true
     }
 
@@ -121,6 +151,15 @@ extension ContentView {
             let sample = loadedItems.prefix(5).map(\.name).joined(separator: ",")
             ExternalOpenDiagnostic.logRaw(
                 "selection MISS-on-load want=\(pendingExternalSelectionPath) items=\(loadedItems.count) sample=[\(sample)]"
+            )
+            return
+        }
+        let itemDirectory = ExternalSelectionPathMatcher.standardizedPath(
+            (item.id as NSString).deletingLastPathComponent
+        )
+        guard itemDirectory == currentDirectory else {
+            ExternalOpenDiagnostic.logRaw(
+                "selection WAIT-on-load item-dir-mismatch want=\(pendingExternalSelectionPath) itemDir=\(itemDirectory) dir=\(currentDirectory)"
             )
             return
         }
@@ -205,46 +244,6 @@ extension ContentView {
         }
     }
 
-    private func applyPendingExternalNavigationForNewTab(_ navigation: ExplorerWindowTabCenter.PendingMainTabNavigation) {
-        didConsumeLaunchNavigation = true
-        pendingExternalSelectionPath = navigation.selectionPath.map {
-            ExternalSelectionPathMatcher.standardizedPath($0)
-        }
-        if let snapshot = navigation.itemsSnapshot, !snapshot.isEmpty, pathMatchesNewTabTarget(navigation.path) {
-            items = snapshot
-        }
-        if path != navigation.path {
-            path = navigation.path
-            if !isLoading {
-                loadItems()
-            }
-            scheduleExternalSelectionRetry()
-            return
-        }
-        if items.isEmpty {
-            if !applyExternalSelectionImmediatelyIfPossible(), !isLoading {
-                loadItems()
-            }
-            scheduleExternalSelectionRetry()
-            return
-        }
-        _ = applyExternalSelectionImmediatelyIfPossible()
-        scheduleExternalSelectionRetry()
-        scheduleSilentListingReconcileAfterSnapshot()
-    }
-
-    private func pathMatchesNewTabTarget(_ targetPath: String) -> Bool {
-        ExternalSelectionPathMatcher.standardizedPath(path)
-            == ExternalSelectionPathMatcher.standardizedPath(targetPath)
-    }
-
-    private func scheduleSilentListingReconcileAfterSnapshot() {
-        let appearedPath = path
-        DispatchQueue.main.async {
-            guard path == appearedPath else { return }
-            loadItems(clearingSelection: false, showsLoadingIndicator: false)
-        }
-    }
 
     func applyExternalOpenRequestIfNeeded() {
         guard windowSceneKind == .main || windowSceneKind == .folder else { return }
@@ -255,24 +254,22 @@ extension ContentView {
         let targetDir = ExternalSelectionPathMatcher.standardizedPath(pending.directoryPath)
         let myDir = ExternalSelectionPathMatcher.standardizedPath(path)
         let pathMatches = myDir == targetDir
-        let isSelectedTab = hostWindow.tabGroup?.selectedWindow === hostWindow
-            || hostWindow.tabGroup == nil
-            || hostWindow.tabGroup?.windows.count == 1
         let isKey = hostWindow.isKeyWindow
+        // 冷启动激活中 keyWindow 常仍为 nil：可见浏览窗也应承接 pending，否则只跳目录丢选中。
+        let canAcceptWhileActivating = NSApp.keyWindow == nil && hostWindow.isVisible
 
-        // 同组内已有标签显示 targetDir 时，只让该标签消费，避免错误标签被改路径。
-        // 不跨组查找：单窗口模式下背后独立窗显示同目录时，仍应由前台选中标签原地导航。
+        // 已有其它窗显示 targetDir 时，只让该窗消费。
         if !pathMatches,
            let owner = ExplorerWindowTabCenter.shared.windowShowingDirectory(
             targetDir,
-            inTabGroupOf: hostWindow
+            preferringGroupOf: hostWindow
            ),
            owner !== hostWindow {
             return
         }
 
-        // 限定投递窗：目录匹配 / 选中标签 / key 均可。
-        guard pathMatches || isSelectedTab || isKey else { return }
+        // 限定投递窗：目录匹配 / key / 冷启动激活中的可见窗。
+        guard pathMatches || isKey || canAcceptWhileActivating else { return }
 
         guard let request = externalFolderOpenCenter.consumePendingRequest() else { return }
         didConsumeLaunchNavigation = true
@@ -290,7 +287,7 @@ extension ContentView {
         return !ExplorerWindowTabCenter.shared.hasRegisteredWindows
     }
 
-    /// 当前是否为应处理 listing / 元数据 / 通知的活动浏览标签（多标签时仅选中标签）。
+    /// 当前是否为应处理 listing / 元数据 / 通知的活动浏览窗口（多窗口时仅 key 窗）。
     var isActiveExplorerTab: Bool {
         guard let hostWindow else {
             return !ExplorerWindowTabCenter.shared.hasRegisteredWindows
@@ -444,7 +441,6 @@ struct ContentView: View {
     /// 不直接 `@ObservedObject` TabCenter：revision 变化会重绘整棵 ContentView，新建标签时整窗闪一下。
     /// 也不 `@ObservedObject` DetachCoordinator：placement/revision 变化会重绘所有标签的整棵 ContentView。
     private let detachCoordinator = PreviewDetachCoordinator.shared
-    @State private var explorerTabBarState = ExplorerTabBarState.unavailable
     @State private var pendingExternalSelectionPath: String?
     @State private var pendingInlineRenamePath: String?
     @State private var showConnectServerSheet = false
@@ -464,19 +460,15 @@ struct ContentView: View {
     @AppStorage(AppPreferences.Search.mode) private var searchModeRaw = DirectorySearchMode.filename.rawValue
     @State private var contentQuery = ""
     @State private var isContentSearchFilterExpanded = false
-    /// 主场景新建标签时在 init 已写入目标路径，避免先落到首页再跳转。
-    private let bootstrappedFromPendingNewTab: Bool
-    /// 已用源标签列表快照填过首屏；首帧后再静默对账。
-    private let bootstrappedWithListingSnapshot: Bool
-    /// 新建标签首帧先占位右侧栏，下一帧再挂预览/片段/Git，缩短可交互时间。
-    @State private var deferHeavyRightPanels: Bool
+    /// 首帧可延后挂预览/片段/Git。
+    @State private var deferHeavyRightPanels = false
     /// auto 模式从「无选中」变为「有选中」时先让列表高亮上屏，下一帧再挂预览树。
     @State private var deferRightPanelForSelectionReveal = false
     /// 上一帧右栏是否已生效可见；用于识别「刚因选中弹出」。
     @State private var lastRightPanelEffectivelyVisible = false
     /// 世代内拒绝 restored 时，hostWindow 可能尚未挂上，挂上后立刻关闭。
     @State private var closeWhenHostWindowAppears = false
-    /// 无参 main 壳延后判决中：先隐藏，等 odoc/Reveal 抑制或收养为「+」。
+    /// 无参 main 壳延后判决中：先隐藏，等 odoc/Reveal 抑制后再关壳。
     @State private var isDeferredOrphanDecision = false
     @StateObject private var secondaryPane = ExplorerPaneState(
         id: .secondary,
@@ -495,47 +487,15 @@ struct ContentView: View {
         self.initialSelectionPath = initialSelectionPath
         self.windowSceneKind = windowSceneKind
 
-        let pendingTab = ExplorerWindowTabCenter.shared.peekPendingNewTabNavigation()
-        let snapshot = pendingTab?.itemsSnapshot
-
         if let initialPath {
             _path = State(initialValue: initialPath)
-            let matchedSnapshot: [FileItem]? = {
-                guard let pendingTab, let snapshot, !snapshot.isEmpty else { return nil }
-                let pending = ExternalSelectionPathMatcher.standardizedPath(pendingTab.path)
-                let initial = ExternalSelectionPathMatcher.standardizedPath(initialPath)
-                return pending == initial ? snapshot : nil
-            }()
-            if let matchedSnapshot {
-                _items = State(initialValue: matchedSnapshot)
-                bootstrappedFromPendingNewTab = true
-                bootstrappedWithListingSnapshot = true
-                _deferHeavyRightPanels = State(initialValue: true)
-            } else {
-                bootstrappedFromPendingNewTab = false
-                bootstrappedWithListingSnapshot = false
-                _deferHeavyRightPanels = State(initialValue: false)
+            if let initialSelectionPath {
+                _pendingExternalSelectionPath = State(
+                    initialValue: ExternalSelectionPathMatcher.standardizedPath(initialSelectionPath)
+                )
             }
-        } else if windowSceneKind == .main, let pendingTab {
-            _path = State(initialValue: pendingTab.path)
-            _pendingExternalSelectionPath = State(
-                initialValue: pendingTab.selectionPath.map {
-                    ExternalSelectionPathMatcher.standardizedPath($0)
-                }
-            )
-            if let snapshot, !snapshot.isEmpty {
-                _items = State(initialValue: snapshot)
-                bootstrappedWithListingSnapshot = true
-            } else {
-                bootstrappedWithListingSnapshot = false
-            }
-            bootstrappedFromPendingNewTab = true
-            _deferHeavyRightPanels = State(initialValue: true)
         } else {
             _path = State(initialValue: FileManager.default.homeDirectoryForCurrentUser.path)
-            bootstrappedFromPendingNewTab = false
-            bootstrappedWithListingSnapshot = false
-            _deferHeavyRightPanels = State(initialValue: false)
         }
     }
     
@@ -802,8 +762,6 @@ struct ContentView: View {
             HostWindowReader(
                 window: $hostWindow,
                 onWindowAttached: { window in
-                    // 必须先于 configure/merge：否则 odoc 壳会先并进标签栏再被关 → 闪一下。
-                    guard ExplorerWindowTabCenter.shared.attemptTabMerge(for: window) else { return }
                     ExplorerWindowTabCenter.shared.configureExplorerWindow(window)
                 }
             )
@@ -843,30 +801,16 @@ struct ContentView: View {
                 }
                 // fall through to normal host attach
             }
-            guard ExplorerWindowTabCenter.shared.attemptTabMerge(for: window) else { return }
             ExplorerWindowTabCenter.shared.configureExplorerWindow(window)
-            guard ExplorerWindowTabCenter.shared.noteWindowAppearedDuringProgrammaticTabGeneration(
-                window,
-                path: path
-            ) else {
-                return
-            }
-            if let navigation = ExplorerWindowTabCenter.shared.consumeInitialNavigationForNewTab(in: window) {
-                applyPendingExternalNavigationForNewTab(navigation)
-            } else {
-                scheduleExternalSelectionRetry()
-            }
+            scheduleExternalSelectionRetry()
             ExplorerWindowTabCenter.shared.registerWindow(window, path: path, sceneKind: windowSceneKind)
-            // Reveal 合并中禁止走 ⌘N 拆窗；否则会把新标签拆成同路径独立窗口。
-            if !ExplorerWindowTabCenter.shared.shouldIgnoreSystemNewWindowForTab {
-                ExplorerWindowTabCenter.shared.handleExplorerWindowDidAppear(window)
-            }
+            ExplorerWindowTabCenter.shared.handleExplorerWindowDidAppear(window)
             PreviewHostWindowRegistry.shared.register(hostWindowID: previewHostWindowID, window: window)
             // onAppear 时常尚无 hostWindow；在此 register 后才宣告会话就绪，供外部 Reveal 温启动。
             externalFolderOpenCenter.markSessionEstablished()
-            syncExplorerTabBarState()
+            // 冷启动：窗已挂上但未必已是 key，仍要消费 pending（含 selection）。
+            applyExternalOpenRequestIfNeeded()
             if window.isKeyWindow {
-                applyExternalOpenRequestIfNeeded()
                 scheduleClaimSharedDirectorySessionIfNeeded()
             }
             _ = applyExternalSelectionImmediatelyIfPossible()
@@ -882,11 +826,6 @@ struct ContentView: View {
                 }
             )
         }
-        .background(
-            ExplorerTabBarRevisionObserver(hostWindow: hostWindow, state: $explorerTabBarState)
-                .frame(width: 0, height: 0)
-                .accessibilityHidden(true)
-        )
         .onChange(of: path) { newPath in
             guard let hostWindow else { return }
             ExplorerWindowTabCenter.shared.registerWindow(hostWindow, path: newPath, sceneKind: windowSceneKind)
@@ -997,50 +936,19 @@ struct ContentView: View {
                 ExternalOpenDiagnostic.logRaw(
                     "ContentView bootstrap=initial path=\(initialPath) selection=\(initialSelectionPath ?? "nil")"
                 )
-                if bootstrappedWithListingSnapshot, !items.isEmpty {
-                    didConsumeLaunchNavigation = true
-                    scheduleSilentListingReconcileAfterSnapshot()
-                } else {
-                    loadItems()
-                }
+                loadItems()
                 scheduleExternalSelectionRetry()
             } else if windowSceneKind == .main {
                 if didConsumeLaunchNavigation {
                     if items.isEmpty, !isLoading {
                         loadItems()
-                    } else if bootstrappedWithListingSnapshot, !items.isEmpty {
-                        scheduleSilentListingReconcileAfterSnapshot()
                     }
-                } else if let pendingTab = ExplorerWindowTabCenter.shared.peekPendingNewTabNavigation() {
-                    // 新建标签：直接落到目标目录，避免先加载首页再跳转。
-                    didConsumeLaunchNavigation = true
-                    ExternalOpenDiagnostic.logRaw(
-                        "ContentView bootstrap=pending path=\(pendingTab.path)"
-                    )
-                    applyPendingExternalNavigationForNewTab(pendingTab)
-                } else if bootstrappedFromPendingNewTab {
-                    // merge 可能已清掉 pending；路径/选中已在 init 预填。
-                    didConsumeLaunchNavigation = true
-                    ExternalOpenDiagnostic.logRaw(
-                        "ContentView bootstrap=bootstrapped-pending path=\(path)"
-                    )
-                    if items.isEmpty {
-                        if !applyExternalSelectionImmediatelyIfPossible(), !isLoading {
-                            loadItems()
-                        }
-                    } else {
-                        _ = applyExternalSelectionImmediatelyIfPossible()
-                        scheduleSilentListingReconcileAfterSnapshot()
-                    }
-                    scheduleExternalSelectionRetry()
                 } else if let launchRequest = externalFolderOpenCenter.consumePendingRequest() {
                     didConsumeLaunchNavigation = true
                     applyLaunchNavigation(launchRequest)
                     ExternalOpenDiagnostic.logRaw("ContentView bootstrap=launch path=\(path)")
-                } else if ExplorerWindowTabCenter.shared.shouldRejectSurplusRestoredMainWindow()
-                    || ExplorerWindowTabCenter.shared.shouldRejectRestoredLaunchBootstrap() {
-                    // odoc 壳常比 application(open:) 更早到。立刻 adopt 会抢 pending、破坏微信 Reveal。
-                    // 延后判决：抑制期内 → 关壳；否则再尝试收养为系统「+」。
+                } else if ExplorerWindowTabCenter.shared.shouldRejectSurplusRestoredMainWindow() {
+                    // odoc 壳常比 application(open:) 更早到；延后关壳以免破坏外部 Reveal。
                     ExternalOpenDiagnostic.logRaw(
                         "ContentView bootstrap=deferred-orphan-decision scene=\(windowSceneKind) surplus=\(ExplorerWindowTabCenter.shared.shouldRejectSurplusRestoredMainWindow()) session=\(externalFolderOpenCenter.isSessionEstablished) registered=\(ExplorerWindowTabCenter.shared.hasRegisteredWindows)"
                     )
@@ -1055,16 +963,7 @@ struct ContentView: View {
                     )
                     ExternalOpenDiagnostic.logWindowSnapshot("bootstrap-restored-main")
                 }
-            } else if let pendingTab = ExplorerWindowTabCenter.shared.peekPendingNewTabNavigation() {
-                didConsumeLaunchNavigation = true
-                ExternalOpenDiagnostic.logRaw(
-                    "ContentView bootstrap=pending-folder path=\(pendingTab.path)"
-                )
-                applyPendingExternalNavigationForNewTab(pendingTab)
-            } else if ExplorerWindowTabCenter.shared.shouldRejectRestoredLaunchBootstrap()
-                || ExplorerWindowTabCenter.shared.shouldRejectSurplusRestoredMainWindow() {
-                // Reveal 后选中的常是 folder 标签；系统「+」会抛无 path 的 folder 壳。
-                // 与 main 一样延后收养，勿直接 rejected（否则只有 ⌘T 开出的 main 标签「+」才可用）。
+            } else if ExplorerWindowTabCenter.shared.shouldRejectSurplusRestoredMainWindow() {
                 ExternalOpenDiagnostic.logRaw(
                     "ContentView bootstrap=deferred-orphan-decision scene=folder surplus=\(ExplorerWindowTabCenter.shared.shouldRejectSurplusRestoredMainWindow()) session=\(externalFolderOpenCenter.isSessionEstablished) registered=\(ExplorerWindowTabCenter.shared.hasRegisteredWindows)"
                 )
@@ -1077,29 +976,20 @@ struct ContentView: View {
                 ExternalOpenDiagnostic.logRaw("ContentView bootstrap=restored-folder path=\(path)")
             }
             lastRecordedPath = path
-            syncExplorerTabBarState()
             lastHandledOpenRequestGeneration = externalFolderOpenCenter.openRequestGeneration
-            // 必须先 register path 再 markSessionEstablished：否则外部 Reveal 温启动分支
-            // 会因 path==nil 误判「目录不同」而 openNewTab，冷启动叠出第二标签。
+            // 必须先 register path 再 markSessionEstablished。
             var keepWindow = true
-            // 延后收养中：不要 noteWindowAppeared（世代内会把「+」壳当 surplus 关掉）。
             if isDeferredOrphanDecision {
                 keepWindow = false
             } else if let hostWindow {
-                keepWindow = ExplorerWindowTabCenter.shared.noteWindowAppearedDuringProgrammaticTabGeneration(
+                ExplorerWindowTabCenter.shared.registerWindow(
                     hostWindow,
-                    path: path
+                    path: path,
+                    sceneKind: windowSceneKind
                 )
-                if keepWindow {
-                    ExplorerWindowTabCenter.shared.registerWindow(
-                        hostWindow,
-                        path: path,
-                        sceneKind: windowSceneKind
-                    )
-                    externalFolderOpenCenter.markSessionEstablished()
-                }
+                externalFolderOpenCenter.markSessionEstablished()
             }
-            // 非首屏关键：延后到下一帧，让标签合并与目录列表先动起来。
+            // 非首屏关键：延后到下一帧。
             let appearedPath = path
             let shouldRevealRightPanels = deferHeavyRightPanels
             let shouldRecordPath = keepWindow
@@ -1116,7 +1006,7 @@ struct ContentView: View {
         .onDisappear {
             OperationRecordingHub.unregister(operationRecorder)
             operationRecordingCloseGuard.detach()
-            // 标签页切走/窗口关闭时停止后台全文扫描，避免旧搜索继续占 CPU 与内存。
+            // 窗口关闭时停止后台全文扫描，避免旧搜索继续占 CPU 与内存。
             contentSearchSession.cancelInFlightSearch()
         }
         .onReceive(externalFolderOpenCenter.$openRequestGeneration) { generation in
@@ -1731,14 +1621,6 @@ struct ContentView: View {
             .accessibilityHidden(true)
             .disabled(!canNavigateForward)
 
-            Button(L10n.Toolbar.showAllTabs) {
-                showAllExplorerTabs()
-            }
-            .keyboardShortcut(ExplorerKeyboardShortcuts.showAllTabs)
-            .labelsHidden()
-            .opacity(0)
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
 
             Button(L10n.Toolbar.newWindow) {
                 openNewExplorerWindow()
@@ -1752,7 +1634,6 @@ struct ContentView: View {
             ContentViewLocalShortcutMonitors(
                 isBarOrRenameEditing: isTextFieldEditing,
                 onNewWindow: { openNewExplorerWindow() },
-                onNewTab: { openNewExplorerTab() },
                 onCopyPaths: {
                     let selected = selectedItems
                     guard !selected.isEmpty else { return }
@@ -1808,7 +1689,6 @@ struct ContentView: View {
             blankMenuActions: blankMenuActions,
             previewDetach: previewDetach,
             previewBrowse: previewBrowse,
-            tabBarState: explorerTabBarState,
             showHiddenFiles: showHiddenFiles,
             canNavigateBack: canNavigateBack,
             canNavigateForward: canNavigateForward,
@@ -1851,7 +1731,7 @@ struct ContentView: View {
         ExplorerWindowTabCenter.shared.openNewWindow(path: path, from: hostWindow)
     }
 
-    /// odoc 壳可能早于 `application(open:)`；延后判决以免误收养破坏微信 Reveal。
+    /// odoc 壳可能早于 `application(open:)`；延后判决以免误关正在落地的外部打开窗。
     private func scheduleDeferredOrphanMainWindowDecision() {
         isDeferredOrphanDecision = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
@@ -1863,28 +1743,9 @@ struct ContentView: View {
         isDeferredOrphanDecision = false
         let center = ExplorerWindowTabCenter.shared
 
-        // 外部 Reveal pending 仍在：优先交给 Reveal，勿收成用户「+」。
-        if center.pendingNewTabIsExternalReveal == true,
-           let pending = center.peekPendingNewTabNavigation() {
-            ExternalOpenDiagnostic.logRaw(
-                "deferred orphan → apply reveal pending path=\(pending.path)"
-            )
-            applyPendingExternalNavigationForNewTab(pending)
-            attachDeferredOrphanHostWindowIfNeeded()
-            return
-        }
-
-        // 抑制期内且仍像 odoc 竞态（有外部世代 / 无用户 + pending）：关壳。
-        // Reveal 已结束后的抑制倒计时不挡用户「+」（否则 folder 标签上加号永久失败）。
-        let revealRace = center.isExternalOpenSuppressionActive
-            && center.pendingNewTabIsExternalReveal != false
-            && (center.isProgrammaticTabGenerationActive || center.pendingNewTabIsExternalReveal == true)
-        if revealRace || center.shouldRejectOrphanAdoptAfterRecentReveal {
-            ExternalOpenDiagnostic.logRaw(
-                revealRace
-                    ? "deferred orphan → reject (external reveal race)"
-                    : "deferred orphan → reject (recent reveal merge)"
-            )
+        // 外部打开抑制期内：关壳，避免 odoc 叠窗。
+        if center.isExternalOpenSuppressionActive || center.shouldRejectSurplusRestoredMainWindow() {
+            ExternalOpenDiagnostic.logRaw("deferred orphan → reject (surplus/odoc)")
             if let window = hostWindow {
                 center.closeSurplusWindow(window, reason: "deferred-odoc-reject")
             } else {
@@ -1893,73 +1754,12 @@ struct ContentView: View {
             return
         }
 
-        // 用户「+」已写入 pending：本窗消费它。
-        if center.pendingNewTabIsExternalReveal == false,
-           let pending = center.peekPendingNewTabNavigation() {
-            ExternalOpenDiagnostic.logRaw(
-                "deferred orphan → apply + pending path=\(pending.path)"
-            )
-            applyPendingExternalNavigationForNewTab(pending)
-            attachDeferredOrphanHostWindowIfNeeded()
-            return
-        }
-
-        if let adopted = center.beginAdoptingOrphanMainWindowAsNewTab() {
-            ExternalOpenDiagnostic.logRaw(
-                "deferred orphan → adopt-system-plus path=\(adopted.path)"
-            )
-            applyPendingExternalNavigationForNewTab(adopted)
-            attachDeferredOrphanHostWindowIfNeeded()
-            return
-        }
-
+        // 抑制已结束且仍是无业务路径的壳：关闭。
         ExternalOpenDiagnostic.logRaw("deferred orphan → reject (no adopt)")
         if let window = hostWindow {
             center.closeSurplusWindow(window, reason: "deferred-orphan-reject")
         } else {
             closeWhenHostWindowAppears = true
-        }
-    }
-
-    private func attachDeferredOrphanHostWindowIfNeeded() {
-        guard let window = hostWindow else { return }
-        window.alphaValue = 1
-        guard ExplorerWindowTabCenter.shared.attemptTabMerge(for: window) else { return }
-        ExplorerWindowTabCenter.shared.configureExplorerWindow(window)
-        if let navigation = ExplorerWindowTabCenter.shared.consumeInitialNavigationForNewTab(in: window) {
-            applyPendingExternalNavigationForNewTab(navigation)
-        }
-        ExplorerWindowTabCenter.shared.registerWindow(window, path: path, sceneKind: windowSceneKind)
-        externalFolderOpenCenter.markSessionEstablished()
-        syncExplorerTabBarState()
-        if window.isKeyWindow {
-            scheduleClaimSharedDirectorySessionIfNeeded()
-        }
-    }
-
-    private func openNewExplorerTab() {
-        // 超大目录复制快照会卡住主线程；宁可回退到异步枚举。
-        let snapshot = items.count <= 8_000 ? items : nil
-        ExplorerWindowTabCenter.shared.openNewTab(
-            path: path,
-            itemsSnapshot: snapshot,
-            from: hostWindow
-        )
-    }
-
-    private func showAllExplorerTabs() {
-        ExplorerWindowTabCenter.shared.showAllTabs(in: hostWindow)
-    }
-
-    private func toggleExplorerTabBar() {
-        ExplorerWindowTabCenter.shared.toggleTabBar(in: hostWindow)
-        syncExplorerTabBarState()
-    }
-
-    private func syncExplorerTabBarState() {
-        let newState = ExplorerWindowTabCenter.tabBarState(for: hostWindow)
-        if explorerTabBarState != newState {
-            explorerTabBarState = newState
         }
     }
 
@@ -2013,13 +1813,9 @@ struct ContentView: View {
             deletableSelectedItems: deletableSelectedItems,
             leftPanelMode: leftPanelMode,
             isCustomizing: toolbarStore.isCustomizing,
-            tabBarState: explorerTabBarState,
             isOperationRecording: operationRecorder.isRecording,
             toggleLeftPanelVisibility: toggleLeftPanelVisibility,
             openNewWindow: openNewExplorerWindow,
-            openNewTab: openNewExplorerTab,
-            showAllTabs: showAllExplorerTabs,
-            toggleTabBar: toggleExplorerTabBar,
             createNewFolder: createNewFolder,
             createNewFile: createNewFile,
             deleteSelectedItems: deleteSelectedItems,

@@ -109,8 +109,6 @@ enum AppPreferences {
         static let globalToggleEnabled = "shortcuts.globalToggleEnabled"
         static let globalToggleKeyCode = "shortcuts.globalToggleKeyCode"
         static let globalToggleModifiers = "shortcuts.globalToggleModifiers"
-        static let newTabKeyCode = "shortcuts.newTabKeyCode"
-        static let newTabModifiers = "shortcuts.newTabModifiers"
         static let copyPathKeyCode = "shortcuts.copyPathKeyCode"
         static let copyPathModifiers = "shortcuts.copyPathModifiers"
         static let previewTextEditKeyCode = "shortcuts.previewTextEditKeyCode"

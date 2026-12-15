@@ -101,7 +101,6 @@ struct ContentViewLocalShortcutMonitors: View {
 
     let isBarOrRenameEditing: Bool
     let onNewWindow: () -> Void
-    let onNewTab: () -> Void
     let onCopyPaths: () -> Void
 
     private var isAnyTextFieldEditing: Bool {
@@ -119,14 +118,6 @@ struct ContentViewLocalShortcutMonitors: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
 
-            LocalShortcutMonitor(
-                binding: shortcutSettings.newTabBinding,
-                isEnabled: !isAnyTextFieldEditing
-            ) {
-                onNewTab()
-            }
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
 
             LocalShortcutMonitor(
                 binding: shortcutSettings.copyPathBinding,

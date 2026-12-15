@@ -8,7 +8,6 @@ enum CommandPaletteRegistry {
         "toggle_left_panel",
         "toggle_snippets",
         "connect_server",
-        "new_tab",
         "open_settings",
         "customize_toolbar",
         "open_help_cheat_sheet",
@@ -85,38 +84,6 @@ enum CommandPaletteRegistry {
             priority: 84,
             isEnabled: { _ in true },
             perform: { ToolbarBuiltinDispatcher.perform(.newWindow, environment: $0.toolbarEnvironment) }
-        ),
-        CommandPaletteDefinition(
-            id: "new_tab",
-            title: { _ in L10n.Toolbar.newTab },
-            category: L10n.Help.sectionTitle("layout"),
-            keywords: ["tab", "新标签"],
-            shortcutDisplay: ShortcutBinding.defaultNewTab.displayString,
-            priority: 83,
-            isEnabled: { _ in true },
-            perform: { ToolbarBuiltinDispatcher.perform(.newTab, environment: $0.toolbarEnvironment) }
-        ),
-        CommandPaletteDefinition(
-            id: "show_all_tabs",
-            title: { _ in L10n.Toolbar.showAllTabs },
-            category: L10n.Help.sectionTitle("layout"),
-            keywords: ["tabs", "overview", "标签"],
-            shortcutDisplay: "⌘⇧\\",
-            priority: 82,
-            isEnabled: { $0.tabBarState.isTabbingAvailable && $0.tabBarState.tabCount > 1 },
-            perform: { ToolbarBuiltinDispatcher.perform(.showAllTabs, environment: $0.toolbarEnvironment) }
-        ),
-        CommandPaletteDefinition(
-            id: "toggle_tab_bar",
-            title: { context in
-                context.tabBarState.isVisible ? L10n.Toolbar.hideTabBar : L10n.Toolbar.showTabBar
-            },
-            category: L10n.Help.sectionTitle("layout"),
-            keywords: ["tab bar", "标签栏"],
-            shortcutDisplay: nil,
-            priority: 81,
-            isEnabled: { $0.tabBarState.isTabbingAvailable },
-            perform: { ToolbarBuiltinDispatcher.perform(.toggleTabBar, environment: $0.toolbarEnvironment) }
         ),
 
         // MARK: - Panels

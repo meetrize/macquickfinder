@@ -2,7 +2,7 @@ import SwiftUI
 
 enum ToolbarMainGroup: Int, CaseIterable {
     case fileActions
-    case windowTabs
+    case windows
     case panels
     case viewModes
     case utilities
@@ -22,8 +22,8 @@ enum ToolbarMainGroup: Int, CaseIterable {
         switch builtin {
         case .newFile, .newFolder, .delete:
             return ToolbarMainGroup.fileActions.rawValue
-        case .newWindow, .newTab, .showAllTabs, .toggleTabBar:
-            return ToolbarMainGroup.windowTabs.rawValue
+        case .newWindow:
+            return ToolbarMainGroup.windows.rawValue
         case .preview, .snippets, .git, .outputPanel:
             return ToolbarMainGroup.panels.rawValue
         case .listView, .thumbnailView, .dualPane:
@@ -59,9 +59,6 @@ enum ToolbarMainGroup: Int, CaseIterable {
         .newFolder,
         .delete,
         .newWindow,
-        .newTab,
-        .showAllTabs,
-        .toggleTabBar,
         .preview,
         .snippets,
         .git,

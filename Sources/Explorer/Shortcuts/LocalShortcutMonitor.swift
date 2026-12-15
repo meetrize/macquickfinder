@@ -21,7 +21,7 @@ struct LocalShortcutMonitor: NSViewRepresentable {
     }
 
     final class MonitorView: NSView {
-        var binding: ShortcutBinding = .defaultNewTab
+        var binding: ShortcutBinding = .defaultCopyPath
         var isEnabled = true
         var onShortcut: (() -> Void)?
         private var monitor: Any?

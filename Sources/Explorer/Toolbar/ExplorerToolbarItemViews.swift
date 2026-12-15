@@ -126,48 +126,6 @@ struct ExplorerToolbarItemView: View {
                 } else {
                     newWindowButton
                 }
-            case .newTab:
-                let newTabButton = Button {
-                    ToolbarBuiltinDispatcher.perform(.newTab, environment: environment)
-                } label: {
-                    SFSymbolToolbarIcon(systemName: "square.on.square")
-                }
-                .buttonStyle(ExplorerToolbarPlainButtonStyle())
-                .disabled(isBuiltinDisabled(.newTab))
-                if let tooltip = tooltipForBuiltin(.newTab) {
-                    newTabButton.instantHoverTooltip(tooltip)
-                } else {
-                    newTabButton
-                }
-            case .showAllTabs:
-                let showAllTabsButton = Button {
-                    ToolbarBuiltinDispatcher.perform(.showAllTabs, environment: environment)
-                } label: {
-                    SFSymbolToolbarIcon(systemName: "square.stack.3d.down.right")
-                }
-                .buttonStyle(ExplorerToolbarPlainButtonStyle())
-                .disabled(isBuiltinDisabled(.showAllTabs))
-                if let tooltip = tooltipForBuiltin(.showAllTabs) {
-                    showAllTabsButton.instantHoverTooltip(tooltip)
-                } else {
-                    showAllTabsButton
-                }
-            case .toggleTabBar:
-                let toggleTabBarButton = Button {
-                    ToolbarBuiltinDispatcher.perform(.toggleTabBar, environment: environment)
-                } label: {
-                    SFSymbolToolbarIcon(
-                        systemName: "squares.below.rectangle",
-                        isActive: environment.tabBarState.isVisible
-                    )
-                }
-                .buttonStyle(ExplorerToolbarPlainButtonStyle())
-                .disabled(isBuiltinDisabled(.toggleTabBar))
-                if let tooltip = tooltipForBuiltin(.toggleTabBar) {
-                    toggleTabBarButton.instantHoverTooltip(tooltip)
-                } else {
-                    toggleTabBarButton
-                }
             case .preview:
                 let previewButton = Button {
                     ToolbarBuiltinDispatcher.perform(.preview, environment: environment)
@@ -368,20 +326,6 @@ struct ExplorerToolbarItemView: View {
                 : L10n.Toolbar.showRightPanel
         case .newWindow:
             return L10n.Toolbar.newWindow
-        case .newTab:
-            return L10n.Toolbar.newTab
-        case .showAllTabs:
-            return L10n.Toolbar.showAllTabs
-        case .toggleTabBar:
-            if !environment.tabBarState.isTabbingAvailable {
-                return L10n.Toolbar.tabBarUnavailable
-            }
-            if !environment.tabBarState.canToggle {
-                return L10n.Toolbar.tabBarCannotHideMultiple
-            }
-            return environment.tabBarState.isVisible
-                ? L10n.Toolbar.hideTabBar
-                : L10n.Toolbar.showTabBar
         case .preview:
             return environment.layout.showPreview ? L10n.Menu.hidePreview : L10n.Menu.showPreview
         case .snippets:
@@ -424,9 +368,6 @@ struct ExplorerToolbarItemView: View {
         if builtin == .delete {
             return environment.deletableSelectedItems.isEmpty
         }
-        if builtin == .toggleTabBar {
-            return !environment.tabBarState.canToggle
-        }
         return false
     }
 }
@@ -466,12 +407,6 @@ extension ToolbarBuiltinID {
             return .panelRight
         case .newWindow:
             return .appWindow
-        case .newTab:
-            return .squarePlus
-        case .showAllTabs:
-            return .galleryHorizontalEnd
-        case .toggleTabBar:
-            return .panelTop(isActive: environment.tabBarState.isVisible)
         case .preview:
             return .fileImage(isActive: environment.layout.showPreview)
         case .snippets:
@@ -510,15 +445,6 @@ extension ToolbarBuiltinID {
                 .font(.system(size: 12, weight: .medium))
         case .newWindow:
             SFSymbolToolbarIcon(systemName: "rectangle.on.rectangle")
-        case .newTab:
-            SFSymbolToolbarIcon(systemName: "square.on.square")
-        case .showAllTabs:
-            SFSymbolToolbarIcon(systemName: "square.stack.3d.down.right")
-        case .toggleTabBar:
-            SFSymbolToolbarIcon(
-                systemName: "squares.below.rectangle",
-                isActive: environment.tabBarState.isVisible
-            )
         case .preview:
             PreviewToolbarIcon(isActive: environment.layout.showPreview)
         case .recordOperations:

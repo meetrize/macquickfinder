@@ -299,7 +299,6 @@ enum L10n {
             static var recordingPlaceholder: String { ModuleLocalization.localized("settings.shortcut.recording_placeholder", bundle: .module) }
             static var cheatSheet: String { ModuleLocalization.localized("settings.shortcut.cheat_sheet", bundle: .module) }
             static var closeDetachedPreview: String { ModuleLocalization.localized("settings.shortcut.close_detached_preview", bundle: .module) }
-            static var newTab: String { ModuleLocalization.localized("settings.shortcut.new_tab", bundle: .module) }
             static var copyPath: String { ModuleLocalization.localized("settings.shortcut.copy_path", bundle: .module) }
             static var previewTextEdit: String { ModuleLocalization.localized("settings.shortcut.preview_text_edit", bundle: .module) }
 
@@ -564,16 +563,6 @@ enum L10n {
         static var showRightPanel: String { ModuleLocalization.localized("toolbar.show_right_panel", bundle: .module) }
         static var hideRightPanel: String { ModuleLocalization.localized("toolbar.hide_right_panel", bundle: .module) }
         static var newWindow: String { ModuleLocalization.localized("toolbar.new_window", bundle: .module) }
-        static var newTab: String { ModuleLocalization.localized("toolbar.new_tab", bundle: .module) }
-        static var closeTab: String { ModuleLocalization.localized("toolbar.close_tab", bundle: .module) }
-        static var closeOtherTabs: String { ModuleLocalization.localized("toolbar.close_other_tabs", bundle: .module) }
-        static var closeTabsToTheRight: String { ModuleLocalization.localized("toolbar.close_tabs_to_the_right", bundle: .module) }
-        static var moveTabToNewWindow: String { ModuleLocalization.localized("toolbar.move_tab_to_new_window", bundle: .module) }
-        static var showAllTabs: String { ModuleLocalization.localized("toolbar.show_all_tabs", bundle: .module) }
-        static var showTabBar: String { ModuleLocalization.localized("toolbar.show_tab_bar", bundle: .module) }
-        static var hideTabBar: String { ModuleLocalization.localized("toolbar.hide_tab_bar", bundle: .module) }
-        static var tabBarCannotHideMultiple: String { ModuleLocalization.localized("toolbar.tab_bar.cannot_hide_multiple", bundle: .module) }
-        static var tabBarUnavailable: String { ModuleLocalization.localized("toolbar.tab_bar.unavailable", bundle: .module) }
         static var newFolder: String { ModuleLocalization.localized("toolbar.new_folder", bundle: .module) }
         static var newFile: String { ModuleLocalization.localized("toolbar.new_file", bundle: .module) }
         static var recordOperations: String { ModuleLocalization.localized("toolbar.record_operations", bundle: .module) }

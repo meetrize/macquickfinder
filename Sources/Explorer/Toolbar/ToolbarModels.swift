@@ -105,9 +105,6 @@ enum ToolbarBuiltinID: String, Codable, CaseIterable, Identifiable {
     case leftPanel
     case rightPanel
     case newWindow
-    case newTab
-    case showAllTabs
-    case toggleTabBar
     case preview
     case snippets
     case git
@@ -203,7 +200,7 @@ enum OpenAppDeliveryMode: String, Codable {
 }
 
 struct ToolbarLayoutConfig: Codable, Equatable {
-    static let currentSchemaVersion = 2
+    static let currentSchemaVersion = 3
     static let maxVisibleShortcuts = 12
 
     var schemaVersion: Int
@@ -257,9 +254,6 @@ struct ToolbarLayoutConfig: Codable, Equatable {
             (.leftPanel, .leading),
             (.rightPanel, .leading),
             (.newWindow, .main),
-            (.newTab, .main),
-            (.showAllTabs, .main),
-            (.toggleTabBar, .main),
             (.preview, .main),
             (.snippets, .main),
             (.git, .main),
