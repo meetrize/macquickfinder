@@ -27,16 +27,13 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
     func testDefaultLayoutMatchesBuiltinOrder() {
         let layout = ToolbarLayoutConfig.default
         XCTAssertEqual(layout.visibleItems.count, ToolbarBuiltinID.allCases.count)
-        XCTAssertEqual(layout.visibleItems.first?.id, ToolbarBuiltinID.newFile.rawValue)
+        XCTAssertEqual(layout.visibleItems.first?.id, ToolbarBuiltinID.leftPanel.rawValue)
         XCTAssertEqual(layout.visibleItems.last?.id, ToolbarBuiltinID.thumbnailSizeSlider.rawValue)
 
         let leadingIDs = layout.items(in: .leading).map(\.id)
         XCTAssertEqual(
             leadingIDs,
             [
-                ToolbarBuiltinID.newFile.rawValue,
-                ToolbarBuiltinID.newFolder.rawValue,
-                ToolbarBuiltinID.delete.rawValue,
                 ToolbarBuiltinID.leftPanel.rawValue,
                 ToolbarBuiltinID.rightPanel.rawValue,
             ]
@@ -44,8 +41,11 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
 
         let mainIDs = layout.items(in: .main).map(\.id)
         XCTAssertEqual(
-            mainIDs.prefix(1).map { $0 },
+            Array(mainIDs.prefix(4)),
             [
+                ToolbarBuiltinID.newFile.rawValue,
+                ToolbarBuiltinID.newFolder.rawValue,
+                ToolbarBuiltinID.delete.rawValue,
                 ToolbarBuiltinID.newWindow.rawValue,
             ]
         )
@@ -147,8 +147,64 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
 
         layout.mergeNewBuiltinItemsFromDefault()
 
-        let leadingIDs = layout.items(in: .leading).map(\.id)
-        XCTAssertEqual(leadingIDs.first, ToolbarBuiltinID.newFile.rawValue)
+        let mainIDs = layout.items(in: .main).map(\.id)
+        XCTAssertEqual(mainIDs.first, ToolbarBuiltinID.newFile.rawValue)
+    }
+
+    func testMigrateSchema4MovesFileActionsFromLeadingToMain() {
+        var layout = ToolbarLayoutConfig(
+            schemaVersion: 3,
+            visibleItems: [
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.newFile.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.newFolder.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.delete.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.leftPanel.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.rightPanel.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.newWindow.rawValue, zone: .main, kind: .builtin),
+            ]
+        )
+
+        layout.sanitize()
+
+        XCTAssertEqual(layout.schemaVersion, ToolbarLayoutConfig.currentSchemaVersion)
+        XCTAssertEqual(
+            layout.items(in: .leading).map(\.id),
+            [
+                ToolbarBuiltinID.leftPanel.rawValue,
+                ToolbarBuiltinID.rightPanel.rawValue,
+            ]
+        )
+        XCTAssertEqual(
+            Array(layout.items(in: .main).map(\.id).prefix(4)),
+            [
+                ToolbarBuiltinID.newFile.rawValue,
+                ToolbarBuiltinID.newFolder.rawValue,
+                ToolbarBuiltinID.delete.rawValue,
+                ToolbarBuiltinID.newWindow.rawValue,
+            ]
+        )
+    }
+
+    func testMigrateSchema4DoesNotMoveIntentionallyPlacedFileActions() {
+        var layout = ToolbarLayoutConfig(
+            schemaVersion: 3,
+            visibleItems: [
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.leftPanel.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.newFile.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.rightPanel.rawValue, zone: .leading, kind: .builtin),
+            ]
+        )
+
+        layout.sanitize()
+
+        XCTAssertEqual(
+            layout.items(in: .leading).map(\.id),
+            [
+                ToolbarBuiltinID.leftPanel.rawValue,
+                ToolbarBuiltinID.newFile.rawValue,
+                ToolbarBuiltinID.rightPanel.rawValue,
+            ]
+        )
     }
 
     func testDeleteCustomOpenAppRemovesActionAndVisibleEntry() {

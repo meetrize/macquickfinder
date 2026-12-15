@@ -200,7 +200,8 @@ enum OpenAppDeliveryMode: String, Codable {
 }
 
 struct ToolbarLayoutConfig: Codable, Equatable {
-    static let currentSchemaVersion = 3
+    /// v4：将新建文件 / 新建文件夹 / 删除默认放到右侧 main 区最左侧（原先在 leading）。
+    static let currentSchemaVersion = 4
     static let maxVisibleShortcuts = 12
 
     var schemaVersion: Int
@@ -248,11 +249,11 @@ struct ToolbarLayoutConfig: Codable, Equatable {
 
     static var `default`: ToolbarLayoutConfig {
         let builtins: [(ToolbarBuiltinID, ToolbarZone)] = [
-            (.newFile, .leading),
-            (.newFolder, .leading),
-            (.delete, .leading),
             (.leftPanel, .leading),
             (.rightPanel, .leading),
+            (.newFile, .main),
+            (.newFolder, .main),
+            (.delete, .main),
             (.newWindow, .main),
             (.preview, .main),
             (.snippets, .main),
@@ -384,7 +385,35 @@ struct ToolbarLayoutConfig: Codable, Equatable {
         customOpenApps = customOpenApps.filter(\.enabled)
         customOpenShortcuts = customOpenShortcuts.filter(\.enabled)
         visibleItems = cleaned
+        migrateSchemaIfNeeded()
         schemaVersion = Self.currentSchemaVersion
+    }
+
+    /// 将旧默认布局中位于 leading 最左侧的「新建 / 新建文件夹 / 删除」迁到 main 最前。
+    /// 仅当 leading 以该旧默认三元组开头时迁移，避免覆盖用户刻意放在左侧的自定义。
+    mutating func migrateSchemaIfNeeded() {
+        guard schemaVersion < 4 else { return }
+        migrateFileActionsFromLeadingToMainIfNeeded()
+    }
+
+    private mutating func migrateFileActionsFromLeadingToMainIfNeeded() {
+        let fileActionIDs = [
+            ToolbarBuiltinID.newFile.rawValue,
+            ToolbarBuiltinID.newFolder.rawValue,
+            ToolbarBuiltinID.delete.rawValue,
+        ]
+        let leading = items(in: .leading)
+        guard leading.count >= 3,
+              zip(leading.prefix(3).map(\.id), fileActionIDs).allSatisfy({ $0.0 == $0.1 }),
+              leading.prefix(3).allSatisfy({ $0.kind == .builtin })
+        else { return }
+
+        for id in fileActionIDs {
+            removeVisible(itemID: id)
+        }
+        for id in fileActionIDs.reversed() {
+            insertVisible(itemID: id, kind: .builtin, zone: .main, at: 0)
+        }
     }
 
     /// 从磁盘加载后，将新版本新增的内置项补进布局（不恢复用户已隐藏项）。
