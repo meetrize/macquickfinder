@@ -794,9 +794,21 @@ struct BarTextField: View {
     var showsClearButton = false
     var clearTextOnEscape = false
     var onSubmit: (() -> Void)? = nil
+    /// 默认 28；顶栏搜索可与相邻开关对齐为更矮高度。
+    var height: CGFloat = 28
     
     private let cornerRadius: CGFloat = 7
-    private let fieldHeight: CGFloat = 28
+
+    private var isCompact: Bool { height < 26 }
+
+    private var horizontalPadding: CGFloat {
+        if shape == .capsule {
+            return isCompact ? 8 : 10
+        }
+        return 8
+    }
+
+    private var iconFontSize: CGFloat { isCompact ? 11 : 12 }
     
     private var showsFocusBorder: Bool {
         activeField == fieldID
@@ -807,10 +819,10 @@ struct BarTextField: View {
     }
     
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: isCompact ? 5 : 6) {
             if let icon {
                 Image(systemName: icon)
-                    .font(.system(size: 12))
+                    .font(.system(size: iconFontSize))
                     .foregroundStyle(.secondary)
             }
             
@@ -820,6 +832,7 @@ struct BarTextField: View {
                 prompt: prompt,
                 text: $text,
                 activeField: $activeField,
+                fontSize: isCompact ? 12 : NSFont.systemFontSize,
                 onSubmit: { onSubmit?() }
             )
             .background(
@@ -844,7 +857,7 @@ struct BarTextField: View {
                     }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12))
+                        .font(.system(size: iconFontSize))
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
@@ -854,8 +867,8 @@ struct BarTextField: View {
                 .instantHoverTooltip(L10n.Pathbar.clear)
             }
         }
-        .padding(.horizontal, shape == .capsule ? 10 : 8)
-        .frame(height: fieldHeight)
+        .padding(.horizontal, horizontalPadding)
+        .frame(height: height)
         .background {
             Group {
                 switch shape {
@@ -954,6 +967,7 @@ private struct BarPlainTextFieldRepresentable: NSViewRepresentable {
     let prompt: String
     @Binding var text: String
     @Binding var activeField: BarTextFieldID?
+    var fontSize: CGFloat = NSFont.systemFontSize
     var onSubmit: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -964,6 +978,7 @@ private struct BarPlainTextFieldRepresentable: NSViewRepresentable {
         let field = BarPlainTextField()
         field.stringValue = text
         field.placeholderString = prompt
+        field.font = .systemFont(ofSize: fontSize)
         field.onCommit = { [weak coordinator = context.coordinator] in
             coordinator?.onSubmit()
         }
@@ -999,6 +1014,10 @@ private struct BarPlainTextFieldRepresentable: NSViewRepresentable {
 
         if nsView.placeholderString != prompt {
             nsView.placeholderString = prompt
+        }
+        let resolvedFont = NSFont.systemFont(ofSize: fontSize)
+        if nsView.font != resolvedFont {
+            nsView.font = resolvedFont
         }
 
         applyTextIfSafe(nsView, text: text)

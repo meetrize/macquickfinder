@@ -833,7 +833,11 @@ enum L10n {
         static var quickSearch: String { ModuleLocalization.localized("search.quick_search", bundle: .module) }
         static var closeQuickSearch: String { ModuleLocalization.localized("search.close_quick_search", bundle: .module) }
         static var modeFilename: String { ModuleLocalization.localized("search.mode.filename", bundle: .module) }
+        static var modeFile: String { ModuleLocalization.localized("search.mode.file", bundle: .module) }
         static var modeContent: String { ModuleLocalization.localized("search.mode.content", bundle: .module) }
+        static var modeToggleAccessibility: String {
+            ModuleLocalization.localized("search.mode.toggle_accessibility", bundle: .module)
+        }
         static var contentPrompt: String { ModuleLocalization.localized("search.content_prompt", bundle: .module) }
         static var contentNoResults: String { ModuleLocalization.localized("search.content_no_results", bundle: .module) }
         static var contentTruncated: String { ModuleLocalization.localized("search.content_truncated", bundle: .module) }

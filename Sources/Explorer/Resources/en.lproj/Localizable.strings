@@ -803,7 +803,9 @@
 "search.filter.title" = "Filter";
 "search.focus" = "Focus Search";
 "search.mode.content" = "Content";
+"search.mode.file" = "File";
 "search.mode.filename" = "Filename";
+"search.mode.toggle_accessibility" = "Search by file name or content";
 "search.prompt" = "Search files";
 "search.quick_search" = "Quick Search";
 "settings.auto_show_output" = "Auto-show Output Panel on Shell Run";

@@ -803,7 +803,9 @@
 "search.filter.title" = "过滤";
 "search.focus" = "聚焦搜索";
 "search.mode.content" = "内容";
+"search.mode.file" = "文件";
 "search.mode.filename" = "文件名";
+"search.mode.toggle_accessibility" = "按文件名或内容搜索";
 "search.prompt" = "搜索文件";
 "search.quick_search" = "快速搜索";
 "settings.auto_show_output" = "Shell 执行时自动展开输出面板";

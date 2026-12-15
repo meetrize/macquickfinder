@@ -1529,7 +1529,8 @@ struct ContentView: View {
                         searchText: $searchText,
                         contentQuery: $contentQuery,
                         activeBarField: $activeBarField,
-                        isFilterExpanded: $isContentSearchFilterExpanded
+                        isFilterExpanded: $isContentSearchFilterExpanded,
+                        hostWindow: hostWindow
                     )
                 }
             )
