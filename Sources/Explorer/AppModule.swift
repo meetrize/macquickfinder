@@ -1396,8 +1396,14 @@ private final class ExplorerAppDelegate: NSObject, NSApplicationDelegate {
         ExplorerSessionRecovery.prepareLaunchIfNeeded()
         FileServicesMenuSupport.registerIfNeeded()
         AppMemoryPressure.installHandler()
+        AppIdleMemoryReclaimer.installIfNeeded()
         PasteboardPasteAvailability.shared.install()
         GlobalHotkeyService.shared.start()
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        // 失活时再兜一层（Reclaimer 也订了同名通知；此处保证顺序在其它清理之后）。
+        AppIdleMemoryReclaimer.reclaim(reason: .resignActive)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

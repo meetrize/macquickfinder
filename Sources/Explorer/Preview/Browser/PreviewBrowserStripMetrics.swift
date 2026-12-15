@@ -38,8 +38,8 @@ enum PreviewBrowserStripMetrics {
     static let contentPrefetchSettleMilliseconds: UInt64 = 300
     /// 键盘/导航切换或当前项加载完成后立即预取相邻项。
     static let contentPrefetchImmediateDelay: UInt64 = 0
-    static let contentPrefetchMaxFileSize: Int64 = 8 * 1024 * 1024
-    static let contentPrefetchMaxBuffers = 2
+    static let contentPrefetchMaxFileSize: Int64 = 4 * 1024 * 1024
+    static let contentPrefetchMaxBuffers = 1
     static let stripSpringResponse: Double = 0.28
     static let stripSpringDamping: Double = 0.82
 

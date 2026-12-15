@@ -57,10 +57,10 @@ final class ThumbnailCache {
     private let diskCache = ThumbnailDiskCache()
     private let lock = NSLock()
     
-    private let maxEntryCount = 500
-    /// 空闲默认预算；低于历史 80MB，避免浏览后长期顶满峰值。
-    static let defaultMaxTotalCost = 32 * 1024 * 1024
-    static let criticalMaxTotalCost = 16 * 1024 * 1024
+    private let maxEntryCount = 200
+    /// 空闲默认预算：优先压 RSS；滚动缩略图模式仍可即时回填磁盘缓存。
+    static let defaultMaxTotalCost = 16 * 1024 * 1024
+    static let criticalMaxTotalCost = 8 * 1024 * 1024
     private var maxTotalCost = ThumbnailCache.defaultMaxTotalCost
     
     /// 仅查内存 LRU，主线程安全且不做磁盘 I/O。

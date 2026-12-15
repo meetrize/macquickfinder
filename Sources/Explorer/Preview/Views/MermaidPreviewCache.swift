@@ -16,8 +16,8 @@ final class MermaidPreviewCache {
     private let storage = NSCache<NSString, Box>()
 
     private init() {
-        storage.countLimit = 20
-        storage.totalCostLimit = 32 * 1024 * 1024
+        storage.countLimit = 8
+        storage.totalCostLimit = 8 * 1024 * 1024
     }
 
     subscript(key: String) -> MarkdownPreviewMermaidBlock.CachedRender? {

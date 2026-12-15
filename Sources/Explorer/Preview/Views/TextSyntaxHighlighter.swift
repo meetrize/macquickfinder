@@ -23,12 +23,12 @@ enum TextSyntaxHighlighter {
 
     private static let cache: NSCache<NSString, NSAttributedString> = {
         let cache = NSCache<NSString, NSAttributedString>()
-        cache.countLimit = 20
-        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.countLimit = 12
+        cache.totalCostLimit = 8 * 1024 * 1024
         return cache
     }()
-    private static let maxHighlightCharacters = 18_000
-    private static let maxHighlightLines = 1_200
+    private static let maxHighlightCharacters = 12_000
+    private static let maxHighlightLines = 800
 
     static func makePlainText(text: String, fontSize: CGFloat) -> NSAttributedString {
         NSAttributedString(

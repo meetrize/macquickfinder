@@ -20,7 +20,7 @@ public enum FileListWorkspaceIconCache {
     private static var head: Node?
     private static var tail: Node?
     private static let lock = NSLock()
-    private static let maxEntries = 300
+    private static let maxEntries = 120
 
     public static func icon(forPath path: String) -> NSImage {
         lock.lock()

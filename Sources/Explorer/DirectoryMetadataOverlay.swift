@@ -8,7 +8,7 @@ final class DirectoryMetadataOverlay: ObservableObject {
     static let shared = DirectoryMetadataOverlay()
 
     /// 已计算文件夹大小的粘性上限；超出时淘汰最旧条目，避免跨目录导航无限增长。
-    static let maxStickySizeEntries = 500
+    static let maxStickySizeEntries = 200
 
     @Published private(set) var sizes: [String: Int64] = [:]
     @Published private(set) var lowerBoundPaths: Set<String> = []

@@ -168,7 +168,9 @@ struct FileListView: View {
             FileListFocusRegistry.forEachTable { $0.cancelRenameIfNeededForDataUpdate() }
             resetTreeState(keepExpanded: false)
             hoverPreviewController.shutdown()
-            HoverPreviewCache.shared.trimToHalf()
+            // 换目录即丢掉悬停缓存，避免上一目录大图常驻。
+            HoverPreviewCache.shared.removeAll()
+            AppIdleMemoryReclaimer.noteUserActivity()
         }
         .onChange(of: focusToken) { _ in
             // 全量 listing 刷新后丢弃展开子目录缓存，并重新拉取，避免子树幽灵条目。

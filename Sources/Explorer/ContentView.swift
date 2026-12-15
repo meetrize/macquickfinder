@@ -699,6 +699,7 @@ struct ContentView: View {
                                     secondarySelectionStore: secondaryPane.selectionStore,
                                     useSecondary: isSecondaryPaneActive,
                                     items: activeBrowseItems,
+                                    listingToken: "\(path)|\(loadGeneration)",
                                     hostWindowID: previewHostWindowID
                                 ) { selectionBinding in
                                     explorerRightPanelColumn(
@@ -847,8 +848,12 @@ struct ContentView: View {
             ) {
                 DispatchQueue.main.async {
                     scheduleDeferredRightPanelRevealIfNeeded()
-                    scheduleGitRefreshIfPanelVisible(cwd: path)
-                    updateGitWorkspaceFSEventsMonitoring()
+                    // Git 刷新较重：仅面板真正可见时再调度，避免点选路径带动 StatusStore 刷新整树。
+                    if layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit {
+                        scheduleGitRefreshIfPanelVisible(cwd: path)
+                        updateGitWorkspaceFSEventsMonitoring()
+                    }
+                    AppIdleMemoryReclaimer.noteUserActivity()
                 }
             }
         )
@@ -930,6 +935,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
             guard let closingWindow = notification.object as? NSWindow,
                   closingWindow == hostWindow else { return }
+            TabHibernator.cancelPending(for: previewHostWindowID)
             listingLoadTask?.cancel()
             listingLoadTask = nil
             secondaryFSEventsBridge.stop()

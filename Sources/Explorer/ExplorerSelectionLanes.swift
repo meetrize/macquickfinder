@@ -92,6 +92,8 @@ struct ExplorerPreviewSelectionLane<Content: View>: View {
     let secondarySelectionStore: ExplorerWindowSessionStore
     let useSecondary: Bool
     let items: [FileItem]
+    /// 目录路径 + listing 世代；仅换目录时对齐预览，避免 comment/size 刷新触发 `items.map` 风暴。
+    let listingToken: String
     let hostWindowID: UUID
     @ViewBuilder var content: (Binding<Set<FileItem.ID>>) -> Content
 
@@ -126,7 +128,7 @@ struct ExplorerPreviewSelectionLane<Content: View>: View {
         .onChange(of: useSecondary) { _ in
             flushSelection(activeStore.selection)
         }
-        .onChange(of: items.map(\.id)) { _ in
+        .onChange(of: listingToken) { _ in
             // 换目录 listing 后按当前 store 对齐，避免粘住旧文件。
             flushSelection(activeStore.selection)
         }
