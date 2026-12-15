@@ -3,10 +3,20 @@ import SwiftUI
 struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
     @ObservedObject var store: ToolbarCustomizationStore
     let environment: ExplorerToolbarEnvironment
-  @ViewBuilder let searchContent: () -> SearchContent
+    var windowWidth: CGFloat
+    @Binding var searchAccessoryWidth: CGFloat
+    @ViewBuilder let searchContent: () -> SearchContent
 
     private var activeLayout: ToolbarLayoutConfig {
         store.workingLayout
+    }
+
+    private var responsiveLayout: ToolbarResponsiveLayout.Result {
+        ToolbarResponsiveLayout.compute(
+            windowWidth: windowWidth,
+            layout: activeLayout,
+            searchAccessoryWidth: searchAccessoryWidth
+        )
     }
 
     var body: some ToolbarContent {
@@ -17,7 +27,9 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
             .hideSharedBackgroundIfAvailable()
         }
 
-        if activeLayout.items(in: .main).isEmpty == false || store.isCustomizing {
+        if activeLayout.items(in: .main).isEmpty == false
+            || store.isCustomizing
+            || responsiveLayout.showsOverflowButton {
             ToolbarItem(id: "toolbar.main", placement: .primaryAction) {
                 zoneStrip(.main)
             }
@@ -35,6 +47,11 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
             searchContent()
                 .opacity(store.isCustomizing ? 0.45 : 1)
                 .allowsHitTesting(!store.isCustomizing)
+                .onPreferenceChange(ToolbarSearchAccessoryWidthKey.self) { width in
+                    guard width > 0, abs(width - searchAccessoryWidth) > 0.5 else { return }
+                    searchAccessoryWidth = width
+                }
+                .environment(\.toolbarResponsiveSearchFieldWidth, responsiveLayout.searchFieldWidth)
         }
         .hideSharedBackgroundIfAvailable()
     }
@@ -91,7 +108,16 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
 
     @ViewBuilder
     private func mainZoneStrip(entries: [ToolbarVisibleEntry]) -> some View {
-        let groups = ToolbarMainGroup.groupedEntries(entries)
+        let plan = store.isCustomizing
+            ? ToolbarResponsiveLayout.Result(
+                visibleMain: ToolbarMainGroup.groupedEntries(entries).flatMap { $0 },
+                overflowMain: [],
+                searchFieldWidth: ToolbarResponsiveLayout.maxSearchFieldWidth
+            )
+            : responsiveLayout
+
+        let groups = ToolbarMainGroup.groupedEntries(plan.visibleMain)
+
         HStack(spacing: ExplorerToolbarMetrics.iconSpacing) {
             ForEach(Array(groups.enumerated()), id: \.offset) { index, groupEntries in
                 if index > 0 {
@@ -101,12 +127,23 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
                     toolbarCell(entry: entry)
                 }
             }
+
+            if plan.showsOverflowButton {
+                if !groups.isEmpty {
+                    ToolbarGroupDivider()
+                }
+                ExplorerToolbarOverflowMenu(
+                    overflowEntries: plan.overflowMain,
+                    layout: activeLayout,
+                    environment: environment.withCustomizing(store.isCustomizing)
+                )
+            }
         }
+        .animation(.easeInOut(duration: 0.12), value: plan.visibleMain.map(\.id))
     }
 
     @ViewBuilder
     private func toolbarCell(entry: ToolbarVisibleEntry) -> some View {
-        // ContentView 不再观察 store：此处以 store 为准覆盖 isCustomizing。
         let resolvedEnvironment = environment.withCustomizing(store.isCustomizing)
 
         if store.isCustomizing {
@@ -130,7 +167,6 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
                     )
                     .allowsHitTesting(false)
             }
-            // 不依赖 FrameRegistry 命中：新拖入项右键也应随时可删。
             .contextMenu {
                 customizingContextMenu(for: entry)
             }
@@ -189,5 +225,25 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
         case .builtin:
             EmptyView()
         }
+    }
+}
+
+/// 由工具栏注入，供搜索框读取统一计算后的宽度。
+private struct ToolbarResponsiveSearchFieldWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat = ToolbarResponsiveLayout.maxSearchFieldWidth
+}
+
+extension EnvironmentValues {
+    var toolbarResponsiveSearchFieldWidth: CGFloat {
+        get { self[ToolbarResponsiveSearchFieldWidthKey.self] }
+        set { self[ToolbarResponsiveSearchFieldWidthKey.self] = newValue }
+    }
+}
+
+/// 搜索配件宽度回传给工具栏，参与溢出预算。
+struct ToolbarSearchAccessoryWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

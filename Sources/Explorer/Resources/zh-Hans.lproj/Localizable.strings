@@ -1159,6 +1159,7 @@
 "toolbar.open_app.title" = "添加工具栏项";
 "toolbar.open_app.tooltip" = "用 %@ 打开";
 "toolbar.open_app.use_app_icon" = "使用应用图标";
+"toolbar.overflow" = "更多";
 "toolbar.record_operations" = "录制操作用于生成 Snippet";
 "toolbar.record_operations_active" = "正在录制 — 点击停止";
 "toolbar.reset_icon" = "恢复默认图标";

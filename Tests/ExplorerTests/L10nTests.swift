@@ -16,6 +16,7 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Sidebar.favorites, "sidebar.favorites")
         XCTAssertNotEqual(L10n.Sidebar.trash, "sidebar.trash")
         XCTAssertNotEqual(L10n.Sidebar.disconnectDevice("remote"), "sidebar.disconnect_device remote")
+        XCTAssertNotEqual(L10n.Toolbar.overflow, "toolbar.overflow")
         XCTAssertNotEqual(L10n.Toolbar.customize, "toolbar.customize")
         XCTAssertNotEqual(L10n.Toolbar.customizeTitle, "toolbar.customize.title")
         XCTAssertNotEqual(L10n.Toolbar.customizeDone, "toolbar.customize.done")

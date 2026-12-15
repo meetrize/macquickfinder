@@ -1523,6 +1523,7 @@ struct ContentView: View {
             ExplorerToolbarCustomizationChrome(
                 store: toolbarStore,
                 environment: toolbarEnvironment,
+                hostWindow: hostWindow,
                 searchContent: {
                     DirectoryContentSearchToolbarSearch(
                         searchMode: searchModeBinding,

@@ -1159,6 +1159,7 @@
 "toolbar.open_app.title" = "Add Toolbar Item";
 "toolbar.open_app.tooltip" = "Open with %@";
 "toolbar.open_app.use_app_icon" = "Use application icon";
+"toolbar.overflow" = "More";
 "toolbar.record_operations" = "Record operations to create a Snippet";
 "toolbar.record_operations_active" = "Recording — click to stop";
 "toolbar.reset_icon" = "Reset Icon";
