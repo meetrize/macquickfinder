@@ -100,6 +100,7 @@ enum ExternalOpenDiagnostic {
     }
 
     private static func write(_ line: String) {
+        #if DEBUG
         let entry = "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
         if FileManager.default.fileExists(atPath: logURL.path),
            let handle = try? FileHandle(forWritingTo: logURL) {
@@ -109,5 +110,6 @@ enum ExternalOpenDiagnostic {
         } else {
             try? entry.write(to: logURL, atomically: true, encoding: .utf8)
         }
+        #endif
     }
 }

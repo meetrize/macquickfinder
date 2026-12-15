@@ -27,7 +27,7 @@ enum SystemTerminalRunner {
         expandedContent: String,
         workingDirectory: String?
     ) -> String {
-        let interpreter = snippet.interpreter ?? SnippetDefaults.shellInterpreter
+        let interpreter = SnippetDefaults.resolveShellInterpreter(snippet.interpreter)
         var lines: [String] = ["#!\(interpreter)"]
 
         if let workingDirectory, !workingDirectory.isEmpty {

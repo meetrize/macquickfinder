@@ -11,9 +11,9 @@ enum HoverPreviewMetrics {
     static let maxSourceBytesForFullDecode: Int64 = 25 * 1024 * 1024
     /// 文本只读头。
     static let textPreviewMaxBytes = 16_384
-    /// 进程级 LRU 缓存字节预算。
-    static let cacheBudgetBytes = 48 * 1024 * 1024
-    static let cacheMaxEntries = 24
+    /// 进程级 LRU 缓存字节预算（相对冷启动基线收紧，避免悬停后长期占用）。
+    static let cacheBudgetBytes = 16 * 1024 * 1024
+    static let cacheMaxEntries = 16
     static let loadTimeout: TimeInterval = 2.0
     /// 默认 / 最大面板尺寸（逻辑点）。
     static let panelMaxWidth: CGFloat = 720

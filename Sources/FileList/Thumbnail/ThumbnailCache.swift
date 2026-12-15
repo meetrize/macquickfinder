@@ -58,8 +58,9 @@ final class ThumbnailCache {
     private let lock = NSLock()
     
     private let maxEntryCount = 500
-    static let defaultMaxTotalCost = 80 * 1024 * 1024
-    static let criticalMaxTotalCost = 32 * 1024 * 1024
+    /// 空闲默认预算；低于历史 80MB，避免浏览后长期顶满峰值。
+    static let defaultMaxTotalCost = 32 * 1024 * 1024
+    static let criticalMaxTotalCost = 16 * 1024 * 1024
     private var maxTotalCost = ThumbnailCache.defaultMaxTotalCost
     
     /// 仅查内存 LRU，主线程安全且不做磁盘 I/O。

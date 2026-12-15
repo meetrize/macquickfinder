@@ -22,6 +22,7 @@ enum ArchiveCommandBuilder {
         return "cd \(directory) && /usr/bin/zip -r \(destination) \(entryNames)"
     }
 
+    /// 构建解压命令。密码不写进命令字符串，改由环境变量 `MEOFIND_ZIP_PASSWORD` 传递。
     static func makeExtractCommand(
         archive: URL,
         destinationDirectory: URL,
@@ -34,8 +35,7 @@ enum ArchiveCommandBuilder {
             extract = makeUnzipExtractCommand(
                 archive: archive,
                 destinationDirectory: destinationDirectory,
-                members: members,
-                password: password ?? ""
+                members: members
             )
         } else {
             extract = makeTarExtractCommand(
@@ -45,6 +45,21 @@ enum ArchiveCommandBuilder {
             )
         }
         return "\(mkdir) && \(extract)"
+    }
+
+    /// 供 Job / 操作录制展示：永不包含真实密码。
+    static func makeExtractCommandForRecording(
+        archive: URL,
+        destinationDirectory: URL,
+        members: [String]? = nil,
+        usedPassword: Bool
+    ) -> String {
+        makeExtractCommand(
+            archive: archive,
+            destinationDirectory: destinationDirectory,
+            members: members,
+            password: usedPassword ? "x" : nil
+        )
     }
 
     static func isZipArchive(_ url: URL) -> Bool {
@@ -70,13 +85,14 @@ enum ArchiveCommandBuilder {
         return command
     }
 
+    /// 密码通过 `$MEOFIND_ZIP_PASSWORD` 注入，避免出现在 argv / Job.expandedContent 明文。
     private static func makeUnzipExtractCommand(
         archive: URL,
         destinationDirectory: URL,
-        members: [String]?,
-        password: String
+        members: [String]?
     ) -> String {
-        var command = "/usr/bin/unzip -o -q -P \(ShellQuoting.singleQuote(password)) \(ShellQuoting.singleQuote(archive.path))"
+        let key = ArchiveMemberPathValidator.zipPasswordEnvironmentKey
+        var command = "/usr/bin/unzip -o -q -P \"$\(key)\" \(ShellQuoting.singleQuote(archive.path))"
         if let members, !members.isEmpty {
             for member in members {
                 command += " \(ShellQuoting.singleQuote(member))"

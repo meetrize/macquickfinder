@@ -4,20 +4,12 @@ extension PreviewSession {
     func loadContent(customPreviewRevision: Int) async {
         let item = browseTarget
         let url = item.url
-        let ext = url.pathExtension.lowercased()
         let itemID = item.id
-        let customPreviewStore = CustomPreviewRuleStore.shared
         _ = customPreviewRevision
 
         let route = PreviewLoadDispatch.resolve(
-            PreviewLoadDispatchInput(
-                pathExtension: ext,
-                fileName: url.lastPathComponent,
-                isHtmlFile: PreviewTypeClassifier.isHtmlFile(ext),
-                htmlPreviewMode: text.htmlMode,
-                overridingMode: customPreviewStore.overridingRule(for: ext)?.mode,
-                supplementalMode: customPreviewStore.activeMode(for: ext)
-            )
+            file: item,
+            htmlPreviewMode: text.htmlMode
         )
 
         switch route {

@@ -13,6 +13,7 @@ enum ArchiveTaskRunner {
         estimatedBytes: Int64,
         volumePaths: [String],
         containsDirectory: Bool,
+        extraEnvironment: [String: String] = [:],
         onComplete: @escaping (Result<Void, Error>) -> Void
     ) {
         let useOutputPanel = shouldUseOutputPanel(
@@ -28,7 +29,8 @@ enum ArchiveTaskRunner {
                 displayCommand: displayCommand,
                 shellCommand: shellCommand,
                 workingDirectory: workingDirectory,
-                preamble: networkHint ? L10n.Archive.hintNetworkSlow + "\n" : nil
+                preamble: networkHint ? L10n.Archive.hintNetworkSlow + "\n" : nil,
+                extraEnvironment: extraEnvironment
             ) { status, job in
                 switch status {
                 case .succeeded:
@@ -48,7 +50,11 @@ enum ArchiveTaskRunner {
             )
             Task {
                 do {
-                    try await runSilent(shellCommand: shellCommand, workingDirectory: workingDirectory)
+                    try await runSilent(
+                        shellCommand: shellCommand,
+                        workingDirectory: workingDirectory,
+                        extraEnvironment: extraEnvironment
+                    )
                     await MainActor.run {
                         onComplete(.success(()))
                     }
@@ -75,9 +81,18 @@ enum ArchiveTaskRunner {
         return estimatedBytes >= sizeThresholdBytes
     }
 
-    private static func runSilent(shellCommand: String, workingDirectory: String?) async throws {
+    private static func runSilent(
+        shellCommand: String,
+        workingDirectory: String?,
+        extraEnvironment: [String: String]
+    ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let process = Process()
+            var environment = ProcessInfo.processInfo.environment
+            for (key, value) in extraEnvironment {
+                environment[key] = value
+            }
+            process.environment = environment
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             process.arguments = ["-c", shellCommand]
             if let workingDirectory, !workingDirectory.isEmpty {

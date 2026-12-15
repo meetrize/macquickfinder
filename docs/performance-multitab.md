@@ -114,7 +114,18 @@ Tahoe liquid glass 下系统 `NSTabBar` 选中/未选中常几乎无差别。`Ex
 | PreviewLane 自适应推迟 | 指针仍活跃则继续延后 commit；防抖 200ms |
 | `clearLoadedContent` 批量刷新 | 抑制嵌套 `objectWillChange` 风暴 |
 
-后续：Phase D TabHibernator。
+### Phase D：TabHibernator（2026-12）
+
+非 key 浏览窗休眠入口：`TabHibernator.suspend/resume`（`ContentView` resignKey / becomeKey）。
+
+| 休眠 | 恢复 |
+|------|------|
+| 内联预览 `suspendInlineLoadedContent` | `reloadSuspendedInlineSessions` |
+| 副栏 FSEvents `stop` | 双栏开启时 `syncSecondaryFSEvents` |
+| 全文搜索 `cancelInFlightSearch` | `resumeSearchIfNeeded` |
+| 无未保存编辑时 `deferHeavyRightPanels` | 下一帧清除占位并挂回重面板 |
+
+列表 listing 延后仍由 `FileList*Controller` 自行处理；关到单窗回收仍走 `TabResourceGovernor`。
 
 ## 右栏预览与列表操作解耦（2026-12）
 

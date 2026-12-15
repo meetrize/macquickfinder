@@ -355,7 +355,9 @@ struct SnippetEditorSheet: View {
         s.scriptType = scriptType
         s.scope = scope
         s.content = content
-        s.interpreter = scriptType == .shell ? interpreter : nil
+        s.interpreter = scriptType == .shell
+            ? SnippetDefaults.resolveShellInterpreter(interpreter)
+            : nil
         s.useSystemTerminal = (scriptType == .shell || scriptType == .python3) && useSystemTerminal
         s.updatedAt = Date()
         onSave(s)

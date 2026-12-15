@@ -63,4 +63,34 @@ final class SnippetExpanderTests: XCTestCase {
             XCTAssertEqual(error as? SnippetExpansionError, .requiresFileSelection)
         }
     }
+
+    func testShellQuotesMetacharacterFileName() throws {
+        let evil = file(path: "/tmp/$(touch /tmp/pwned).txt")
+        let ctx = SnippetExecutionContext(cwd: "/tmp", selectedItems: [evil])
+        let nameExpanded = try SnippetExpander.expand("echo %n", context: ctx, scriptType: .shell)
+        XCTAssertEqual(nameExpanded, "echo '$(touch /tmp/pwned).txt'")
+        XCTAssertFalse(nameExpanded.contains("echo $(touch"))
+
+        let pathExpanded = try SnippetExpander.expand("stat %p", context: ctx, scriptType: .shell)
+        XCTAssertTrue(pathExpanded.hasPrefix("stat '"))
+        XCTAssertTrue(pathExpanded.hasSuffix("'"))
+        XCTAssertTrue(pathExpanded.contains("$(touch /tmp/pwned).txt"))
+    }
+
+    func testShellQuotesDirectoryAndHome() throws {
+        let ctx = SnippetExecutionContext(cwd: "/tmp/demo dir", selectedItems: [])
+        let cwdExpanded = try SnippetExpander.expand("ls %d", context: ctx, scriptType: .shell)
+        XCTAssertEqual(cwdExpanded, "ls '/tmp/demo dir'")
+    }
+
+    func testAppleScriptEscapesQuoteInPath() throws {
+        let f = file(path: #"/tmp/say "hi".txt"#)
+        let ctx = SnippetExecutionContext(cwd: "/tmp", selectedItems: [f])
+        let result = try SnippetExpander.expand(
+            #"POSIX file "%p" as alias"#,
+            context: ctx,
+            scriptType: .appleScript
+        )
+        XCTAssertEqual(result, #"POSIX file "/tmp/say \"hi\".txt" as alias"#)
+    }
 }

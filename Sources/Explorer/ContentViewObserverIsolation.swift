@@ -100,6 +100,7 @@ struct ContentViewLocalShortcutMonitors: View {
     @ObservedObject private var shortcutSettings = ShortcutSettingsStore.shared
 
     let isBarOrRenameEditing: Bool
+    var isOutputPanelEditing: Binding<Bool>?
     let onNewWindow: () -> Void
     let onCopyPaths: () -> Void
 
@@ -128,5 +129,84 @@ struct ContentViewLocalShortcutMonitors: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
         }
+        .onReceive(outputPanelTextEditing.$isActive) { isActive in
+            isOutputPanelEditing?.wrappedValue = isActive
+        }
+    }
+}
+
+/// 分离预览窗对宿主目录/Reveal 的 revision，避免挂在 ContentView 根上订阅 detachCoordinator。
+struct ExplorerDetachedPreviewHostLane: View {
+    @ObservedObject private var detachCoordinator = PreviewDetachCoordinator.shared
+    let onDirectoryItemsInvalidated: (DirectoryItemsInvalidatedEvent) -> Void
+    let onRevealInHost: (PreviewRevealInHostEvent) -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .onReceive(detachCoordinator.$directoryItemsInvalidatedRevision) { _ in
+                guard let event = detachCoordinator.lastDirectoryItemsInvalidatedEvent else { return }
+                onDirectoryItemsInvalidated(event)
+            }
+            .onReceive(detachCoordinator.$revealInHostRevision) { _ in
+                guard let event = detachCoordinator.lastRevealInHostEvent else { return }
+                onRevealInHost(event)
+            }
+    }
+}
+
+/// 仅活动窗处理的通知簇（Git / listing 单项 / 归档完成）。
+struct ExplorerActiveTabNotificationLane: View {
+    let isActiveExplorerTab: Bool
+    let path: String
+    let showGit: Bool
+    let onGitWorkingTreeChanged: (String) -> Void
+    let onListingItemChanged: (String) -> Void
+    let onArchiveCompleted: (_ paths: [String], _ navigateIntoResult: Bool) -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .onReceive(NotificationCenter.default.publisher(for: .gitWorkingTreeMayHaveChanged)) { notification in
+                guard isActiveExplorerTab, showGit else { return }
+                guard let changedPath = notification.userInfo?[GitWorkingTreeRefreshCenter.pathUserInfoKey] as? String,
+                      let currentRoot = GitRepositoryDetector.findRepoRoot(from: path),
+                      let changedRoot = GitRepositoryDetector.findRepoRoot(from: changedPath),
+                      GitRepositoryDetector.rootsEqual(currentRoot, changedRoot) else { return }
+                onGitWorkingTreeChanged(path)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .directoryListingItemDidChange)) { notification in
+                guard isActiveExplorerTab else { return }
+                guard let changedPath = notification.userInfo?[DirectoryListingItemRefreshCenter.pathUserInfoKey] as? String else {
+                    return
+                }
+                onListingItemChanged(changedPath)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .archiveOperationCompleted)) { notification in
+                guard isActiveExplorerTab else { return }
+                guard let paths = notification.userInfo?[ArchiveOperationNotifications.resultPathsKey] as? [String] else {
+                    return
+                }
+                let navigateIntoResult = notification.userInfo?[ArchiveOperationNotifications.navigateIntoResultKey] as? Bool ?? false
+                onArchiveCompleted(paths, navigateIntoResult)
+            }
+    }
+}
+
+/// 命令面板开关通知叶子。
+struct CommandPaletteToggleLane: View {
+    let hostWindow: NSWindow?
+    let onToggle: () -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .onReceive(NotificationCenter.default.publisher(for: .commandPaletteToggleRequested)) { _ in
+                guard hostWindow == NSApp.keyWindow else { return }
+                onToggle()
+            }
     }
 }

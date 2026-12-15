@@ -1,3 +1,4 @@
+import FileList
 import Foundation
 
 enum SnippetExpansionError: LocalizedError, Equatable {
@@ -51,10 +52,26 @@ enum SnippetExpander {
     }
 
     private static func prepareAskValue(_ value: String, scriptType: SnippetScriptType) -> String {
-        if scriptType == .shell {
+        switch scriptType {
+        case .shell:
             return ShellQuoting.singleQuote(value)
+        case .appleScript:
+            return ShellQuoting.appleScriptString(value)
+        case .python3:
+            return value
         }
-        return value
+    }
+
+    /// 将路径/名称等不可信文本按脚本类型转义，避免文件名注入。
+    private static func escapeForScript(_ value: String, scriptType: SnippetScriptType) -> String {
+        switch scriptType {
+        case .shell:
+            return ShellQuoting.singleQuote(value)
+        case .appleScript:
+            return ShellQuoting.appleScriptString(value)
+        case .python3:
+            return value
+        }
     }
 
     private static func expandContextVariables(
@@ -66,11 +83,11 @@ enum SnippetExpander {
         let allSelected = context.selectedItems.filter { !$0.isParentDirectoryEntry }
 
         func pathForScript(_ path: String) -> String {
-            let standardized = standardize(path)
-            if scriptType == .shell {
-                return ShellQuoting.singleQuote(standardized)
-            }
-            return standardized
+            escapeForScript(standardize(path), scriptType: scriptType)
+        }
+
+        func tokenForScript(_ value: String) -> String {
+            escapeForScript(value, scriptType: scriptType)
         }
 
         var result = template
@@ -81,7 +98,7 @@ enum SnippetExpander {
                 }
                 return pathForScript(item.url.path)
             }),
-            ("%d", { standardize(context.cwd) }),
+            ("%d", { pathForScript(context.cwd) }),
             ("%P", {
                 guard !allSelected.isEmpty else { throw SnippetExpansionError.requiresSelection }
                 return allSelected.map { pathForScript($0.url.path) }.joined(separator: " ")
@@ -100,36 +117,39 @@ enum SnippetExpander {
                 guard allSelected.count == 1, let item = allSelected.first else {
                     throw SnippetExpansionError.requiresSingleSelection
                 }
-                return item.name
+                return tokenForScript(item.name)
             }),
             ("%b", {
                 guard allSelected.count == 1, let item = allSelected.first else {
                     throw SnippetExpansionError.requiresSingleSelection
                 }
-                return (item.name as NSString).deletingPathExtension
+                return tokenForScript((item.name as NSString).deletingPathExtension)
             }),
             ("%e", {
                 guard allSelected.count == 1, let item = allSelected.first else {
                     throw SnippetExpansionError.requiresSingleSelection
                 }
-                return item.url.pathExtension.lowercased()
+                return tokenForScript(item.url.pathExtension.lowercased())
             }),
             ("%N", { String(allSelected.count) }),
             ("%q", {
                 guard allSelected.count == 1, let item = allSelected.first else {
                     throw SnippetExpansionError.requiresSingleSelection
                 }
-                return ShellQuoting.singleQuote(standardize(item.url.path))
+                return pathForScript(item.url.path)
             }),
             ("%Q", {
                 guard !allSelected.isEmpty else { throw SnippetExpansionError.requiresSelection }
-                return allSelected.map { ShellQuoting.singleQuote(standardize($0.url.path)) }.joined(separator: " ")
+                return allSelected.map { pathForScript($0.url.path) }.joined(separator: " ")
             }),
-            ("%h", { standardize(FileManager.default.homeDirectoryForCurrentUser.path) }),
-            ("%u", { NSUserName() }),
+            ("%h", {
+                pathForScript(FileManager.default.homeDirectoryForCurrentUser.path)
+            }),
+            ("%u", { tokenForScript(NSUserName()) }),
             ("%w", {
                 let name = URL(fileURLWithPath: context.cwd).lastPathComponent
-                return name.isEmpty ? context.cwd : name
+                let folderName = name.isEmpty ? context.cwd : name
+                return tokenForScript(folderName)
             }),
             ("%date", {
                 ISO8601DateFormatter().string(from: Date())
@@ -151,6 +171,6 @@ enum SnippetExpander {
     }
 
     static func standardize(_ path: String) -> String {
-        (path as NSString).standardizingPath
+        DirectoryListingPathNormalization.standardize(path)
     }
 }

@@ -250,6 +250,7 @@ struct ExplorerOutputSelectionLane: View {
 /// 选中变化的副作用（Git / 右栏 reveal）放在叶子，避免 ContentView.onChange(selection)。
 struct ExplorerSelectionSideEffectsLane: View {
     let sessionStore: ExplorerWindowSessionStore
+    var secondarySelectionStore: ExplorerWindowSessionStore?
     let onSelectionChanged: () -> Void
 
     var body: some View {
@@ -259,6 +260,17 @@ struct ExplorerSelectionSideEffectsLane: View {
             .onReceive(sessionStore.$selectionEpoch) { _ in
                 onSelectionChanged()
             }
+            .background(secondaryEpochListener)
+    }
+
+    @ViewBuilder
+    private var secondaryEpochListener: some View {
+        if let secondarySelectionStore {
+            Color.clear
+                .onReceive(secondarySelectionStore.$selectionEpoch) { _ in
+                    onSelectionChanged()
+                }
+        }
     }
 }
 

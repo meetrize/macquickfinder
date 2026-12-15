@@ -841,7 +841,10 @@ struct ContentView: View {
             updateGitWorkspaceFSEventsMonitoring()
         }
         .background(
-            ExplorerSelectionSideEffectsLane(sessionStore: sessionStore) {
+            ExplorerSelectionSideEffectsLane(
+                sessionStore: sessionStore,
+                secondarySelectionStore: secondaryPane.selectionStore
+            ) {
                 DispatchQueue.main.async {
                     scheduleDeferredRightPanelRevealIfNeeded()
                     scheduleGitRefreshIfPanelVisible(cwd: path)
@@ -855,49 +858,74 @@ struct ContentView: View {
                 secondarySelectionStore: secondaryPane.selectionStore
             )
         )
-        .onReceive(secondaryPane.selectionStore.$selectionEpoch) { _ in
-            scheduleDeferredRightPanelRevealIfNeeded()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .gitWorkingTreeMayHaveChanged)) { notification in
-            guard isActiveExplorerTab else { return }
-            guard layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit else { return }
-            guard let changedPath = notification.userInfo?[GitWorkingTreeRefreshCenter.pathUserInfoKey] as? String,
-                  let currentRoot = GitRepositoryDetector.findRepoRoot(from: path),
-                  let changedRoot = GitRepositoryDetector.findRepoRoot(from: changedPath),
-                  GitRepositoryDetector.rootsEqual(currentRoot, changedRoot) else { return }
-            gitStatusStore.scheduleRefresh(cwd: path)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .directoryListingItemDidChange)) { notification in
-            guard isActiveExplorerTab else { return }
-            guard let changedPath = notification.userInfo?[DirectoryListingItemRefreshCenter.pathUserInfoKey] as? String else {
-                return
+        .background(
+            ExplorerActiveTabNotificationLane(
+                isActiveExplorerTab: isActiveExplorerTab,
+                path: path,
+                showGit: layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit,
+                onGitWorkingTreeChanged: { cwd in
+                    gitStatusStore.scheduleRefresh(cwd: cwd)
+                },
+                onListingItemChanged: { changedPath in
+                    refreshListingItem(at: changedPath)
+                },
+                onArchiveCompleted: { paths, navigateIntoResult in
+                    handleArchiveOperationCompleted(paths: paths, navigateIntoResult: navigateIntoResult)
+                }
+            )
+        )
+        .background(
+            ExplorerDetachedPreviewHostLane(
+                onDirectoryItemsInvalidated: { event in
+                    handleDirectoryItemsInvalidatedFromDetachedPreview(event)
+                },
+                onRevealInHost: { event in
+                    handleRevealInHostFromDetachedPreview(event)
+                }
+            )
+        )
+        .background(
+            CommandPaletteToggleLane(hostWindow: hostWindow) {
+                toggleCommandPalette()
             }
-            refreshListingItem(at: changedPath)
-        }
+        )
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
             guard let keyWindow = notification.object as? NSWindow,
                   keyWindow == hostWindow else { return }
             OperationRecordingHub.register(operationRecorder)
-            // 先亮出右栏占位，下一帧再挂重面板，避免切标签首帧被预览/Git 拖住。
-            if deferHeavyRightPanels {
-                DispatchQueue.main.async {
+            scheduleClaimSharedDirectorySessionIfNeeded()
+            TabHibernator.resume(
+                hostWindowID: previewHostWindowID,
+                resumeSecondaryFSEvents: {
+                    if layout.isDualPaneEnabled {
+                        syncSecondaryFSEvents()
+                    }
+                },
+                resumeContentSearch: {
+                    contentSearchSession.resumeSearchIfNeeded()
+                },
+                clearDeferredHeavyRightPanels: {
                     guard hostWindow?.isKeyWindow == true else { return }
                     deferHeavyRightPanels = false
                 }
-            }
-            scheduleClaimSharedDirectorySessionIfNeeded()
-            PreviewSessionStore.shared.reloadSuspendedInlineSessions(forHostWindowID: previewHostWindowID)
+            )
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { notification in
             guard let resigned = notification.object as? NSWindow,
                   resigned == hostWindow else { return }
             noteDirectorySessionResigned()
-            // 切走标签时释放内联预览已解码内容，降低多标签内存与主线程压力。
-            PreviewSessionStore.shared.suspendInlineLoadedContent(forHostWindowID: previewHostWindowID)
-            // 无未保存预览编辑时卸掉右侧重面板，避免 N 个标签同时挂预览树。
-            if PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(hostWindowID: previewHostWindowID) == nil {
-                deferHeavyRightPanels = true
-            }
+            TabHibernator.suspend(
+                hostWindowID: previewHostWindowID,
+                pauseSecondaryFSEvents: {
+                    secondaryFSEventsBridge.stop()
+                },
+                pauseContentSearch: {
+                    contentSearchSession.cancelInFlightSearch()
+                },
+                deferHeavyRightPanels: {
+                    deferHeavyRightPanels = true
+                }
+            )
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
             guard let closingWindow = notification.object as? NSWindow,
@@ -1014,9 +1042,6 @@ struct ContentView: View {
             lastHandledOpenRequestGeneration = generation
             applyExternalOpenRequestIfNeeded()
         }
-        .onReceive(OutputPanelTextEditingCenter.shared.$isActive) { isActive in
-            isOutputPanelEditing = isActive
-        }
         .onChange(of: isLoading) { loading in
             guard !loading else { return }
             _ = applyExternalSelectionImmediatelyIfPossible()
@@ -1036,10 +1061,6 @@ struct ContentView: View {
             NetworkVolumePrewarmer.touchPath(mountURL.path)
             path = mountURL.path
             ConnectServerCenter.shared.requestDevicesRefresh()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .commandPaletteToggleRequested)) { _ in
-            guard hostWindow == NSApp.keyWindow else { return }
-            toggleCommandPalette()
         }
         .sheet(item: $operationRecordingReview) { context in
             OperationRecordingReviewSheet(context: context) { snippet in
@@ -1163,22 +1184,6 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .explorerTransientNotice)) { notification in
             guard let message = notification.userInfo?["message"] as? String else { return }
             showTransientNotice(message)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .archiveOperationCompleted)) { notification in
-            guard isActiveExplorerTab else { return }
-            guard let paths = notification.userInfo?[ArchiveOperationNotifications.resultPathsKey] as? [String] else {
-                return
-            }
-            let navigateIntoResult = notification.userInfo?[ArchiveOperationNotifications.navigateIntoResultKey] as? Bool ?? false
-            handleArchiveOperationCompleted(paths: paths, navigateIntoResult: navigateIntoResult)
-        }
-        .onReceive(detachCoordinator.$directoryItemsInvalidatedRevision) { _ in
-            guard let event = detachCoordinator.lastDirectoryItemsInvalidatedEvent else { return }
-            handleDirectoryItemsInvalidatedFromDetachedPreview(event)
-        }
-        .onReceive(detachCoordinator.$revealInHostRevision) { _ in
-            guard let event = detachCoordinator.lastRevealInHostEvent else { return }
-            handleRevealInHostFromDetachedPreview(event)
         }
         .overlay(alignment: .bottom) {
             PasteProgressBannerOverlay(transientNoticeMessage: transientNoticeMessage)
@@ -1635,6 +1640,7 @@ struct ContentView: View {
 
             ContentViewLocalShortcutMonitors(
                 isBarOrRenameEditing: isTextFieldEditing,
+                isOutputPanelEditing: $isOutputPanelEditing,
                 onNewWindow: { openNewExplorerWindow() },
                 onCopyPaths: {
                     let selected = selectedItems
@@ -2523,6 +2529,7 @@ struct ContentView: View {
     }
     
     private func scheduleGitRefreshIfPanelVisible(cwd: String) {
+        guard isActiveExplorerTab else { return }
         guard layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit else { return }
         gitStatusStore.scheduleRefresh(cwd: cwd)
     }

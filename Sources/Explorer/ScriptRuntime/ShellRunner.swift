@@ -13,7 +13,7 @@ enum ShellRunner {
 
         switch snippet.scriptType {
         case .shell:
-            let interpreter = snippet.interpreter ?? SnippetDefaults.shellInterpreter
+            let interpreter = SnippetDefaults.resolveShellInterpreter(snippet.interpreter)
             if expandedContent.contains("\n") {
                 let tempURL = FileManager.default.temporaryDirectory
                     .appendingPathComponent("snippet-\(jobID.uuidString).sh")

@@ -265,12 +265,7 @@ struct SidebarView: View {
     }
     
     private static func pathsRepresentSameLocation(_ lhs: String, _ rhs: String) -> Bool {
-        let normalizedLHS = (lhs as NSString).standardizingPath
-        let normalizedRHS = (rhs as NSString).standardizingPath
-        if normalizedLHS == normalizedRHS { return true }
-        
-        let systemVolumeRoots: Set<String> = ["/", "/System/Volumes/Data"]
-        return systemVolumeRoots.contains(normalizedLHS) && systemVolumeRoots.contains(normalizedRHS)
+        FavoritePathNormalization.pathsRepresentSameLocation(lhs, rhs)
     }
     
     private func handleFavoriteDrop(_ urls: [URL], to destinationPath: String, copy: Bool, insertBefore: Int?) {
@@ -459,12 +454,7 @@ struct SidebarRailView: View {
     }
     
     private func pathsRepresentSameLocation(_ lhs: String, _ rhs: String) -> Bool {
-        let normalizedLHS = (lhs as NSString).standardizingPath
-        let normalizedRHS = (rhs as NSString).standardizingPath
-        if normalizedLHS == normalizedRHS { return true }
-        
-        let systemVolumeRoots: Set<String> = ["/", "/System/Volumes/Data"]
-        return systemVolumeRoots.contains(normalizedLHS) && systemVolumeRoots.contains(normalizedRHS)
+        FavoritePathNormalization.pathsRepresentSameLocation(lhs, rhs)
     }
     
     private func handleFavoriteDrop(_ urls: [URL], to destinationPath: String, copy: Bool, insertBefore: Int?) {

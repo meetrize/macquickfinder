@@ -79,7 +79,8 @@ final class FileTransferCenter: ObservableObject {
         let weights: [Int64]
         let totalWeight: Int64
 
-        static func make(urls: [URL]) -> WeightPlan {
+        /// 纯 I/O 计算，可在后台线程调用（勿在主线程批量扫大选区）。
+        nonisolated static func make(urls: [URL]) -> WeightPlan {
             var weights: [Int64] = []
             weights.reserveCapacity(urls.count)
             for url in urls {
@@ -111,7 +112,8 @@ final class FileTransferCenter: ObservableObject {
         private static let deferSizeThreshold: Int64 = 2 * 1024 * 1024
         private static let deferItemLimit = 3
 
-        static func revealPolicy(
+        /// 纯 I/O 策略计算，可在后台线程调用。
+        nonisolated static func revealPolicy(
             urls: [URL],
             copy: Bool,
             destination: URL

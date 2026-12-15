@@ -387,8 +387,10 @@ final class JobStore: ObservableObject {
         shellCommand: String,
         workingDirectory: String?,
         preamble: String? = nil,
+        extraEnvironment: [String: String] = [:],
         completion: @escaping (JobStatus, JobRecord?) -> Void
     ) -> UUID {
+        // Job 记录只保留无密码明文的命令；密码若有则仅经 process.environment 传递。
         let jobID = createJob(
             snippetName: jobTitle,
             displayCommand: displayCommand,
@@ -414,7 +416,11 @@ final class JobStore: ObservableObject {
         )
 
         let process = Process()
-        process.environment = ProcessInfo.processInfo.environment
+        var environment = ProcessInfo.processInfo.environment
+        for (key, value) in extraEnvironment {
+            environment[key] = value
+        }
+        process.environment = environment
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-c", shellCommand]
         if let workingDirectory, !workingDirectory.isEmpty {

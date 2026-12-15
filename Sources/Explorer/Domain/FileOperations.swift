@@ -125,13 +125,19 @@ enum FileOperations {
             cancelActiveTransfer()
             DirectoryFSEventsMonitor.shared.noteUserInitiatedListingRefresh()
 
-            let revealPolicy = FileTransferCenter.ProgressPolicy.revealPolicy(
-                urls: sourceURLs,
-                copy: copy,
-                destination: destinationDirectory
-            )
+            let urlsForPlan = sourceURLs
+            let destinationForPlan = destinationDirectory
+            let copyForPlan = copy
+            let (revealPolicy, weightPlan) = await Task.detached(priority: .utility) {
+                let policy = FileTransferCenter.ProgressPolicy.revealPolicy(
+                    urls: urlsForPlan,
+                    copy: copyForPlan,
+                    destination: destinationForPlan
+                )
+                let plan = FileTransferCenter.WeightPlan.make(urls: urlsForPlan)
+                return (policy, plan)
+            }.value
             let transferMode: FileTransferCenter.TransferMode = copy ? .copy : .move
-            let weightPlan = FileTransferCenter.WeightPlan.make(urls: sourceURLs)
             let sessionID = FileTransferCenter.shared.beginTransfer(
                 mode: transferMode,
                 total: sourceURLs.count,
@@ -600,8 +606,7 @@ enum FileOperations {
     }
     
     private static func appleScriptEscapedPath(_ path: String) -> String {
-        path.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
+        ShellQuoting.appleScriptString(path)
     }
     
     static func paste(
@@ -643,12 +648,16 @@ enum FileOperations {
 
             let urls = state.urls
             let isCut = state.isCut
-            let revealPolicy = FileTransferCenter.ProgressPolicy.revealPolicy(
-                urls: urls,
-                copy: !isCut,
-                destination: destinationDirectory
-            )
-            let weightPlan = FileTransferCenter.WeightPlan.make(urls: urls)
+            let destinationForPlan = destinationDirectory
+            let (revealPolicy, weightPlan) = await Task.detached(priority: .utility) {
+                let policy = FileTransferCenter.ProgressPolicy.revealPolicy(
+                    urls: urls,
+                    copy: !isCut,
+                    destination: destinationForPlan
+                )
+                let plan = FileTransferCenter.WeightPlan.make(urls: urls)
+                return (policy, plan)
+            }.value
             let sessionID = FileTransferCenter.shared.beginTransfer(
                 mode: .paste,
                 total: urls.count,

@@ -484,6 +484,10 @@ struct FileListView: View {
         let descendantPrefix = directoryID.hasSuffix("/") ? directoryID : directoryID + "/"
         expandedDirectoryIDs = expandedDirectoryIDs.filter { !$0.hasPrefix(descendantPrefix) }
         expandingDirectoryIDs = expandingDirectoryIDs.filter { !$0.hasPrefix(descendantPrefix) }
+        expandErrorByDirectoryID = expandErrorByDirectoryID.filter { !$0.key.hasPrefix(descendantPrefix) }
+        // 折叠即丢弃子列表缓存，避免深层展开后长期占用内存。
+        cachedChildrenByDirectoryID.removeValue(forKey: directoryID)
+        cachedChildrenByDirectoryID = cachedChildrenByDirectoryID.filter { !$0.key.hasPrefix(descendantPrefix) }
     }
     
     private func loadChildren(for directoryID: String) {

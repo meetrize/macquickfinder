@@ -1,3 +1,4 @@
+import FileList
 import Foundation
 
 struct OperationPathGeneralizer {
@@ -126,6 +127,6 @@ struct OperationPathGeneralizer {
     }
 
     private static func standardize(_ path: String) -> String {
-        (path as NSString).standardizingPath
+        DirectoryListingPathNormalization.standardize(path)
     }
 }

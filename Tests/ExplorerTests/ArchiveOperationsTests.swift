@@ -99,14 +99,23 @@ final class ArchiveOperationsTests: XCTestCase {
         XCTAssertTrue(command.contains("-- 'docs/readme.md' 'photo.png'"))
     }
 
-    func testMakeExtractCommandWithPasswordUsesUnzip() {
+    func testMakeExtractCommandWithPasswordUsesUnzipViaEnvironment() {
         let command = ArchiveCommandBuilder.makeExtractCommand(
             archive: URL(fileURLWithPath: "/tmp/a.zip"),
             destinationDirectory: URL(fileURLWithPath: "/tmp/out"),
             members: ["readme.md"],
             password: "secret"
         )
-        XCTAssertTrue(command.contains("/usr/bin/unzip -o -q -P 'secret' '/tmp/a.zip' 'readme.md' -d '/tmp/out'"))
+        XCTAssertFalse(command.contains("secret"))
+        XCTAssertTrue(command.contains("/usr/bin/unzip -o -q -P \"$MEOFIND_ZIP_PASSWORD\""))
+        XCTAssertTrue(command.contains("'/tmp/a.zip' 'readme.md' -d '/tmp/out'"))
+    }
+
+    func testArchiveMemberPathValidatorRejectsTraversal() {
+        XCTAssertFalse(ArchiveMemberPathValidator.isSafeMemberPath("../etc/passwd"))
+        XCTAssertFalse(ArchiveMemberPathValidator.isSafeMemberPath("/etc/passwd"))
+        XCTAssertFalse(ArchiveMemberPathValidator.isSafeMemberPath("foo/../../bar"))
+        XCTAssertTrue(ArchiveMemberPathValidator.isSafeMemberPath("docs/readme.md"))
     }
 
     func testIsPasswordProtectedErrorDetectsPromptKeywords() {

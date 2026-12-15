@@ -1373,25 +1373,34 @@ private enum PathSubdirectoryCache {
         }
     }
     
+    /// 仅读缓存，不触发目录 I/O（供菜单 body 首帧使用）。
+    static func cached(
+        parentPath: String,
+        showHiddenFiles: Bool
+    ) -> [PathSubdirectory]? {
+        let key = cacheKey(parentPath: parentPath, showHiddenFiles: showHiddenFiles)
+        lock.lock()
+        defer { lock.unlock() }
+        guard let entry = storage[key], Date().timeIntervalSince(entry.timestamp) < ttl else {
+            return nil
+        }
+        touchLocked(key)
+        return entry.subdirectories
+    }
+
     static func load(
         parentPath: String,
         showHiddenFiles: Bool
     ) -> [PathSubdirectory] {
-        let key = cacheKey(parentPath: parentPath, showHiddenFiles: showHiddenFiles)
-        
-        lock.lock()
-        if let entry = storage[key], Date().timeIntervalSince(entry.timestamp) < ttl {
-            touchLocked(key)
-            let cached = entry.subdirectories
-            lock.unlock()
+        if let cached = cached(parentPath: parentPath, showHiddenFiles: showHiddenFiles) {
             return cached
         }
-        lock.unlock()
         
         let subdirectories = enumerateSubdirectories(
             parentPath: parentPath,
             showHiddenFiles: showHiddenFiles
         )
+        let key = cacheKey(parentPath: parentPath, showHiddenFiles: showHiddenFiles)
         
         lock.lock()
         storage[key] = Entry(subdirectories: subdirectories, timestamp: Date())
@@ -2489,24 +2498,45 @@ private struct PathSeparatorMenuItems: View {
     let parentPath: String
     let showHiddenFiles: Bool
     let onNavigate: (String) -> Void
-    
-    private var subdirectories: [PathSubdirectory] {
-        PathSubdirectoryCache.load(
-            parentPath: parentPath,
-            showHiddenFiles: showHiddenFiles
-        )
-    }
+
+    @State private var subdirectories: [PathSubdirectory]?
     
     var body: some View {
-        if subdirectories.isEmpty {
-            Text(L10n.Pathbar.noSubdirs)
-                .disabled(true)
-        } else {
-            ForEach(subdirectories) { subdirectory in
-                Button(subdirectory.name) {
-                    onNavigate(subdirectory.path)
+        Group {
+            if let subdirectories {
+                if subdirectories.isEmpty {
+                    Text(L10n.Pathbar.noSubdirs)
+                        .disabled(true)
+                } else {
+                    ForEach(subdirectories) { subdirectory in
+                        Button(subdirectory.name) {
+                            onNavigate(subdirectory.path)
+                        }
+                    }
                 }
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .disabled(true)
             }
+        }
+        .task(id: "\(parentPath)|\(showHiddenFiles)") {
+            if let cached = PathSubdirectoryCache.cached(
+                parentPath: parentPath,
+                showHiddenFiles: showHiddenFiles
+            ) {
+                subdirectories = cached
+                return
+            }
+            let parentPath = parentPath
+            let showHiddenFiles = showHiddenFiles
+            let loaded = await Task.detached(priority: .userInitiated) {
+                PathSubdirectoryCache.load(
+                    parentPath: parentPath,
+                    showHiddenFiles: showHiddenFiles
+                )
+            }.value
+            subdirectories = loaded
         }
     }
 }

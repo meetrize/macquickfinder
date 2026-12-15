@@ -93,6 +93,12 @@ enum EpubPreviewLoader {
             try? FileManager.default.removeItem(at: dest)
             throw LoaderError.unzipFailed(code: process.terminationStatus)
         }
+        do {
+            try ArchiveMemberPathValidator.assertExtractedTreeIsContained(in: dest)
+        } catch {
+            try? FileManager.default.removeItem(at: dest)
+            throw LoaderError.unzipFailed(code: -2)
+        }
         return dest
     }
 

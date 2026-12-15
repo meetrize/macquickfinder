@@ -8,6 +8,7 @@ enum ArchiveOperationsError: LocalizedError {
     case shellOutput(String)
     case encryptedArchive
     case unsupportedArchive
+    case unsafeArchiveMember(String)
 
     var errorDescription: String? {
         switch self {
@@ -28,6 +29,8 @@ enum ArchiveOperationsError: LocalizedError {
         case .encryptedArchive:
             return L10n.Archive.errorEncrypted
         case .unsupportedArchive:
+            return L10n.Archive.errorUnsupported
+        case .unsafeArchiveMember:
             return L10n.Archive.errorUnsupported
         }
     }
@@ -169,6 +172,13 @@ enum ArchiveOperations {
         guard !files.isEmpty else { return }
         if let members {
             guard files.count == 1, !members.isEmpty else { return }
+            do {
+                try ArchiveMemberPathValidator.assertSafeMembers(members)
+            } catch {
+                presentFailure(error)
+                onComplete(.failure(error))
+                return
+            }
         }
 
         let destinations = files.map { item in
@@ -323,6 +333,10 @@ enum ArchiveOperations {
     ) {
         func attempt(password: String?) {
             let command = makeCommand(password)
+            var extraEnvironment: [String: String] = [:]
+            if let password, !password.isEmpty {
+                extraEnvironment[ArchiveMemberPathValidator.zipPasswordEnvironmentKey] = password
+            }
             ArchiveTaskRunner.run(
                 displayCommand: displayCommand,
                 shellCommand: command,
@@ -330,15 +344,25 @@ enum ArchiveOperations {
                 jobTitle: jobTitle,
                 estimatedBytes: estimatedBytes,
                 volumePaths: volumePaths,
-                containsDirectory: false
+                containsDirectory: false,
+                extraEnvironment: extraEnvironment
             ) { result in
                 switch result {
                 case .success:
+                    do {
+                        for destination in resultURLs {
+                            try ArchiveMemberPathValidator.assertExtractedTreeIsContained(in: destination)
+                        }
+                    } catch {
+                        presentFailure(error)
+                        onComplete(.failure(error))
+                        return
+                    }
                     recordExtractOperations(
                         archiveURLs: archiveURLs,
                         destinationURLs: destinationURLs,
                         members: members,
-                        password: password
+                        usedPassword: password != nil && !(password?.isEmpty ?? true)
                     )
                     let paths = resultURLs.map(\.path)
                     ArchiveOperationNotifications.postCompleted(
@@ -389,14 +413,14 @@ enum ArchiveOperations {
         archiveURLs: [URL],
         destinationURLs: [URL],
         members: [String]?,
-        password: String?
+        usedPassword: Bool
     ) {
         for (archive, destination) in zip(archiveURLs, destinationURLs) {
-            let command = ArchiveCommandBuilder.makeExtractCommand(
+            let command = ArchiveCommandBuilder.makeExtractCommandForRecording(
                 archive: archive,
                 destinationDirectory: destination,
                 members: members,
-                password: password
+                usedPassword: usedPassword
             )
             recordOperation(.extract(archive: archive, destination: destination, command: command))
         }

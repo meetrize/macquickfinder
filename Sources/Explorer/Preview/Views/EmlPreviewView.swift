@@ -96,81 +96,99 @@ private struct EmlHTMLWebPreview: NSViewRepresentable {
     var textContentInset: CGFloat = 0
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(textContentInset: textContentInset)
+        Coordinator()
     }
 
     func makeNSView(context: Context) -> WKWebView {
-        let webView = WKWebView(frame: .zero, configuration: makeConfiguration(coordinator: context.coordinator))
+        let webView = WKWebView(frame: .zero, configuration: makeConfiguration())
         webView.navigationDelegate = context.coordinator
+        webView.setValue(false, forKey: "drawsBackground")
         load(into: webView, coordinator: context.coordinator)
         return webView
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.textContentInset = textContentInset
-        guard context.coordinator.lastLoadedHTML != html else { return }
+        guard context.coordinator.lastLoadedHTML != html
+            || context.coordinator.lastInset != textContentInset else { return }
         load(into: webView, coordinator: context.coordinator)
     }
 
-    private func makeConfiguration(coordinator: Coordinator) -> WKWebViewConfiguration {
+    private func makeConfiguration() -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        if textContentInset > 0 {
-            configuration.userContentController.addUserScript(coordinator.contentInsetUserScript)
-        }
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let pagePreferences = WKWebpagePreferences()
+        pagePreferences.allowsContentJavaScript = false
+        configuration.defaultWebpagePreferences = pagePreferences
         return configuration
     }
 
     private func load(into webView: WKWebView, coordinator: Coordinator) {
-        webView.loadHTMLString(wrappedHTML(html), baseURL: nil)
+        webView.loadHTMLString(wrappedHTML(html, inset: textContentInset), baseURL: nil)
         coordinator.lastLoadedHTML = html
+        coordinator.lastInset = textContentInset
     }
 
-    private func wrappedHTML(_ html: String) -> String {
+    private func wrappedHTML(_ html: String, inset: CGFloat) -> String {
+        let insetPx = max(0, Int(inset.rounded()))
+        let style = """
+        html { padding: \(insetPx)px; box-sizing: border-box; }
+        body { margin: 0; }
+        """
         let lower = html.lowercased()
         if lower.contains("<html") {
-            return html
+            if lower.contains("<head") {
+                return html.replacingOccurrences(
+                    of: "<head>",
+                    with: "<head><meta charset=\"utf-8\"><style>\(style)</style>",
+                    options: .caseInsensitive,
+                    range: html.range(of: "<head>", options: .caseInsensitive)
+                )
+            }
+            return html.replacingOccurrences(
+                of: "<html",
+                with: "<html><head><meta charset=\"utf-8\"><style>\(style)</style></head>",
+                options: .caseInsensitive,
+                range: html.range(of: "<html", options: .caseInsensitive)
+            )
         }
         return """
         <!DOCTYPE html>
-        <html><head><meta charset="utf-8"></head><body>\(html)</body></html>
+        <html><head><meta charset="utf-8"><style>\(style)</style></head><body>\(html)</body></html>
         """
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         var lastLoadedHTML: String?
-        var textContentInset: CGFloat
+        var lastInset: CGFloat = -1
 
-        init(textContentInset: CGFloat) {
-            self.textContentInset = textContentInset
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            // 仅允许 loadHTMLString 的初始约空白页；拦截一切外链 / 重定向 / 表单。
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.allow)
+                return
+            }
+            if url.scheme == "about" {
+                decisionHandler(.allow)
+                return
+            }
+            decisionHandler(.cancel)
         }
 
-        var contentInsetUserScript: WKUserScript {
-            let inset = Int(textContentInset.rounded())
-            let source = """
-            (function() {
-                var style = document.createElement('style');
-                style.textContent = 'html { padding: \(inset)px; box-sizing: border-box; } body { margin: 0; }';
-                document.documentElement.appendChild(style);
-            })();
-            """
-            return WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
-        }
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard textContentInset > 0 else { return }
-            let inset = Int(textContentInset.rounded())
-            let script = """
-            (function() {
-                var style = document.getElementById('meofind-preview-content-inset');
-                if (!style) {
-                    style = document.createElement('style');
-                    style.id = 'meofind-preview-content-inset';
-                    document.documentElement.appendChild(style);
-                }
-                style.textContent = 'html { padding: \(inset)px; box-sizing: border-box; } body { margin: 0; }';
-            })();
-            """
-            webView.evaluateJavaScript(script, completionHandler: nil)
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationResponse: WKNavigationResponse,
+            decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+        ) {
+            if let url = navigationResponse.response.url, url.scheme == "about" {
+                decisionHandler(.allow)
+                return
+            }
+            // loadHTMLString 的主文档偶发无 URL；仅放行主帧，其余子资源一律拒绝。
+            decisionHandler(navigationResponse.isForMainFrame ? .allow : .cancel)
         }
     }
 }

@@ -3,9 +3,8 @@ import Foundation
 
 enum ExternalSelectionPathMatcher {
     static func standardizedPath(_ path: String) -> String {
-        let standardized = (path as NSString).standardizingPath
         // APFS/HFS 上非 ASCII 文件名常为 NFD；统一 NFC 再比。
-        return standardized.precomposedStringWithCanonicalMapping
+        DirectoryListingPathNormalization.nfcStandardized(path)
     }
 
     static func matchingItem(in items: [FileItem], selectionPath: String) -> FileItem? {

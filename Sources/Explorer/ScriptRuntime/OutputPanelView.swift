@@ -84,9 +84,6 @@ struct OutputPanelView: View {
                 .background(OutputPanelWindowLayerInstaller())
                 .animation(nil, value: clampedPanelHeight)
             .onAppear {
-                setupCommandExecutedObserver()
-            }
-            .onAppear {
                 if layout.isOutputPanelVisible {
                     jobStore.ensureShellSessionIfNeeded()
                 }
@@ -103,6 +100,11 @@ struct OutputPanelView: View {
                 prefersCommandFieldFocus = true
                 focusedField = .command
                 scheduleCommandFieldRefocus()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .outputPanelCommandExecuted)) { notification in
+                guard let jobID = notification.userInfo?["jobID"] as? UUID,
+                      let command = notification.userInfo?["command"] as? String else { return }
+                recordCommandHistory(command, for: jobID)
             }
         }
     }
@@ -725,19 +727,6 @@ struct OutputPanelView: View {
         commandDraft = ""
         isCommandInputExpanded = false
         forceCommandExpanded = false
-    }
-
-    /// 设置监听来自 Snippets 面板首次执行的命令通知
-    private func setupCommandExecutedObserver() {
-        NotificationCenter.default.addObserver(
-            forName: .outputPanelCommandExecuted,
-            object: nil,
-            queue: .main
-        ) { [self] notification in
-            guard let jobID = notification.userInfo?["jobID"] as? UUID,
-                  let command = notification.userInfo?["command"] as? String else { return }
-            recordCommandHistory(command, for: jobID)
-        }
     }
 
     /// `commandDraft` 始终保存完整命令；若被折叠预览污染则还原为 job 原文。

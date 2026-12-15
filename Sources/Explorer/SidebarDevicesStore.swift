@@ -12,6 +12,7 @@ final class SidebarDevicesStore: ObservableObject {
     private var hasStarted = false
     private var workspaceObservers: [NSObjectProtocol] = []
     private var cancellables = Set<AnyCancellable>()
+    private var refreshTask: Task<Void, Never>?
 
     private init() {}
 
@@ -46,22 +47,33 @@ final class SidebarDevicesStore: ObservableObject {
             }
             .store(in: &cancellables)
 
-        reload()
+        Task { await reloadAsync() }
     }
 
     func reload() {
-        devices = SidebarVolumeLoader.load()
+        Task { await reloadAsync() }
     }
 
-    /// 新卷挂载后系统枚举可能有延迟，立即刷新并短延迟重试。
+    /// 新卷挂载后系统枚举可能有延迟：立即刷新，并在 0.3s / 1.0s 合并重试（可取消，避免风暴叠加）。
     func scheduleRefresh() {
-        reload()
-        for delay in [0.3, 1.0] as [TimeInterval] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                Task { @MainActor in
-                    self?.reload()
-                }
-            }
+        refreshTask?.cancel()
+        refreshTask = Task { @MainActor in
+            await reloadAsync()
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            await reloadAsync()
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            await reloadAsync()
+        }
+    }
+
+    private func reloadAsync() async {
+        let next = await Task.detached(priority: .utility) {
+            SidebarVolumeLoader.load()
+        }.value
+        if next != devices {
+            devices = next
         }
     }
 }

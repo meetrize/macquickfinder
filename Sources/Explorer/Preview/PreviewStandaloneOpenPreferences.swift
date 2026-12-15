@@ -88,18 +88,6 @@ enum PreviewStandaloneOpenPreferences {
     }
 
     private static func resolveRoute(for file: FileItem) -> PreviewLoadRoute {
-        let url = file.url
-        let ext = url.pathExtension.lowercased()
-        let store = CustomPreviewRuleStore.shared
-        return PreviewLoadDispatch.resolve(
-            PreviewLoadDispatchInput(
-                pathExtension: ext,
-                fileName: url.lastPathComponent,
-                isHtmlFile: PreviewTypeClassifier.isHtmlFile(ext),
-                htmlPreviewMode: .preview,
-                overridingMode: store.overridingRule(for: ext)?.mode,
-                supplementalMode: store.activeMode(for: ext)
-            )
-        )
+        PreviewLoadDispatch.resolve(file: file, htmlPreviewMode: .preview)
     }
 }

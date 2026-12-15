@@ -46,7 +46,7 @@ enum SnippetImportExport {
         let existingIDs = Set(existing.map(\.id))
         let existingNames = Set(existing.map { $0.name.lowercased() })
         return snippets.map { snippet in
-            var s = snippet
+            var s = sanitizeImportedSnippet(snippet)
             s.isBuiltin = false
             var conflict: SnippetImportConflict?
             if existingIDs.contains(s.id) {
@@ -67,6 +67,18 @@ enum SnippetImportExport {
                 throw SnippetImportError.invalidSnippet(L10n.Error.SnippetImport.emptyContent)
             }
         }
+    }
+
+    /// 导入时夹紧 interpreter，避免 JSON 指定任意可执行文件。
+    private static func sanitizeImportedSnippet(_ snippet: Snippet) -> Snippet {
+        var s = snippet
+        switch s.scriptType {
+        case .shell:
+            s.interpreter = SnippetDefaults.resolveShellInterpreter(s.interpreter)
+        case .python3, .appleScript:
+            s.interpreter = nil
+        }
+        return s
     }
 
     private static func exportableCopy(_ snippet: Snippet) -> Snippet {

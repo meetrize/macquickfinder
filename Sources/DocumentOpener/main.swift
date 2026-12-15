@@ -4,6 +4,9 @@ import Foundation
 private enum OpenerConstants {
     static let previewOpenNotification = Notification.Name("com.explorer.app.external-preview-open")
     static let previewOpenPathsKey = "paths"
+    static let previewOpenTokenKey = "token"
+    /// 须与 Explorer `MeoFindDocumentOpenerConstants.previewOpenSharedToken` 保持一致。
+    static let previewOpenSharedToken = "meofind.preview-open.v1.7f3c9a2e-b8d1-4e60-9c5f-1a2b3c4d5e6f"
     static let mainAppBundleIdentifier = "com.explorer.app"
 }
 
@@ -43,8 +46,11 @@ private final class DocumentOpenerAppDelegate: NSObject, NSApplicationDelegate {
         let paths = urls.map(\.path)
         DistributedNotificationCenter.default().post(
             name: OpenerConstants.previewOpenNotification,
-            object: nil,
-            userInfo: [OpenerConstants.previewOpenPathsKey: paths]
+            object: OpenerConstants.mainAppBundleIdentifier,
+            userInfo: [
+                OpenerConstants.previewOpenPathsKey: paths,
+                OpenerConstants.previewOpenTokenKey: OpenerConstants.previewOpenSharedToken
+            ]
         )
     }
 
@@ -65,6 +71,7 @@ private final class DocumentOpenerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func appendLog(_ line: String) {
+        #if DEBUG
         let entry = "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
         let url = URL(fileURLWithPath: "/tmp/meofind-document-opener.log")
         if FileManager.default.fileExists(atPath: url.path),
@@ -75,5 +82,6 @@ private final class DocumentOpenerAppDelegate: NSObject, NSApplicationDelegate {
         } else {
             try? entry.write(to: url, atomically: true, encoding: .utf8)
         }
+        #endif
     }
 }
