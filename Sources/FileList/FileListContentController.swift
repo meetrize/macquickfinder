@@ -28,6 +28,8 @@ public class FileListContentController: NSObject {
     /// mouseDown 处理完成后的选中快照，供拖拽使用，避免拖起前选中被收成单项。
     var mouseDownDragSelectionIDs: Set<String> = []
     var dragSessionActive = false
+    /// 普通单击点在多选已选项上时置位；mouseUp 且未拖拽则收成单项。
+    var pendingCollapseMultiSelectionOnMouseUp = false
     var blankMouseDownEvent: NSEvent?
     var blankDragSelecting = false
     var wasAlreadySelectedAtMouseDown = false
@@ -181,16 +183,13 @@ public class FileListContentController: NSObject {
         }
 
         let previousSourceRows = sourceRows
-        let mergedRows: [FileListRow]
-        if listingChanged || previousSourceRows.isEmpty {
-            mergedRows = rows
-        } else {
-            mergedRows = FileListDirectoryMetadataRefresh.mergePreservingMetadata(
-                incoming: rows,
-                existing: previousSourceRows,
-                providers: metadataProviders
-            )
-        }
+        // 列举变更（删除兄弟项 / 刷新 / 进出目录）时也合并元数据：保留仍存在行的已算大小，
+        // 并优先用 provider / 粘性 overlay 回填；不再在 listingChanged 时整表丢弃尺寸。
+        let mergedRows = FileListDirectoryMetadataRefresh.mergePreservingMetadata(
+            incoming: rows,
+            existing: previousSourceRows,
+            providers: metadataProviders
+        )
         sourceRows = mergedRows
 
         let sort = preferencesStore?.sort ?? FileListSortState.default
@@ -324,10 +323,12 @@ public class FileListContentController: NSObject {
         blankDragSelecting = false
         mouseDownCanStartFileDrag = false
         mouseDownDragSelectionIDs = []
+        pendingCollapseMultiSelectionOnMouseUp = false
     }
 
     func noteDragSessionEnded(performingDrop: Bool) {
         dragSessionActive = false
+        pendingCollapseMultiSelectionOnMouseUp = false
         FileListContentInteractionNotifier.notifyDidEnd()
         mouseDownLocation = nil
         mouseDownEvent = nil
@@ -338,6 +339,10 @@ public class FileListContentController: NSObject {
                 self?.interaction.onDragEnded()
             }
         }
+    }
+
+    func cancelPendingMultiSelectionCollapse() {
+        pendingCollapseMultiSelectionOnMouseUp = false
     }
 
 }

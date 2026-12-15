@@ -37,22 +37,33 @@ extension FileListThumbnailController {
         let item = indexPath.item
 
         if flags.contains(.shift) {
+            pendingCollapseMultiSelectionOnMouseUp = false
             applyShiftClickSelection(at: item, in: collectionView)
             return
         }
 
         if flags.contains(.command) {
+            pendingCollapseMultiSelectionOnMouseUp = false
             toggleCommandClickSelection(at: indexPath, in: collectionView)
             return
         }
 
         selectionAnchorItem = item
-        if !collectionView.selectionIndexPaths.contains(indexPath) {
+        let selected = collectionView.selectionIndexPaths
+        if !selected.contains(indexPath) {
             // 赋值会走 didSelect/didDeselect → syncSelectionFromCollection（已异步）。
+            pendingCollapseMultiSelectionOnMouseUp = false
             collectionView.selectionIndexPaths = [indexPath]
             syncSelectionFromCollection(immediate: false)
+        } else if selected.count > 1 {
+            // 按下时保持多选以便拖拽整组；松开且未拖时再收成单项。
+            pendingCollapseMultiSelectionOnMouseUp = true
+            pendingRenameIndexPath = nil
         } else if shouldBeginRenameOnMouseUp(indexPath: indexPath, pointInCollection: collectionView.convert(event.locationInWindow, from: nil)) {
+            pendingCollapseMultiSelectionOnMouseUp = false
             pendingRenameIndexPath = indexPath
+        } else {
+            pendingCollapseMultiSelectionOnMouseUp = false
         }
     }
 
@@ -96,6 +107,7 @@ extension FileListThumbnailController {
         mouseDownCanStartFileDrag = false
         mouseDownDragSelectionIDs = []
         dragSessionActive = false
+        pendingCollapseMultiSelectionOnMouseUp = false
         pendingRenameIndexPath = nil
         
         guard event.clickCount == 1 else {
@@ -122,13 +134,34 @@ extension FileListThumbnailController {
             pendingRenameIndexPath = nil
             beginRename(indexPath: pending)
         }
+        collapseMultiSelectionToClickedItemIfNeeded()
         mouseDownEvent = nil
         mouseDownIndexPath = nil
         mouseDownLocation = nil
         mouseDownCanStartFileDrag = false
         mouseDownDragSelectionIDs = []
+        pendingCollapseMultiSelectionOnMouseUp = false
         flushPendingDirectorySizeRefreshIfNeeded()
         flushPendingDirectoryItemCountRefreshIfNeeded()
+    }
+
+    /// 多选时普通单击已选项：松开且未拖拽则只保留点击项（与 Finder 一致）。
+    private func collapseMultiSelectionToClickedItemIfNeeded() {
+        guard pendingCollapseMultiSelectionOnMouseUp else { return }
+        pendingCollapseMultiSelectionOnMouseUp = false
+        guard let collectionView, let indexPath = mouseDownIndexPath else { return }
+        let flags = mouseDownEvent?.modifierFlags ?? []
+        guard FileListInteractionCoordinator.shouldCollapseMultiSelectionOnMouseUp(
+            selectedCount: collectionView.selectionIndexPaths.count,
+            clickedIsSelected: collectionView.selectionIndexPaths.contains(indexPath),
+            didDragDuringPointerSession: dragSessionActive,
+            modifierFlags: flags
+        ) else { return }
+
+        selectionAnchorItem = indexPath.item
+        collectionView.selectionIndexPaths = [indexPath]
+        syncSelectionFromCollection(immediate: false)
+        refreshVisibleItemAppearance()
     }
     
     private func clearSelectionOnBlankClickIfNeeded() {
@@ -191,6 +224,9 @@ extension FileListThumbnailController {
             dragEvent: event
         )
         dragSessionActive = started
+        if started {
+            cancelPendingMultiSelectionCollapse()
+        }
         return started
     }
     
@@ -202,6 +238,7 @@ extension FileListThumbnailController {
             let deltaY = event.locationInWindow.y - startEvent.locationInWindow.y
             guard hypot(deltaX, deltaY) >= dragThreshold else { return true }
             blankDragSelecting = true
+            cancelPendingMultiSelectionCollapse()
             FileListContentInteractionNotifier.notifyDidBegin()
         }
         

@@ -7,6 +7,9 @@ import Foundation
 final class DirectoryMetadataOverlay: ObservableObject {
     static let shared = DirectoryMetadataOverlay()
 
+    /// 已计算文件夹大小的粘性上限；超出时淘汰最旧条目，避免跨目录导航无限增长。
+    static let maxStickySizeEntries = 500
+
     @Published private(set) var sizes: [String: Int64] = [:]
     @Published private(set) var lowerBoundPaths: Set<String> = []
     @Published private(set) var counts: [String: Int] = [:]
@@ -18,24 +21,26 @@ final class DirectoryMetadataOverlay: ObservableObject {
     private(set) var sizeSessionGeneration: UInt = 0
     private(set) var countSessionGeneration: UInt = 0
 
+    /// 粘性大小写入顺序（旧→新），用于超限淘汰；与 `sizes` 同步维护。
+    private var sizeInsertOrder: [String] = []
+
     private var sizeRevisionHandlers: [UUID: (UInt) -> Void] = [:]
     private var countRevisionHandlers: [UUID: (UInt) -> Void] = [:]
 
     private init() {}
 
-    /// 路径切换等场景：同时重置大小与子项数量会话。
+    /// 路径切换等场景：推进会话世代并清空子项数量；**保留**已计算的文件夹大小，
+    /// 以便删除兄弟项 / 刷新 / 进出子目录后仍显示上次结果，直至主动重新计算。
     func beginSession(generation: UInt) {
         sizeSessionGeneration = generation
         countSessionGeneration = generation
-        clearSizes()
         clearCounts()
     }
 
-    /// 关闭「自动计算目录大小」等场景：仅重置大小会话，保留子项数量缓存。
+    /// 关闭「自动计算目录大小」等场景：仅推进大小会话世代，保留已显示的粘性大小与子项数量。
     func beginSizeSession(generation: UInt) {
         sizeSessionGeneration = generation
         countSessionGeneration = generation
-        clearSizes()
     }
 
     func apply(path: String, result: DirectorySizeComputeResult, generation: UInt) {
@@ -43,10 +48,10 @@ final class DirectoryMetadataOverlay: ObservableObject {
         switch result {
         case .complete(let size):
             lowerBoundPaths.remove(path)
-            sizes[path] = size
+            storeSize(path: path, size: size)
         case .lowerBound(let size):
             lowerBoundPaths.insert(path)
-            sizes[path] = size
+            storeSize(path: path, size: size)
         }
         sizeRevision &+= 1
         notifySizeRevisionHandlers()
@@ -103,6 +108,7 @@ final class DirectoryMetadataOverlay: ObservableObject {
         for path in paths {
             if sizes.removeValue(forKey: path) != nil { changed = true }
             if lowerBoundPaths.remove(path) != nil { changed = true }
+            sizeInsertOrder.removeAll { $0 == path }
         }
         if changed {
             sizeRevision &+= 1
@@ -143,10 +149,20 @@ final class DirectoryMetadataOverlay: ObservableObject {
         return .formatted(count)
     }
 
-    private func clearSizes() {
-        sizes.removeAll()
-        lowerBoundPaths.removeAll()
-        sizeRevision = 0
+    private func storeSize(path: String, size: Int64) {
+        if sizes[path] == nil {
+            sizeInsertOrder.append(path)
+        }
+        sizes[path] = size
+        trimSizesIfNeeded()
+    }
+
+    private func trimSizesIfNeeded() {
+        while sizes.count > Self.maxStickySizeEntries, let oldest = sizeInsertOrder.first {
+            sizeInsertOrder.removeFirst()
+            sizes.removeValue(forKey: oldest)
+            lowerBoundPaths.remove(oldest)
+        }
     }
 
     private func clearCounts() {

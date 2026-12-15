@@ -70,6 +70,21 @@ enum FileListInteractionCoordinator {
         return next
     }
 
+    /// 普通单击（无 ⌘/⇧）点在多选中的已选项上：松开且未拖拽时应收成单项（与 Finder 一致）。
+    /// 按下时保持多选，以便拖出整组选中项。
+    static func shouldCollapseMultiSelectionOnMouseUp(
+        selectedCount: Int,
+        clickedIsSelected: Bool,
+        didDragDuringPointerSession: Bool,
+        modifierFlags: NSEvent.ModifierFlags
+    ) -> Bool {
+        guard !didDragDuringPointerSession else { return false }
+        guard selectedCount > 1, clickedIsSelected else { return false }
+        let flags = modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard !flags.contains(.command), !flags.contains(.shift) else { return false }
+        return true
+    }
+
     /// ESC / 快速搜索退格与输入 / 无选中时 Backspace 后退。
     static func handleQuickSearchKeys(
         event: NSEvent,

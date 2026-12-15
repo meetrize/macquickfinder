@@ -322,6 +322,7 @@ extension FileListThumbnailController: NSDraggingSource {
         let didDrop = dropWasPerformed
         resetDragDropSessionState()
         dragSessionActive = false
+        pendingCollapseMultiSelectionOnMouseUp = false
         FileListContentInteractionNotifier.notifyDidEnd()
         mouseDownLocation = nil
         mouseDownEvent = nil

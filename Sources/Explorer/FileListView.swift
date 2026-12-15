@@ -419,10 +419,16 @@ struct FileListView: View {
         
         for node in visibleTreeNodes {
             let item = node.item
+            // 从粘性 overlay 回填上次计算的大小（不观测 @Published，避免尺寸刷新打爆 SwiftUI body）。
+            let cachedSize: DirectorySizeDisplayInfo? = {
+                guard item.isDirectory, !item.isParentDirectoryEntry else { return nil }
+                let info = directoryMetadataOverlay.sizeDisplay(for: item.id)
+                return info == .unknown ? nil : info
+            }()
             rows.append(
                 FileListRow(
                     item: item,
-                    directorySizeDisplay: nil,
+                    directorySizeDisplay: cachedSize,
                     depth: node.depth,
                     parentID: node.parentID,
                     isExpandable: item.isDirectory && !item.isParentDirectoryEntry,

@@ -242,9 +242,13 @@ public final class FileListThumbnailController: FileListContentController {
     private var pendingScrollToTop = false
     
     public func refreshDirectorySizeColumnIfNeeded(_ provider: DirectorySizeColumnProvider?) {
-        directorySizeDisplay = provider?.display
+        // Host 常传 nil（尺寸由 AppKit bridge 推送）；勿清掉已有 closure，否则列举刷新后无法回填。
+        guard let provider else {
+            flushPendingDirectorySizeRefreshIfNeeded()
+            return
+        }
+        directorySizeDisplay = provider.display
         guard isInSelectedTabWindow else { return }
-        guard let provider else { return }
         guard provider.revision != lastDirectorySizeRevision else {
             flushPendingDirectorySizeRefreshIfNeeded()
             return
@@ -416,9 +420,9 @@ public final class FileListThumbnailController: FileListContentController {
             if !scrollSelectionIntoViewIfNeeded() {
                 scrollToTop()
             }
-        } else {
-            _ = scrollSelectionIntoViewIfNeeded()
         }
+        // 普通 reload 不再强制滚回选中项，否则用户滚动后会被后续刷新拉回去。
+        // 快速搜索跳转走 applyQuickSearchMatchFocus。
         
         scheduleVisibleThumbnailLoad()
         scheduleVisibleDirectoryPathsNotify(debounce: 0.08)

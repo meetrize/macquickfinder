@@ -247,7 +247,7 @@ public final class FileListTableController: FileListContentController {
                 }
             }
             // Reveal 等同目录再次定位：listing 未变也要同步选中并滚入可视区。
-            syncSelectionToTable()
+            syncSelectionToTable(scrollIntoView: true)
             scheduleVisibleDirectoryPathsNotify(debounce: 0.15)
             if useIconPreview {
                 scheduleVisibleIconPreviewLoad()
@@ -287,7 +287,8 @@ public final class FileListTableController: FileListContentController {
 
         schedulePaddingColumnLayout()
         if plan.orderChanged || plan.searchChanged || plan.listingChanged {
-            syncSelectionToTable()
+            // listing/排序/搜索变化后可能刚 scrollToTop，需把选中行滚回可视区。
+            syncSelectionToTable(scrollIntoView: true)
         }
         if plan.quickSearchChanged {
             refreshVisibleNameLabels()
@@ -362,13 +363,35 @@ public final class FileListTableController: FileListContentController {
             pendingRenameRow = -1
             beginRename(row: row)
         }
+        collapseMultiSelectionToClickedRowIfNeeded()
         mouseDownEvent = nil
         mouseDownRow = -1
         mouseDownLocation = nil
         mouseDownCanStartFileDrag = false
         mouseDownDragSelectionIDs = []
         blankDragSelecting = false
+        pendingCollapseMultiSelectionOnMouseUp = false
         flushPendingDirectorySizeRefreshIfNeeded()
+    }
+
+    /// 多选时普通单击已选项：松开且未拖拽则只保留点击行（与 Finder 一致）。
+    private func collapseMultiSelectionToClickedRowIfNeeded() {
+        guard pendingCollapseMultiSelectionOnMouseUp else { return }
+        pendingCollapseMultiSelectionOnMouseUp = false
+        guard let tableView else { return }
+        let row = mouseDownRow
+        guard row >= 0, row < displayRows.count else { return }
+        let flags = mouseDownEvent?.modifierFlags ?? []
+        guard FileListInteractionCoordinator.shouldCollapseMultiSelectionOnMouseUp(
+            selectedCount: tableView.selectedRowIndexes.count,
+            clickedIsSelected: tableView.selectedRowIndexes.contains(row),
+            didDragDuringPointerSession: dragSessionActive,
+            modifierFlags: flags
+        ) else { return }
+
+        selectionAnchorRow = row
+        tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        refreshVisibleRowContentClip()
     }
 
     func reloadSizeColumnPreservingScroll() {
@@ -496,7 +519,9 @@ public final class FileListTableController: FileListContentController {
 
     // MARK: - Selection
 
-    public func syncSelectionToTable() {
+    /// - Parameter scrollIntoView: 为 true 时即使选中行未变也滚入可视区（Reveal / listing 重载后）。
+    ///   默认 false：避免滚动列表时 `updateNSView` 对账反复把视口拉回选中行。
+    public func syncSelectionToTable(scrollIntoView: Bool = false) {
         guard let tableView, selectionGet != nil, selectionSet != nil else { return }
         let selected = resolvedBindingSelection()
         let tableSelectedIDs = Set(
@@ -517,11 +542,13 @@ public final class FileListTableController: FileListContentController {
         for (index, row) in displayRows.enumerated() where selected.contains(row.id) {
             indexes.insert(index)
         }
-        if tableView.selectedRowIndexes != indexes {
+        let selectionIndexesChanged = tableView.selectedRowIndexes != indexes
+        if selectionIndexesChanged {
             tableView.selectRowIndexes(indexes, byExtendingSelection: false)
         }
-        // 外部 Reveal 常在 listingChanged → scrollToTop 之后同步选中；必须滚到目标行。
-        if let first = indexes.first {
+        // 选中变化，或外部显式要求（Reveal / listing 变更）时才滚入可视区。
+        // 快速搜索跳转走 applyQuickSearchMatchFocus，不依赖这里。
+        if (selectionIndexesChanged || scrollIntoView), let first = indexes.first {
             tableView.scrollRowToVisible(first)
         }
     }

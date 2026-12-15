@@ -78,7 +78,8 @@ struct ExplorerFileListExternalSelectionSyncLane: View {
     }
 
     private func syncSelectedTabLists() {
-        FileListFocusRegistry.forEachSelectedTabTable { $0.syncSelectionToTable() }
+        // 外部 Reveal / 选中变更：对账并滚入可视区。点选路径有 pending 早退，不会误拉滚动。
+        FileListFocusRegistry.forEachSelectedTabTable { $0.syncSelectionToTable(scrollIntoView: true) }
         FileListFocusRegistry.forEachSelectedTabThumbnail { $0.syncSelectionToCollection() }
     }
 }

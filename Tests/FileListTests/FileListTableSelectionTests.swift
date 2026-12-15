@@ -65,4 +65,48 @@ final class FileListTableSelectionTests: XCTestCase {
         )
         XCTAssertEqual(indexes, current)
     }
+
+    func testPlainClickOnMultiSelectionCollapsesOnMouseUp() {
+        XCTAssertTrue(
+            FileListInteractionCoordinator.shouldCollapseMultiSelectionOnMouseUp(
+                selectedCount: 3,
+                clickedIsSelected: true,
+                didDragDuringPointerSession: false,
+                modifierFlags: []
+            )
+        )
+    }
+
+    func testPlainClickCollapseSkippedWhenDragged() {
+        XCTAssertFalse(
+            FileListInteractionCoordinator.shouldCollapseMultiSelectionOnMouseUp(
+                selectedCount: 3,
+                clickedIsSelected: true,
+                didDragDuringPointerSession: true,
+                modifierFlags: []
+            )
+        )
+    }
+
+    func testPlainClickCollapseSkippedForSoleSelection() {
+        XCTAssertFalse(
+            FileListInteractionCoordinator.shouldCollapseMultiSelectionOnMouseUp(
+                selectedCount: 1,
+                clickedIsSelected: true,
+                didDragDuringPointerSession: false,
+                modifierFlags: []
+            )
+        )
+    }
+
+    func testPlainClickCollapseSkippedWithCommandModifier() {
+        XCTAssertFalse(
+            FileListInteractionCoordinator.shouldCollapseMultiSelectionOnMouseUp(
+                selectedCount: 3,
+                clickedIsSelected: true,
+                didDragDuringPointerSession: false,
+                modifierFlags: .command
+            )
+        )
+    }
 }

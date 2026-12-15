@@ -5,9 +5,13 @@ import Foundation
 
 extension FileListTableController {
     public func refreshDirectorySizeColumnIfNeeded(_ provider: DirectorySizeColumnProvider?) {
-        directorySizeDisplay = provider?.display
+        // Host 常传 nil（尺寸由 AppKit bridge 推送）；勿清掉已有 closure，否则列举刷新后无法回填。
+        guard let provider else {
+            flushPendingDirectorySizeRefreshIfNeeded()
+            return
+        }
+        directorySizeDisplay = provider.display
         guard isInSelectedTabWindow else { return }
-        guard let provider else { return }
         guard provider.revision != lastDirectorySizeRevision else {
             flushPendingDirectorySizeRefreshIfNeeded()
             return

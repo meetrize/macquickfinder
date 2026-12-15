@@ -78,6 +78,7 @@ extension FileListTableController {
             mouseDownLocation = nil
             mouseDownEvent = nil
             dragSessionActive = false
+            pendingCollapseMultiSelectionOnMouseUp = false
             blankMouseDownEvent = nil
             blankDragSelecting = false
             pendingRenameRow = -1
@@ -134,6 +135,7 @@ extension FileListTableController {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
         if flags.contains(.shift) {
+            pendingCollapseMultiSelectionOnMouseUp = false
             applyShiftClickSelection(at: row, in: tableView)
             pendingRenameRow = -1
             refreshVisibleRowContentClip()
@@ -141,6 +143,7 @@ extension FileListTableController {
         }
 
         if flags.contains(.command) {
+            pendingCollapseMultiSelectionOnMouseUp = false
             toggleCommandClickSelection(at: row, in: tableView)
             pendingRenameRow = -1
             refreshVisibleRowContentClip()
@@ -148,13 +151,21 @@ extension FileListTableController {
         }
 
         selectionAnchorRow = row
-        if !tableView.selectedRowIndexes.contains(row) {
+        let selected = tableView.selectedRowIndexes
+        if !selected.contains(row) {
             // selectRowIndexes → selectionDidChange 已 scheduleSelectionSet；勿同步再写 SwiftUI。
+            pendingCollapseMultiSelectionOnMouseUp = false
             tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
             pendingRenameRow = -1
+        } else if selected.count > 1 {
+            // 按下时保持多选以便拖拽整组；松开且未拖时再收成单项。
+            pendingCollapseMultiSelectionOnMouseUp = true
+            pendingRenameRow = -1
         } else if shouldBeginRenameOnMouseUp(row: row, pointInTable: tableView.convert(event.locationInWindow, from: nil)) {
+            pendingCollapseMultiSelectionOnMouseUp = false
             pendingRenameRow = row
         } else {
+            pendingCollapseMultiSelectionOnMouseUp = false
             pendingRenameRow = -1
         }
         refreshVisibleRowContentClip()
@@ -195,6 +206,7 @@ extension FileListTableController {
         mouseDownRow = -1
         mouseDownDragSelectionIDs = []
         dragSessionActive = false
+        pendingCollapseMultiSelectionOnMouseUp = false
         
         blankMouseDownEvent = event
         blankDragSelecting = false
@@ -233,6 +245,7 @@ extension FileListTableController {
             let deltaY = event.locationInWindow.y - startEvent.locationInWindow.y
             guard hypot(deltaX, deltaY) >= dragThreshold else { return true }
             blankDragSelecting = true
+            cancelPendingMultiSelectionCollapse()
             FileListContentInteractionNotifier.notifyDidBegin()
         }
         
@@ -305,6 +318,9 @@ extension FileListTableController {
             dragEvent: event
         )
         dragSessionActive = started
+        if started {
+            cancelPendingMultiSelectionCollapse()
+        }
         return started
     }
 
