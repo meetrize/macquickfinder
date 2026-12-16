@@ -158,4 +158,70 @@ final class FileTransferCenterTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: copied.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
     }
+
+    func testWorkPlanExpandsDirectoryIntoFileSteps() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("transfer-expand-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let folder = root.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let nested = folder.appendingPathComponent("nested", isDirectory: true)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        try Data(repeating: 0x61, count: 100).write(to: folder.appendingPathComponent("a.txt"))
+        try Data(repeating: 0x62, count: 400).write(to: nested.appendingPathComponent("b.txt"))
+
+        let destination = root.appendingPathComponent("dest", isDirectory: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+
+        let plan = FileTransferWorkPlan.make(
+            urls: [folder],
+            copy: true,
+            destinationDirectory: destination
+        )
+        let fileSteps = plan.steps.compactMap { step -> String? in
+            if case .copyFile(_, _, _, let name) = step { return name }
+            return nil
+        }
+        XCTAssertEqual(Set(fileSteps), Set(["a.txt", "b.txt"]))
+        XCTAssertGreaterThanOrEqual(plan.progressReportingStepCount, 2)
+        XCTAssertGreaterThan(plan.weightPlan.totalWeight, 100)
+
+        let mid = plan.weightPlan.fraction(completedWeight: 100)
+        XCTAssertGreaterThan(mid, 0.05)
+        XCTAssertLessThan(mid, 0.95)
+    }
+
+    func testWorkPlanSameVolumeMoveStaysAtomic() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("transfer-atomic-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let folder = root.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: folder.appendingPathComponent("a.txt"))
+        let destination = root.appendingPathComponent("dest", isDirectory: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+
+        let plan = FileTransferWorkPlan.make(
+            urls: [folder],
+            copy: false,
+            destinationDirectory: destination
+        )
+        XCTAssertEqual(plan.steps.count, 1)
+        guard case .atomicTransfer(_, _, _, _, let move) = plan.steps[0] else {
+            return XCTFail("expected atomic transfer")
+        }
+        XCTAssertTrue(move)
+    }
+
+    func testWeightPlanCompletedWeightFraction() {
+        let plan = FileTransferCenter.WeightPlan(weights: [100, 300], totalWeight: 400)
+        XCTAssertEqual(plan.fraction(completedWeight: 0), 0, accuracy: 0.0001)
+        XCTAssertEqual(plan.fraction(completedWeight: 100), 0.25, accuracy: 0.0001)
+        XCTAssertEqual(plan.fraction(completedWeight: 400), 1.0, accuracy: 0.0001)
+        XCTAssertEqual(plan.fraction(completedWeight: 999), 1.0, accuracy: 0.0001)
+    }
 }

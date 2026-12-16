@@ -1,6 +1,6 @@
 # 文件复制 / 移动进度条 — 设计与开发计划
 
-> 状态：FTP-01 / FTP-02 / FTP-03（加权）已落地；FTP-04 仍可选  
+> 状态：FTP-01 / FTP-02 / FTP-03（加权）已落地；目录 copy/跨卷 move 已按文件展开汇报进度；FTP-04（单文件字节级）仍可选  
 > 关联：`docs/performance-responsiveness-mermaid-paste.md` Phase 13.3（粘贴进度已落地）  
 > 目标：拖放与粘贴统一的轻量、实时、低代码量进度体验；不引入新依赖、不明显增大包体。
 

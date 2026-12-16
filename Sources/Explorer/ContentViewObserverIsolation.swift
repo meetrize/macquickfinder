@@ -22,7 +22,8 @@ struct PasteProgressBannerOverlay: View {
         }
         .padding(.bottom, 12)
         .animation(.easeInOut(duration: 0.2), value: transientNoticeMessage)
-        .animation(.easeInOut(duration: 0.2), value: transferCenter.activeProgress)
+        // 只对显隐做动画；进度数值/文件名连跳时勿整条 banner easeInOut，否则文案会重影。
+        .animation(.easeInOut(duration: 0.2), value: transferCenter.activeProgress != nil)
     }
 
     @ViewBuilder

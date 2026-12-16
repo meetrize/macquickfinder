@@ -128,37 +128,39 @@ enum FileOperations {
             let urlsForPlan = sourceURLs
             let destinationForPlan = destinationDirectory
             let copyForPlan = copy
-            let (revealPolicy, weightPlan) = await Task.detached(priority: .utility) {
+            let (revealPolicy, workPlan) = await Task.detached(priority: .utility) {
                 let policy = FileTransferCenter.ProgressPolicy.revealPolicy(
                     urls: urlsForPlan,
                     copy: copyForPlan,
                     destination: destinationForPlan
                 )
-                let plan = FileTransferCenter.WeightPlan.make(urls: urlsForPlan)
+                let plan = FileTransferWorkPlan.make(
+                    urls: urlsForPlan,
+                    copy: copyForPlan,
+                    destinationDirectory: destinationForPlan
+                )
                 return (policy, plan)
             }.value
             let transferMode: FileTransferCenter.TransferMode = copy ? .copy : .move
             let sessionID = FileTransferCenter.shared.beginTransfer(
                 mode: transferMode,
-                total: sourceURLs.count,
+                total: max(workPlan.progressReportingStepCount, 1),
                 destination: destinationDirectory.path,
-                weightPlan: weightPlan,
+                weightPlan: workPlan.weightPlan,
                 deferredReveal: revealPolicy == .deferred
             )
 
-            let urls = sourceURLs
             activeTransferTask = Task.detached(priority: .userInitiated) {
                 let outcome = performTransfer(
-                    urls: urls,
-                    copy: copy,
-                    to: destinationDirectory,
-                    onProgress: { completed, total, fileName in
+                    plan: workPlan,
+                    onProgress: { completed, total, fileName, completedWeight in
                         Task { @MainActor in
                             FileTransferCenter.shared.updateTransfer(
                                 sessionID: sessionID,
                                 completed: completed,
                                 total: total,
-                                currentName: fileName
+                                currentName: fileName,
+                                completedWeight: completedWeight
                             )
                         }
                     }
@@ -649,34 +651,37 @@ enum FileOperations {
             let urls = state.urls
             let isCut = state.isCut
             let destinationForPlan = destinationDirectory
-            let (revealPolicy, weightPlan) = await Task.detached(priority: .utility) {
+            let (revealPolicy, workPlan) = await Task.detached(priority: .utility) {
                 let policy = FileTransferCenter.ProgressPolicy.revealPolicy(
                     urls: urls,
                     copy: !isCut,
                     destination: destinationForPlan
                 )
-                let plan = FileTransferCenter.WeightPlan.make(urls: urls)
+                let plan = FileTransferWorkPlan.make(
+                    urls: urls,
+                    copy: !isCut,
+                    destinationDirectory: destinationForPlan
+                )
                 return (policy, plan)
             }.value
             let sessionID = FileTransferCenter.shared.beginTransfer(
                 mode: .paste,
-                total: urls.count,
+                total: max(workPlan.progressReportingStepCount, 1),
                 destination: destinationDirectory.path,
-                weightPlan: weightPlan,
+                weightPlan: workPlan.weightPlan,
                 deferredReveal: revealPolicy == .deferred
             )
             activeTransferTask = Task.detached(priority: .userInitiated) {
                 let outcome = performTransfer(
-                    urls: urls,
-                    copy: !isCut,
-                    to: destinationDirectory,
-                    onProgress: { completed, total, fileName in
+                    plan: workPlan,
+                    onProgress: { completed, total, fileName, completedWeight in
                         Task { @MainActor in
                             FileTransferCenter.shared.updateTransfer(
                                 sessionID: sessionID,
                                 completed: completed,
                                 total: total,
-                                currentName: fileName
+                                currentName: fileName,
+                                completedWeight: completedWeight
                             )
                         }
                     }
@@ -696,39 +701,116 @@ enum FileOperations {
         let error: Error?
     }
 
+    /// - Parameter onProgress: completed / total 为已汇报文件步数；completedWeight 用于体积加权进度条。
     private static func performTransfer(
-        urls: [URL],
-        copy: Bool,
-        to destinationDirectory: URL,
-        onProgress: ((Int, Int, String) -> Void)? = nil
+        plan: FileTransferWorkPlan.Plan,
+        onProgress: ((Int, Int, String, Int64) -> Void)? = nil
     ) -> TransferOutcome {
         let fileManager = FileManager.default
-        var completedPairs: [RecordedFilePair] = []
+        let total = max(plan.progressReportingStepCount, 1)
+        var completedCount = 0
+        var completedWeight: Int64 = 0
+        var succeededTopLevel = Set<String>()
+        /// 当前正在写入的顶层目标（失败时清理半成品目录）。
+        var activeTopLevelDestination: URL?
 
-        for sourceURL in urls {
+        func topLevelDestination(covering url: URL) -> URL? {
+            plan.recordedPairs.first(where: {
+                url.path == $0.destination.path || url.path.hasPrefix($0.destination.path + "/")
+            })?.destination
+        }
+
+        for step in plan.steps {
             if Task.isCancelled {
-                return TransferOutcome(completedPairs: completedPairs, error: nil)
+                let pairs = plan.recordedPairs.filter { succeededTopLevel.contains($0.source.path) }
+                return TransferOutcome(completedPairs: pairs, error: nil)
             }
 
-            let destinationURL = uniqueDestinationURL(
-                for: sourceURL.lastPathComponent,
-                in: destinationDirectory
-            )
-
             do {
-                if copy {
-                    try fileManager.copyItem(at: sourceURL, to: destinationURL)
-                } else {
-                    try fileManager.moveItem(at: sourceURL, to: destinationURL)
+                switch step {
+                case .atomicTransfer(let source, let destination, let weight, let displayName, let move):
+                    activeTopLevelDestination = destination
+                    if fileManager.fileExists(atPath: destination.path) {
+                        try fileManager.removeItem(at: destination)
+                    }
+                    if move {
+                        try fileManager.moveItem(at: source, to: destination)
+                    } else {
+                        try fileManager.copyItem(at: source, to: destination)
+                    }
+                    completedCount += 1
+                    completedWeight += max(weight, 1)
+                    succeededTopLevel.insert(source.path)
+                    activeTopLevelDestination = nil
+                    onProgress?(completedCount, total, displayName, completedWeight)
+
+                case .createDirectory(let directoryURL):
+                    try fileManager.createDirectory(
+                        at: directoryURL,
+                        withIntermediateDirectories: true,
+                        attributes: nil
+                    )
+                    if activeTopLevelDestination == nil {
+                        activeTopLevelDestination = topLevelDestination(covering: directoryURL)
+                    }
+
+                case .copyFile(let source, let destination, let weight, let displayName):
+                    if activeTopLevelDestination == nil {
+                        activeTopLevelDestination = topLevelDestination(covering: destination)
+                    }
+                    let parent = destination.deletingLastPathComponent()
+                    if !fileManager.fileExists(atPath: parent.path) {
+                        try fileManager.createDirectory(
+                            at: parent,
+                            withIntermediateDirectories: true,
+                            attributes: nil
+                        )
+                    }
+                    if fileManager.fileExists(atPath: destination.path) {
+                        try fileManager.removeItem(at: destination)
+                    }
+                    try fileManager.copyItem(at: source, to: destination)
+                    completedCount += 1
+                    completedWeight += max(weight, 1)
+                    // 仅在完成时汇报；文件名由 FileTransferCenter 再按间隔节流显示。
+                    onProgress?(completedCount, total, displayName, completedWeight)
+
+                case .removeSource(let source):
+                    if fileManager.fileExists(atPath: source.path) {
+                        try fileManager.removeItem(at: source)
+                    }
+                    succeededTopLevel.insert(source.path)
+                    activeTopLevelDestination = nil
                 }
-                completedPairs.append(RecordedFilePair(source: sourceURL, destination: destinationURL))
-                onProgress?(completedPairs.count, urls.count, sourceURL.lastPathComponent)
             } catch {
-                return TransferOutcome(completedPairs: completedPairs, error: error)
+                if let partial = activeTopLevelDestination,
+                   fileManager.fileExists(atPath: partial.path) {
+                    try? fileManager.removeItem(at: partial)
+                }
+                let pairs = plan.recordedPairs.filter { succeededTopLevel.contains($0.source.path) }
+                return TransferOutcome(completedPairs: pairs, error: error)
             }
         }
 
-        return TransferOutcome(completedPairs: completedPairs, error: nil)
+        // copy 场景没有 removeSource：全部步骤成功后记入全部顶层对。
+        if succeededTopLevel.isEmpty, !plan.recordedPairs.isEmpty {
+            for pair in plan.recordedPairs {
+                succeededTopLevel.insert(pair.source.path)
+            }
+        } else {
+            for pair in plan.recordedPairs where !succeededTopLevel.contains(pair.source.path) {
+                let needsRemove = plan.steps.contains {
+                    if case .removeSource(let url) = $0 { return url.path == pair.source.path }
+                    return false
+                }
+                if !needsRemove {
+                    succeededTopLevel.insert(pair.source.path)
+                }
+            }
+        }
+
+        let pairs = plan.recordedPairs.filter { succeededTopLevel.contains($0.source.path) }
+        return TransferOutcome(completedPairs: pairs, error: nil)
     }
 
     @MainActor

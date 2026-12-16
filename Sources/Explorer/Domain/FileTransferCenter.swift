@@ -100,6 +100,11 @@ final class FileTransferCenter: ObservableObject {
             let done = weights.prefix(min(completedCount, weights.count)).reduce(Int64(0), +)
             return Double(done) / Double(totalWeight)
         }
+
+        func fraction(completedWeight: Int64) -> Double {
+            guard totalWeight > 0 else { return 0 }
+            return Double(min(max(completedWeight, 0), totalWeight)) / Double(totalWeight)
+        }
     }
 
     enum RevealPolicy: Equatable {
@@ -148,7 +153,14 @@ final class FileTransferCenter: ObservableObject {
 
     private var weightPlanBySession: [UUID: WeightPlan] = [:]
     private var lastPublishUptime: TimeInterval = 0
+    private var lastNamePublishUptime: TimeInterval = 0
+    private var lastDisplayedName: String?
     private var deferredRevealTasks: [UUID: Task<Void, Never>] = [:]
+
+    /// 进度条数值刷新间隔（秒）。
+    private static let progressPublishInterval: TimeInterval = 0.05
+    /// 当前文件名刷新间隔：过短会闪烁/重影。
+    private static let namePublishInterval: TimeInterval = 0.18
 
     private init() {}
 
@@ -156,6 +168,7 @@ final class FileTransferCenter: ObservableObject {
         cancelDeferredReveals()
         weightPlanBySession.removeAll()
         pendingDeferredSession = nil
+        resetPublishThrottleState()
         let sessionID = UUID()
         activeProgress = ActiveProgress(
             sessionID: sessionID,
@@ -176,14 +189,18 @@ final class FileTransferCenter: ObservableObject {
         cancelDeferredReveals()
         weightPlanBySession.removeAll()
         pendingDeferredSession = nil
+        resetPublishThrottleState()
         let sessionID = UUID()
         weightPlanBySession[sessionID] = weightPlan
+        let resolvedTotal = max(total, 1)
+        // 单项整树传输无法中途汇报：用不确定进度，避免一直停在 0%/1%。
+        let initialFraction: Double? = resolvedTotal > 1 ? weightPlan.fraction(completedCount: 0) : nil
         let kind = Kind.transferring(
             mode: mode,
             completed: 0,
-            total: max(total, 1),
+            total: resolvedTotal,
             currentName: nil,
-            fraction: weightPlan.fraction(completedCount: 0)
+            fraction: initialFraction
         )
 
         if deferredReveal {
@@ -228,10 +245,16 @@ final class FileTransferCenter: ObservableObject {
         completed: Int,
         total: Int,
         currentName: String?,
-        force: Bool = false
+        force: Bool = false,
+        completedWeight: Int64? = nil
     ) {
         let plan = weightPlanBySession[sessionID]
-        let fraction = plan?.fraction(completedCount: completed)
+        let fraction: Double?
+        if let completedWeight, let plan {
+            fraction = plan.fraction(completedWeight: completedWeight)
+        } else {
+            fraction = plan?.fraction(completedCount: completed)
+        }
 
         let mode: TransferMode
         if let current = activeProgress, current.sessionID == sessionID,
@@ -244,11 +267,17 @@ final class FileTransferCenter: ObservableObject {
             return
         }
 
+        let now = ProcessInfo.processInfo.systemUptime
+        let displayName = resolveThrottledDisplayName(
+            currentName: currentName,
+            now: now,
+            force: force || completed >= total
+        )
         let kind = Kind.transferring(
             mode: mode,
             completed: completed,
             total: total,
-            currentName: currentName,
+            currentName: displayName,
             fraction: fraction
         )
         let destinationPath = activeProgress?.destinationPath
@@ -267,14 +296,13 @@ final class FileTransferCenter: ObservableObject {
                 destinationPath: destinationPath,
                 kind: kind
             )
-            lastPublishUptime = ProcessInfo.processInfo.systemUptime
+            lastPublishUptime = now
             return
         }
 
         guard let current = activeProgress, current.sessionID == sessionID else { return }
 
-        let now = ProcessInfo.processInfo.systemUptime
-        if !force, completed < total, now - lastPublishUptime < 0.05 {
+        if !force, completed < total, now - lastPublishUptime < Self.progressPublishInterval {
             return
         }
         lastPublishUptime = now
@@ -292,6 +320,7 @@ final class FileTransferCenter: ObservableObject {
         if pendingDeferredSession?.sessionID == sessionID {
             pendingDeferredSession = nil
         }
+        resetPublishThrottleState()
         guard activeProgress?.sessionID == sessionID else { return }
         activeProgress = nil
     }
@@ -300,7 +329,33 @@ final class FileTransferCenter: ObservableObject {
         cancelDeferredReveals()
         weightPlanBySession.removeAll()
         pendingDeferredSession = nil
+        resetPublishThrottleState()
         activeProgress = nil
+    }
+
+    private func resetPublishThrottleState() {
+        lastPublishUptime = 0
+        lastNamePublishUptime = 0
+        lastDisplayedName = nil
+    }
+
+    /// 文件名单独节流：进度条可更勤更新，文案保持可读、避免重影。
+    private func resolveThrottledDisplayName(
+        currentName: String?,
+        now: TimeInterval,
+        force: Bool
+    ) -> String? {
+        guard let currentName, !currentName.isEmpty else {
+            return lastDisplayedName
+        }
+        if force
+            || lastDisplayedName == nil
+            || now - lastNamePublishUptime >= Self.namePublishInterval {
+            lastDisplayedName = currentName
+            lastNamePublishUptime = now
+            return currentName
+        }
+        return lastDisplayedName
     }
 
     private func cancelDeferredReveals() {
