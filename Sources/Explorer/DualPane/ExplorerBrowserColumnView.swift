@@ -162,7 +162,8 @@ struct ExplorerBrowserColumnView: View {
                 onActivate()
                 pane.navigateToDirectory(target)
                 pane.loadItems(showHiddenFiles: showHiddenFiles)
-            }
+            },
+            preferencesStore: .secondary
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

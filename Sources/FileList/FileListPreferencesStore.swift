@@ -4,6 +4,10 @@ import Foundation
 /// 文件列表列与排序偏好的持久化存储。
 public final class FileListPreferencesStore: ObservableObject {
     public static let shared = FileListPreferencesStore()
+    /// 双栏副栏专用；与 `shared` 分键持久化，互不影响。
+    public static let secondary = FileListPreferencesStore(
+        storageKey: FileListStorageKeys.secondaryPreferences
+    )
     
     @Published public private(set) var preferences: FileListPreferences
     
@@ -19,11 +23,16 @@ public final class FileListPreferencesStore: ObservableObject {
     }
     
     private let defaults: UserDefaults
+    private let storageKey: String
     private var pendingSaveWorkItem: DispatchWorkItem?
     
-    public init(defaults: UserDefaults = .standard) {
+    public init(
+        defaults: UserDefaults = .standard,
+        storageKey: String = FileListStorageKeys.preferences
+    ) {
         self.defaults = defaults
-        preferences = Self.load(from: defaults)
+        self.storageKey = storageKey
+        preferences = Self.load(from: defaults, storageKey: storageKey)
         resetColumnsToDefaultIfNeeded()
     }
     
@@ -56,7 +65,7 @@ public final class FileListPreferencesStore: ObservableObject {
 
     private func persistPreferences() {
         guard let data = preferences.encoded() else { return }
-        defaults.set(data, forKey: FileListStorageKeys.preferences)
+        defaults.set(data, forKey: storageKey)
     }
 
     private func scheduleDebouncedSave() {
@@ -86,14 +95,29 @@ public final class FileListPreferencesStore: ObservableObject {
     // MARK: - Loading
     
     public static func load(from defaults: UserDefaults) -> FileListPreferences {
-        if let data = defaults.data(forKey: FileListStorageKeys.preferences),
+        load(from: defaults, storageKey: FileListStorageKeys.preferences)
+    }
+
+    public static func load(
+        from defaults: UserDefaults,
+        storageKey: String
+    ) -> FileListPreferences {
+        if let data = defaults.data(forKey: storageKey),
+           let preferences = FileListPreferences.decode(from: data) {
+            return preferences
+        }
+
+        // 副栏首次使用：从主栏偏好拷贝一份，随后各自独立演进。
+        if storageKey == FileListStorageKeys.secondaryPreferences,
+           let data = defaults.data(forKey: FileListStorageKeys.preferences),
            let preferences = FileListPreferences.decode(from: data) {
             return preferences
         }
         
-        if let legacyData = defaults.data(forKey: FileListStorageKeys.legacyColumns),
+        if storageKey == FileListStorageKeys.preferences,
+           let legacyData = defaults.data(forKey: FileListStorageKeys.legacyColumns),
            let migrated = migrateLegacyColumnData(legacyData) {
-            defaults.set(migrated.encoded(), forKey: FileListStorageKeys.preferences)
+            defaults.set(migrated.encoded(), forKey: storageKey)
             return migrated
         }
         

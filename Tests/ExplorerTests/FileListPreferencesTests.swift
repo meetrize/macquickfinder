@@ -149,4 +149,63 @@ final class FileListPreferencesTests: XCTestCase {
     func testColumnStoreTypealiasSharesSingleton() {
         XCTAssertTrue(FileListColumnStore.shared === FileListPreferencesStore.shared)
     }
+
+    func testPrimaryAndSecondaryStoresPersistIndependently() {
+        let suiteName = "FileListPreferencesTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let primary = FileListPreferencesStore(
+            defaults: defaults,
+            storageKey: FileListStorageKeys.preferences
+        )
+        let secondary = FileListPreferencesStore(
+            defaults: defaults,
+            storageKey: FileListStorageKeys.secondaryPreferences
+        )
+
+        primary.updateSort(FileListSortState(column: .size, ascending: false))
+        primary.save()
+        var secondaryColumns = secondary.configuration
+        secondaryColumns.visible = [.name, .dateModified]
+        secondary.updateColumns(secondaryColumns)
+        secondary.updateSort(FileListSortState(column: .dateModified, ascending: true))
+        secondary.save()
+
+        let reloadedPrimary = FileListPreferencesStore(
+            defaults: defaults,
+            storageKey: FileListStorageKeys.preferences
+        )
+        let reloadedSecondary = FileListPreferencesStore(
+            defaults: defaults,
+            storageKey: FileListStorageKeys.secondaryPreferences
+        )
+
+        XCTAssertEqual(reloadedPrimary.sort.column, .size)
+        XCTAssertFalse(reloadedPrimary.sort.ascending)
+        XCTAssertEqual(reloadedSecondary.sort.column, .dateModified)
+        XCTAssertTrue(reloadedSecondary.sort.ascending)
+        XCTAssertEqual(reloadedSecondary.configuration.visible, [.name, .dateModified])
+        XCTAssertNotEqual(reloadedPrimary.configuration.visible, reloadedSecondary.configuration.visible)
+    }
+
+    func testSecondaryStoreSeedsFromPrimaryWhenEmpty() {
+        let suiteName = "FileListPreferencesTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let primary = FileListPreferencesStore(
+            defaults: defaults,
+            storageKey: FileListStorageKeys.preferences
+        )
+        primary.updateSort(FileListSortState(column: .type, ascending: false))
+        primary.save()
+
+        let secondary = FileListPreferencesStore(
+            defaults: defaults,
+            storageKey: FileListStorageKeys.secondaryPreferences
+        )
+        XCTAssertEqual(secondary.sort.column, .type)
+        XCTAssertFalse(secondary.sort.ascending)
+    }
 }

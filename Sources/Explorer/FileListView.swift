@@ -37,8 +37,8 @@ struct FileListView: View {
     let canNavigateBack: Bool
     let onNavigateBack: () -> Void
     let onNavigateToDirectory: (String) -> Void
-    
-    private let preferencesStore = FileListPreferencesStore.shared
+    /// 主栏默认 `shared`；双栏副栏注入 `secondary`，列可见性与排序互不影响。
+    var preferencesStore: FileListPreferencesStore = .shared
     /// 不用 `@ObservedObject`：多标签下粘贴板轮询会刷 N 份 FileListView；菜单弹出时按需 refresh。
     private let pasteboardAvailability = PasteboardPasteAvailability.shared
     @StateObject private var hoverPreviewController = HoverPreviewController()

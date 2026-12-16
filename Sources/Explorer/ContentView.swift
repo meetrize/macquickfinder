@@ -403,6 +403,7 @@ struct ContentView: View {
     @State private var sessionHolder = ExplorerWindowSessionHolder()
     @State private var sortOrder: SortOrder = .nameAscending
     private let fileListPreferences = FileListPreferencesStore.shared
+    private let secondaryFileListPreferences = FileListPreferencesStore.secondary
     private let directoryMetadataOverlay = DirectoryMetadataOverlay.shared
     @State private var isSyncingSortFromPreferences = false
     @State private var isLoading = false
@@ -535,6 +536,11 @@ struct ContentView: View {
 
     private var isSecondaryPaneActive: Bool {
         isDualPaneActive && activePaneID == .secondary
+    }
+
+    /// 工具栏排序与活动栏列表偏好对齐（主栏 shared / 副栏 secondary）。
+    private var activeFileListPreferences: FileListPreferencesStore {
+        isSecondaryPaneActive ? secondaryFileListPreferences : fileListPreferences
     }
 
     /// 侧栏 / 预览 / 工具栏跟随的活动栏路径。
@@ -1172,14 +1178,18 @@ struct ContentView: View {
         }
         .onChange(of: sortOrder) { newOrder in
             guard !isSyncingSortFromPreferences else { return }
-            fileListPreferences.updateSort(FileListSortState(sortOrder: newOrder))
+            activeFileListPreferences.updateSort(FileListSortState(sortOrder: newOrder))
+        }
+        .onChange(of: activePaneID) { _ in
+            syncToolbarSortFromActivePanePreferences()
         }
         .onReceive(fileListPreferences.$preferences.map(\.sort).removeDuplicates()) { newSort in
-            guard let mapped = newSort.explorerSortOrder else { return }
-            guard mapped != sortOrder else { return }
-            isSyncingSortFromPreferences = true
-            sortOrder = mapped
-            isSyncingSortFromPreferences = false
+            guard !isSecondaryPaneActive else { return }
+            applyToolbarSortFromPreferences(newSort)
+        }
+        .onReceive(secondaryFileListPreferences.$preferences.map(\.sort).removeDuplicates()) { newSort in
+            guard isSecondaryPaneActive else { return }
+            applyToolbarSortFromPreferences(newSort)
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { notification in
             guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else {
@@ -2813,7 +2823,7 @@ struct ContentView: View {
                     adding: [],
                     removing: Set(paths),
                     into: self.secondaryPane.items,
-                    sort: FileListPreferencesStore.shared.sort
+                    sort: self.secondaryFileListPreferences.sort
                 )
                 self.secondaryPane.selection = Set(self.secondaryPane.selection.filter {
                     !removedKeys.contains(DirectoryListingPathNormalization.canonicalPath($0))
@@ -3220,6 +3230,18 @@ struct ContentView: View {
     }
 
     // 右栏 selection Binding 改由 ExplorerActiveSelectionBindingLane 提供，避免 ContentView body 订选中。
+
+    private func applyToolbarSortFromPreferences(_ sort: FileListSortState) {
+        guard let mapped = sort.explorerSortOrder else { return }
+        guard mapped != sortOrder else { return }
+        isSyncingSortFromPreferences = true
+        sortOrder = mapped
+        isSyncingSortFromPreferences = false
+    }
+
+    private func syncToolbarSortFromActivePanePreferences() {
+        applyToolbarSortFromPreferences(activeFileListPreferences.sort)
+    }
 
     private func activatePrimaryPane() {
         guard isDualPaneActive, activePaneID != .primary else { return }

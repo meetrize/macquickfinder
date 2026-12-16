@@ -6,6 +6,7 @@ enum AppPreferences {
     /// FileList 模块键（字符串源：`FileListStorageKeys`）。
     enum FileList {
         static let preferences = FileListStorageKeys.preferences
+        static let secondaryPreferences = FileListStorageKeys.secondaryPreferences
         static let legacyColumns = FileListStorageKeys.legacyColumns
         static let viewMode = FileListStorageKeys.viewMode
         static let thumbnailCellSize = FileListStorageKeys.thumbnailCellSize
