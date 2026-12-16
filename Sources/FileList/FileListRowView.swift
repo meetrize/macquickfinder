@@ -33,6 +33,21 @@ final class FileListRowView: NSTableRowView {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    /// 改名框可越过名称列绘制；默认 hitTest 只认 cell.bounds，需把溢出区域也交给输入框。
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        for subview in subviews {
+            guard let cell = subview as? NSTableCellView else { continue }
+            guard let field = cell.subviews.compactMap({ $0 as? FileListInlineRenameField }).first,
+                  !field.isHidden
+            else { continue }
+            let pointInField = field.convert(point, from: self)
+            if field.bounds.contains(pointInField) {
+                return field.hitTest(pointInField) ?? field
+            }
+        }
+        return super.hitTest(point)
+    }
     
     override func drawBackground(in dirtyRect: NSRect) {
         let clipped = contentClip(of: dirtyRect)

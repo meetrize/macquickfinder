@@ -10,8 +10,9 @@ final class FileListInlineRenameField: NSTextField {
     private var widthConstraint: NSLayoutConstraint?
     private(set) var maxLayoutWidth: CGFloat = 0
     
-    private static let horizontalBezelPadding: CGFloat = 16
-    private static let minFieldWidth: CGFloat = 40
+    /// 圆角 bezel 左右留白；过小会导致长文件名边缘被裁切。
+    private static let horizontalBezelPadding: CGFloat = 28
+    private static let minFieldWidth: CGFloat = 80
     
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -64,8 +65,9 @@ final class FileListInlineRenameField: NSTextField {
         }
     }
     
-    /// 按文本宽度收紧输入框；仅当文件名超出可用列宽时才扩至列宽。
-    func updateLayoutWidth(maxAvailableWidth: CGFloat) {
+    /// 按文本宽度收紧输入框；仅当文件名超出可用宽度时才扩至上限。
+    @discardableResult
+    func updateLayoutWidth(maxAvailableWidth: CGFloat) -> CGFloat {
         maxLayoutWidth = max(0, maxAvailableWidth)
         let font = self.font ?? .systemFont(ofSize: NSFont.systemFontSize)
         let textWidth = ceil((stringValue as NSString).size(withAttributes: [.font: font]).width)
@@ -81,6 +83,7 @@ final class FileListInlineRenameField: NSTextField {
             constraint.isActive = true
             widthConstraint = constraint
         }
+        return width
     }
     
     override func textDidChange(_ notification: Notification) {

@@ -365,6 +365,7 @@ extension FileListTableController {
         field.font = item.isDirectory
             ? .boldSystemFont(ofSize: NSFont.systemFontSize)
             : .systemFont(ofSize: NSFont.systemFontSize)
+        prepareRenameFieldOverflow(in: cell)
         field.updateLayoutWidth(maxAvailableWidth: renameFieldMaxWidth(in: cell))
     }
 

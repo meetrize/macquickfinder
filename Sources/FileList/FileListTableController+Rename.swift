@@ -111,11 +111,31 @@ extension FileListTableController: FileListRenameUIAdapter {
     }
 
     func renameFieldMaxWidth(in cell: NSTableCellView) -> CGFloat {
-        let iconLeading: CGFloat = 2
-        let iconWidth: CGFloat = 18
         let iconGap: CGFloat = 4
-        let trailingMargin: CGFloat = 4
-        return max(0, cell.bounds.width - iconLeading - iconWidth - iconGap - trailingMargin)
+        let trailingMargin: CGFloat = 8
+        let fieldLeadingInCell: CGFloat
+        if let icon = cell.imageView, icon.frame.width > 0 {
+            fieldLeadingInCell = icon.frame.maxX + iconGap
+        } else {
+            // 布局尚未完成时的回退：与 name 列 icon 约束一致。
+            fieldLeadingInCell = 2 + 18 + iconGap
+        }
+
+        // 改名时可越过名称列，铺到表格可视区域右缘，避免长文件名被列宽截断。
+        guard let tableView else {
+            return max(0, cell.bounds.width - fieldLeadingInCell - trailingMargin)
+        }
+        let fieldLeadingInTable = cell.convert(NSPoint(x: fieldLeadingInCell, y: 0), to: tableView).x
+        let rightEdge = tableView.visibleRect.maxX - trailingMargin
+        return max(0, rightEdge - fieldLeadingInTable)
+    }
+
+    /// 允许改名框画出名称列并盖住右侧列内容。
+    func prepareRenameFieldOverflow(in cell: NSTableCellView) {
+        cell.clipsToBounds = false
+        guard let rowView = cell.superview as? NSTableRowView else { return }
+        rowView.clipsToBounds = false
+        rowView.addSubview(cell, positioned: .above, relativeTo: nil)
     }
 
     func refreshRenameRow(_ row: Int) {
@@ -139,6 +159,7 @@ extension FileListTableController: FileListRenameUIAdapter {
 
         guard let cell = tableView.view(atColumn: nameColumnIndex, row: row, makeIfNecessary: true) as? NSTableCellView,
               let field = renameField(in: cell) else { return }
+        prepareRenameFieldOverflow(in: cell)
         field.updateLayoutWidth(maxAvailableWidth: renameFieldMaxWidth(in: cell))
         tableView.window?.makeFirstResponder(field)
     }

@@ -83,13 +83,13 @@ final class FileListThumbnailCellView: NSView {
     }
     
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard bounds.contains(point) else { return nil }
         if !renameField.isHidden {
             let pointInRename = renameField.convert(point, from: self)
             if renameField.bounds.contains(pointInRename) {
                 return renameField
             }
         }
+        guard bounds.contains(point) else { return nil }
         // 鼠标事件交给 NSCollectionView 统一处理（与列表模式一致）；拖放命中仍由 collectionView 坐标解析。
         return nil
     }
@@ -206,10 +206,19 @@ final class FileListThumbnailCellView: NSView {
             width: sizeWidth,
             height: overlayHeight - 4
         )
+        let renameWidth: CGFloat
+        if renameField.isHidden {
+            renameWidth = bounds.width - horizontalPadding * 2
+        } else {
+            // 按文本加宽，必要时溢出到相邻格子上方，避免长文件名显示不全。
+            renameWidth = renameField.updateLayoutWidth(
+                maxAvailableWidth: renameFieldMaxAvailableWidth()
+            )
+        }
         renameField.frame = NSRect(
             x: horizontalPadding,
             y: labelY,
-            width: bounds.width - horizontalPadding * 2,
+            width: renameWidth,
             height: overlayHeight - 4
         )
         
@@ -340,7 +349,12 @@ final class FileListThumbnailCellView: NSView {
         renameField.backgroundColor = .textBackgroundColor
         renameField.isHidden = false
         nameLabel.isHidden = true
-        renameField.updateLayoutWidth(maxAvailableWidth: bounds.width - 8)
+        // 允许改名框超出格子显示完整长文件名。
+        layer?.masksToBounds = false
+        bottomOverlay.wantsLayer = true
+        bottomOverlay.layer?.masksToBounds = false
+        renameField.updateLayoutWidth(maxAvailableWidth: renameFieldMaxAvailableWidth())
+        needsLayout = true
         window?.makeFirstResponder(renameField)
         if let editor = renameField.currentEditor() as? NSTextView {
             editor.textColor = .labelColor
@@ -357,6 +371,20 @@ final class FileListThumbnailCellView: NSView {
         nameLabel.isHidden = false
         renameField.onCommit = nil
         renameField.onCancel = nil
+        layer?.masksToBounds = true
+        needsLayout = true
+    }
+
+    private func renameFieldMaxAvailableWidth() -> CGFloat {
+        let cellWidth = max(0, bounds.width - 8)
+        // 缩略图格子较窄时，至少给到约两格宽度，便于看清长文件名。
+        let expanded = max(cellWidth, min(cellWidth * 2.2, 360))
+        if let collectionView = enclosingThumbnailCollectionView {
+            let originInCollection = convert(NSPoint(x: 4, y: 0), to: collectionView)
+            let remaining = collectionView.visibleRect.maxX - originInCollection.x - 8
+            return max(cellWidth, min(expanded, remaining))
+        }
+        return expanded
     }
 
     func activeRenameFieldValue() -> String? {
