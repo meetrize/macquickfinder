@@ -11,6 +11,8 @@ struct SnippetsPanelView: View {
     let cwd: String
     let showHiddenFiles: Bool
     let panelWidth: CGFloat
+    /// 标签宿主已有关闭时隐藏折叠/关闭，并强制展开内容。
+    var showsCollapseAndClose: Bool = true
 
     @ObservedObject private var store = SnippetStore.shared
     @ObservedObject private var executor = SnippetExecutor.shared
@@ -40,11 +42,15 @@ struct SnippetsPanelView: View {
         snippetColumnCount(for: panelWidth)
     }
 
+    private var isEffectivelyCollapsed: Bool {
+        showsCollapseAndClose && chrome.isSnippetsContentCollapsed
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             topBar
             Divider()
-            if !chrome.isSnippetsContentCollapsed {
+            if !isEffectivelyCollapsed {
                 snippetGrid
                 searchBar
             }
@@ -82,16 +88,18 @@ struct SnippetsPanelView: View {
         GeometryReader { geo in
             let showSecondary = geo.size.width >= RightPanelChromeMetrics.secondaryActionsRevealWidth
             HStack(spacing: RightPanelChromeMetrics.spacing) {
-                Button {
-                    chrome.isSnippetsContentCollapsed.toggle()
-                } label: {
-                    Image(systemName: chrome.isSnippetsContentCollapsed ? "chevron.up" : "chevron.down")
+                if showsCollapseAndClose {
+                    Button {
+                        chrome.isSnippetsContentCollapsed.toggle()
+                    } label: {
+                        Image(systemName: chrome.isSnippetsContentCollapsed ? "chevron.up" : "chevron.down")
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(chrome.isSnippetsContentCollapsed ? L10n.Snippets.Panel.expand : L10n.Snippets.Panel.collapse)
+                    .layoutPriority(8)
                 }
-                .buttonStyle(.borderless)
-                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
-                .contentShape(Rectangle())
-                .instantHoverTooltip(chrome.isSnippetsContentCollapsed ? L10n.Snippets.Panel.expand : L10n.Snippets.Panel.collapse)
-                .layoutPriority(8)
 
                 Text(L10n.Snippets.title)
                     .font(.callout)
@@ -125,14 +133,16 @@ struct SnippetsPanelView: View {
                     .layoutPriority(5)
                 }
 
-                Button { showSnippets = false } label: {
-                    Image(systemName: "xmark")
+                if showsCollapseAndClose {
+                    Button { showSnippets = false } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(L10n.Snippets.Panel.close)
+                    .layoutPriority(10)
                 }
-                .buttonStyle(.borderless)
-                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
-                .contentShape(Rectangle())
-                .instantHoverTooltip(L10n.Snippets.Panel.close)
-                .layoutPriority(10)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

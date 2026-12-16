@@ -12,7 +12,8 @@ struct PreviewChromeActions {
     var onRevealInFileList: (() -> Void)?
     var onDetach: (() -> Void)?
     var onDock: (() -> Void)?
-    var onClose: () -> Void
+    /// 标签宿主已有关闭时传 `nil`，不画标题栏关闭钮。
+    var onClose: (() -> Void)?
 }
 
 /// 内联侧栏与独立窗口共用的预览顶栏（标题 + 溢出工具栏 + 窗口动作）。
@@ -51,14 +52,15 @@ struct PreviewChromeView: View {
         let spacing = RightPanelChromeMetrics.spacing
 
         let showsCollapse = placement == .inlinePanel && actions.onToggleCollapse != nil
+        let showsClose = actions.onClose != nil
         let showsBack = session.isShowingFolderChildPreview
         let showsDetach = placement == .inlinePanel && actions.onDetach != nil
         let showsReveal = placement == .detachedWindow && actions.onRevealInFileList != nil
         let showsDock = placement == .detachedWindow && actions.onDock != nil
 
-        // 关闭按钮始终预留；其余按剩余宽度显隐。
+        // 关闭按钮有则预留；其余按剩余宽度显隐。
         let reserved =
-            icon // close
+            (showsClose ? icon : 0)
             + (showsCollapse ? icon + spacing : 0)
             + (showsBack ? icon + spacing : 0)
             + spacing
@@ -186,20 +188,22 @@ struct PreviewChromeView: View {
                 }
             }
 
-            PreviewFocuslessIconButton(
-                systemImageName: "xmark",
-                accessibilityLabel: placement == .detachedWindow
-                    ? L10n.Preview.Chrome.closeWindow
-                    : L10n.Preview.Chrome.closePreview,
-                action: actions.onClose
-            )
-            .instantHoverTooltip(
-                placement == .detachedWindow
-                    ? L10n.Preview.Chrome.closeWindow
-                    : L10n.Preview.Chrome.closePreview
-            )
-            .fixedSize()
-            .layoutPriority(10)
+            if showsClose, let onClose = actions.onClose {
+                PreviewFocuslessIconButton(
+                    systemImageName: "xmark",
+                    accessibilityLabel: placement == .detachedWindow
+                        ? L10n.Preview.Chrome.closeWindow
+                        : L10n.Preview.Chrome.closePreview,
+                    action: onClose
+                )
+                .instantHoverTooltip(
+                    placement == .detachedWindow
+                        ? L10n.Preview.Chrome.closeWindow
+                        : L10n.Preview.Chrome.closePreview
+                )
+                .fixedSize()
+                .layoutPriority(10)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .clipped()

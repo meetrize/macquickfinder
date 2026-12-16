@@ -706,14 +706,36 @@ struct ContentView: View {
                         sessionStore: sessionStore,
                         secondarySelectionStore: secondaryPane.selectionStore,
                         layout: layout,
+                        gitStatusStore: gitStatusStore,
+                        hostWindowID: previewHostWindowID,
                         useSecondarySelection: isSecondaryPaneActive,
                         secondaryItems: secondaryPane.items,
                         primaryItems: activeBrowseItems,
                         cwd: activeBrowsePath,
+                        sortOrder: sortOrder,
                         showHiddenFiles: showHiddenFiles,
+                        autoCalculateDirectorySizes: shouldAutoCalculateDirectorySizes(for: activeBrowsePath),
+                        directoryMetadataOverlay: directoryMetadataOverlay,
                         containerHeight: containerHeight,
                         maxPanelHeight: outputMaxHeight,
-                        onNavigateToDirectory: navigateToDirectory
+                        onNavigateToDirectory: { target in
+                            if isSecondaryPaneActive {
+                                activePaneID = .secondary
+                                secondaryPane.navigateToDirectory(target)
+                                secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
+                            } else {
+                                navigateToDirectory(target)
+                            }
+                        },
+                        onOpenItem: { item in
+                            if isSecondaryPaneActive {
+                                openItemInSecondaryPane(item, openInDetachedPreview: false)
+                            } else {
+                                openItem(item)
+                            }
+                        },
+                        onOpenTerminalAtPath: { TerminalHelper.open(at: $0) },
+                        onRevealGitPath: revealGitPathInFileList
                     )
                     .zIndex(1)
                 }

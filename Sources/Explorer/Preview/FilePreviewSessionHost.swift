@@ -18,6 +18,8 @@ struct FilePreviewSessionHost: View {
     let onNavigate: (String) -> Void
     let onOpenItem: (FileItem) -> Void
     let onOpenTerminalAtPath: (String) -> Void
+    /// 标签宿主已有关闭/切换时隐藏折叠与关闭钮，并强制展开内容。
+    var showsCollapseAndClose: Bool = true
     /// 不用 `@ObservedObject`：仅跟踪 placement，避免其它 revision 重绘预览内容。
     let detachCoordinator: PreviewDetachCoordinator
 
@@ -26,6 +28,10 @@ struct FilePreviewSessionHost: View {
     private var previewFolderContents = false
     @StateObject private var session: PreviewSession
     @State private var detachPlacement: PreviewPlacement
+
+    private var isEffectivelyCollapsed: Bool {
+        showsCollapseAndClose && chrome.isPreviewContentCollapsed
+    }
 
     init(
         hostWindowID: UUID,
@@ -42,6 +48,7 @@ struct FilePreviewSessionHost: View {
         onNavigate: @escaping (String) -> Void,
         onOpenItem: @escaping (FileItem) -> Void,
         onOpenTerminalAtPath: @escaping (String) -> Void,
+        showsCollapseAndClose: Bool = true,
         detachCoordinator: PreviewDetachCoordinator
     ) {
         self.hostWindowID = hostWindowID
@@ -58,6 +65,7 @@ struct FilePreviewSessionHost: View {
         self.onNavigate = onNavigate
         self.onOpenItem = onOpenItem
         self.onOpenTerminalAtPath = onOpenTerminalAtPath
+        self.showsCollapseAndClose = showsCollapseAndClose
         self.detachCoordinator = detachCoordinator
         _detachPlacement = State(initialValue: detachCoordinator.placement)
         // 按 (窗口, 栏) 复用内联会话，避免每次选中新建 PreviewSession + 拆掉旧树。
@@ -87,18 +95,20 @@ struct FilePreviewSessionHost: View {
                 // 标题跟列表选中走；session 尚未 replace 时也显示当前文件名。
                 title: selectedItem.name,
                 titleMaxWidth: previewToolbarTitleMaxWidth,
-                isContentCollapsed: chrome.isPreviewContentCollapsed,
+                isContentCollapsed: isEffectivelyCollapsed,
                 placement: .inlinePanel,
                 actions: PreviewChromeActions(
-                    onToggleCollapse: { chrome.isPreviewContentCollapsed.toggle() },
+                    onToggleCollapse: showsCollapseAndClose
+                        ? { chrome.isPreviewContentCollapsed.toggle() }
+                        : nil,
                     onBackFromFolderChild: { session.folderInlineChild = nil },
                     onDetach: canDetachPreview ? { detachPreview() } : nil,
-                    onClose: { showPreview = false }
+                    onClose: showsCollapseAndClose ? { showPreview = false } : nil
                 )
             )
 
             Divider()
-            if !chrome.isPreviewContentCollapsed {
+            if !isEffectivelyCollapsed {
                 inlinePreviewContent
             }
         }

@@ -10,6 +10,8 @@ struct GitPanelView: View {
     let items: [FileItem]
     let cwd: String
     var showsTopSeparator: Bool = false
+    /// 标签宿主已有关闭时隐藏折叠/关闭，并强制展开内容。
+    var showsCollapseAndClose: Bool = true
     var onRevealPath: (String) -> Void = { _ in }
 
     @State private var showsPendingChanges = true
@@ -29,6 +31,10 @@ struct GitPanelView: View {
         .allChanges
     }
 
+    private var isEffectivelyCollapsed: Bool {
+        showsCollapseAndClose && chrome.isGitContentCollapsed
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if showsTopSeparator {
@@ -36,7 +42,7 @@ struct GitPanelView: View {
             }
             topBar(snapshot: displaySnapshot)
             Divider()
-            if !chrome.isGitContentCollapsed {
+            if !isEffectivelyCollapsed {
                 panelBody
             }
         }
@@ -87,18 +93,20 @@ struct GitPanelView: View {
         GeometryReader { geo in
             let showSecondary = geo.size.width >= RightPanelChromeMetrics.secondaryActionsRevealWidth
             HStack(spacing: RightPanelChromeMetrics.spacing) {
-                Button {
-                    chrome.isGitContentCollapsed.toggle()
-                } label: {
-                    Image(systemName: chrome.isGitContentCollapsed ? "chevron.up" : "chevron.down")
+                if showsCollapseAndClose {
+                    Button {
+                        chrome.isGitContentCollapsed.toggle()
+                    } label: {
+                        Image(systemName: chrome.isGitContentCollapsed ? "chevron.up" : "chevron.down")
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(
+                        chrome.isGitContentCollapsed ? L10n.Git.Panel.expand : L10n.Git.Panel.collapse
+                    )
+                    .layoutPriority(8)
                 }
-                .buttonStyle(.borderless)
-                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
-                .contentShape(Rectangle())
-                .instantHoverTooltip(
-                    chrome.isGitContentCollapsed ? L10n.Git.Panel.expand : L10n.Git.Panel.collapse
-                )
-                .layoutPriority(8)
 
                 Text(L10n.Git.Panel.title)
                     .font(.callout)
@@ -139,14 +147,16 @@ struct GitPanelView: View {
                     .layoutPriority(5)
                 }
 
-                Button { showGit = false } label: {
-                    Image(systemName: "xmark")
+                if showsCollapseAndClose {
+                    Button { showGit = false } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(L10n.Git.Panel.close)
+                    .layoutPriority(10)
                 }
-                .buttonStyle(.borderless)
-                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
-                .contentShape(Rectangle())
-                .instantHoverTooltip(L10n.Git.Panel.close)
-                .layoutPriority(10)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()

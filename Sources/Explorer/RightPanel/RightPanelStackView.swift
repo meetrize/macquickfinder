@@ -260,6 +260,11 @@ struct RightPanelStackView: View {
         }
     }
 
+    /// 右侧 tabs / 底部 tabs 已有标签关闭，栈叠模式才保留面板内折叠与关闭。
+    private var showsPanelCollapseAndClose: Bool {
+        chrome.trailingHostMode != .tabs
+    }
+
     @ViewBuilder
     private func panelContent(for kind: PanelKind, fillsHeight: Bool) -> some View {
         switch kind {
@@ -278,7 +283,8 @@ struct RightPanelStackView: View {
                 metadataOverlay: directoryMetadataOverlay,
                 onNavigate: onNavigate,
                 onOpenItem: onOpenItem,
-                onOpenTerminalAtPath: onOpenTerminalAtPath
+                onOpenTerminalAtPath: onOpenTerminalAtPath,
+                showsCollapseAndClose: showsPanelCollapseAndClose
             )
         case .snippets:
             SnippetsPanelView(
@@ -288,7 +294,8 @@ struct RightPanelStackView: View {
                 items: items,
                 cwd: cwd,
                 showHiddenFiles: showHiddenFiles,
-                panelWidth: panelWidth
+                panelWidth: panelWidth,
+                showsCollapseAndClose: showsPanelCollapseAndClose
             )
         case .git:
             let effective = chrome.effectiveRightPanelVisibility(
@@ -305,6 +312,7 @@ struct RightPanelStackView: View {
                 showsTopSeparator: fillsHeight
                     ? false
                     : (!effective.showPreview && !effective.showSnippets),
+                showsCollapseAndClose: showsPanelCollapseAndClose,
                 onRevealPath: onRevealGitPath
             )
         case .output:

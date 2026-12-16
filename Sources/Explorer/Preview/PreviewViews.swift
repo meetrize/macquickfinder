@@ -18,6 +18,8 @@ struct FilePreviewView: View {
     let onNavigate: (String) -> Void
     let onOpenItem: (FileItem) -> Void
     let onOpenTerminalAtPath: (String) -> Void
+    /// 标签宿主已有关闭时隐藏折叠/关闭，并强制展开内容。
+    var showsCollapseAndClose: Bool = true
     /// 不用 `@ObservedObject`：仅跟踪 placement，避免其它 revision 重绘预览内容。
     private let detachCoordinator = PreviewDetachCoordinator.shared
     @State private var detachPlacement: PreviewPlacement = PreviewDetachCoordinator.shared.placement
@@ -82,11 +84,16 @@ struct FilePreviewView: View {
                         onNavigate: onNavigate,
                         onOpenItem: onOpenItem,
                         onOpenTerminalAtPath: onOpenTerminalAtPath,
+                        showsCollapseAndClose: showsCollapseAndClose,
                         detachCoordinator: detachCoordinator
                     )
                 }
             } else {
-                FilePreviewEmptyChrome(showPreview: $showPreview, chrome: chrome)
+                FilePreviewEmptyChrome(
+                    showPreview: $showPreview,
+                    chrome: chrome,
+                    showsCollapseAndClose: showsCollapseAndClose
+                )
             }
         }
         .onReceive(detachCoordinator.$placement) { detachPlacement = $0 }
@@ -154,20 +161,27 @@ struct FilePreviewView: View {
 private struct FilePreviewEmptyChrome: View {
     @Binding var showPreview: Bool
     @ObservedObject var chrome: ExplorerPaneChromeState
+    var showsCollapseAndClose: Bool = true
+
+    private var isEffectivelyCollapsed: Bool {
+        showsCollapseAndClose && chrome.isPreviewContentCollapsed
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: RightPanelChromeMetrics.spacing) {
-                Button {
-                    chrome.isPreviewContentCollapsed.toggle()
-                } label: {
-                    Image(systemName: chrome.isPreviewContentCollapsed ? "chevron.up" : "chevron.down")
+                if showsCollapseAndClose {
+                    Button {
+                        chrome.isPreviewContentCollapsed.toggle()
+                    } label: {
+                        Image(systemName: chrome.isPreviewContentCollapsed ? "chevron.up" : "chevron.down")
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(chrome.isPreviewContentCollapsed ? L10n.Preview.expand : L10n.Preview.collapse)
+                    .layoutPriority(8)
                 }
-                .buttonStyle(.borderless)
-                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
-                .contentShape(Rectangle())
-                .instantHoverTooltip(chrome.isPreviewContentCollapsed ? L10n.Preview.expand : L10n.Preview.collapse)
-                .layoutPriority(8)
 
                 Text(L10n.Preview.title)
                     .font(.callout)
@@ -176,16 +190,18 @@ private struct FilePreviewEmptyChrome: View {
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .layoutPriority(0)
 
-                Button {
-                    showPreview = false
-                } label: {
-                    Image(systemName: "xmark")
+                if showsCollapseAndClose {
+                    Button {
+                        showPreview = false
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(L10n.Preview.close)
+                    .layoutPriority(10)
                 }
-                .buttonStyle(.borderless)
-                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
-                .contentShape(Rectangle())
-                .instantHoverTooltip(L10n.Preview.close)
-                .layoutPriority(10)
             }
             .frame(height: PanelTopBarMetrics.contentHeight)
             .frame(maxWidth: .infinity)
@@ -194,7 +210,7 @@ private struct FilePreviewEmptyChrome: View {
             .padding(.vertical, PanelTopBarMetrics.verticalPadding)
 
             Divider()
-            if !chrome.isPreviewContentCollapsed {
+            if !isEffectivelyCollapsed {
                 Text(L10n.Preview.emptyState)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

@@ -1,16 +1,28 @@
 import FileList
 import SwiftUI
 
-/// 底部停靠区宿主：tabs 或多列 columns；选中 Output 时复用 OutputPanelView。
+/// 底部停靠区宿主：tabs 或多列 columns；Output / Preview / Snippets / Git 与右侧同内容。
 struct BottomDockHostView: View {
     @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var chrome: ExplorerPaneChromeState
+    @ObservedObject var gitStatusStore: GitStatusStore
+
+    let hostWindowID: UUID
+    let paneID: ExplorerPaneID
+    @Binding var selection: Set<FileItem.ID>
+    let items: [FileItem]
+    let cwd: String
+    let sortOrder: SortOrder
+    let showHiddenFiles: Bool
+    let autoCalculateDirectorySizes: Bool
+    let directoryMetadataOverlay: DirectoryMetadataOverlay
     let executionContext: OutputExecutionContext
     let containerHeight: CGFloat
     let maxPanelHeight: CGFloat
     let onNavigateToDirectory: (String) -> Void
-
-    /// 非 Output 面板的简易内容（Preview/Snippets/Git 移到底部时）。
-    var accessoryContent: ((PanelKind) -> AnyView)?
+    let onOpenItem: (FileItem) -> Void
+    let onOpenTerminalAtPath: (String) -> Void
+    let onRevealGitPath: (String) -> Void
 
     @State private var targetedInstanceID: PanelInstanceID?
     @State private var targetedRegionColumnID: DockColumnID?
@@ -103,8 +115,9 @@ struct BottomDockHostView: View {
                 availableWidth: availableWidth,
                 instanceIDs: store.bottomOrderedIDs
             )
-            panelBody(for: store.selectedBottomKind)
+            panelBody(for: store.selectedBottomKind, panelWidth: availableWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
         }
     }
 
@@ -124,13 +137,17 @@ struct BottomDockHostView: View {
                     WindowDockLayoutStore.minimumBottomColumnWidth,
                     contentWidth * CGFloat(column.widthRatio)
                 )
-                columnPane(column, availableWidth: availableWidth)
+                columnPane(column, availableWidth: availableWidth, width: width)
                     .frame(width: width)
             }
         }
     }
 
-    private func columnPane(_ column: PanelColumn, availableWidth: CGFloat) -> some View {
+    private func columnPane(
+        _ column: PanelColumn,
+        availableWidth: CGFloat,
+        width: CGFloat
+    ) -> some View {
         let kindsInColumn = store.kinds(inColumn: column)
         let selected = store.selectedKind(inColumn: column)
         let isTargeted = targetedRegionColumnID == column.id
@@ -141,8 +158,9 @@ struct BottomDockHostView: View {
                 availableWidth: availableWidth,
                 instanceIDs: column.tabs.orderedIDs
             )
-            panelBody(for: selected)
+            panelBody(for: selected, panelWidth: width)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -310,10 +328,9 @@ struct BottomDockHostView: View {
     }
 
     @ViewBuilder
-    private func panelBody(for selected: PanelKind?) -> some View {
+    private func panelBody(for selected: PanelKind?, panelWidth: CGFloat) -> some View {
         switch selected {
         case .output, .none:
-            // 停靠搬家入口已在宿主 chrome 的 ⋯ 中，避免与 Job 标签栏再出一个相同菜单。
             OutputPanelView(
                 layout: layout,
                 containerHeight: containerHeight,
@@ -324,15 +341,61 @@ struct BottomDockHostView: View {
                 showsDockMoveActions: false,
                 showsJobTabBar: false
             )
-        case .some(let kind):
-            if let accessoryContent {
-                accessoryContent(kind)
-            } else {
-                Text(kind.bottomTabTitle)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+        case .preview:
+            FilePreviewView(
+                hostWindowID: hostWindowID,
+                paneID: paneID,
+                showPreview: kindVisibilityBinding(.preview),
+                chrome: chrome,
+                selection: $selection,
+                items: items,
+                directoryPath: cwd,
+                sortOrder: sortOrder,
+                showHiddenFiles: showHiddenFiles,
+                autoCalculateDirectorySizes: autoCalculateDirectorySizes,
+                metadataOverlay: directoryMetadataOverlay,
+                onNavigate: onNavigateToDirectory,
+                onOpenItem: onOpenItem,
+                onOpenTerminalAtPath: onOpenTerminalAtPath,
+                // 底部标签已可关闭，不重复折叠/关闭。
+                showsCollapseAndClose: false
+            )
+        case .snippets:
+            SnippetsPanelView(
+                showSnippets: kindVisibilityBinding(.snippets),
+                chrome: chrome,
+                selection: selection,
+                items: items,
+                cwd: cwd,
+                showHiddenFiles: showHiddenFiles,
+                panelWidth: max(panelWidth, 1),
+                showsCollapseAndClose: false
+            )
+        case .git:
+            GitPanelView(
+                showGit: kindVisibilityBinding(.git),
+                chrome: chrome,
+                gitStatusStore: gitStatusStore,
+                selection: selection,
+                items: items,
+                cwd: cwd,
+                showsTopSeparator: false,
+                showsCollapseAndClose: false,
+                onRevealPath: onRevealGitPath
+            )
         }
+    }
+
+    /// 底部宿主内关闭 = 关掉该 kind（不论在底/右）；打开态以实例是否存在为准。
+    private func kindVisibilityBinding(_ kind: PanelKind) -> Binding<Bool> {
+        Binding(
+            get: { store.document.hasKind(kind) },
+            set: { visible in
+                if !visible {
+                    store.closeKind(kind)
+                }
+            }
+        )
     }
 }
 

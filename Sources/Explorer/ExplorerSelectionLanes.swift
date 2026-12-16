@@ -168,26 +168,57 @@ struct ExplorerPreviewSelectionLane<Content: View>: View {
 
 // MARK: - Output panel selection context
 
-/// Output 面板按需解析选中；选中变化只更新本叶子 `@State`，不刷 ContentView。
+/// 底部停靠区按需解析选中；选中变化只更新本叶子 `@State`，不刷 ContentView。
 struct ExplorerOutputSelectionLane: View {
     let sessionStore: ExplorerWindowSessionStore
     let secondarySelectionStore: ExplorerWindowSessionStore
     @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var gitStatusStore: GitStatusStore
+    let hostWindowID: UUID
     var useSecondarySelection: Bool
     var secondaryItems: [FileItem]
     let primaryItems: [FileItem]
     let cwd: String
+    let sortOrder: SortOrder
     let showHiddenFiles: Bool
+    let autoCalculateDirectorySizes: Bool
+    let directoryMetadataOverlay: DirectoryMetadataOverlay
     let containerHeight: CGFloat
     let maxPanelHeight: CGFloat
     let onNavigateToDirectory: (String) -> Void
+    let onOpenItem: (FileItem) -> Void
+    let onOpenTerminalAtPath: (String) -> Void
+    let onRevealGitPath: (String) -> Void
 
     @State private var resolvedSelection: Set<FileItem.ID> = []
     @State private var resolvedItems: [FileItem] = []
 
+    private var paneID: ExplorerPaneID {
+        useSecondarySelection ? .secondary : .primary
+    }
+
+    private var activeChrome: ExplorerPaneChromeState {
+        layout.chrome(for: paneID)
+    }
+
+    private var activeSessionStore: ExplorerWindowSessionStore {
+        useSecondarySelection ? secondarySelectionStore : sessionStore
+    }
+
     var body: some View {
         BottomDockHostView(
             layout: layout,
+            chrome: activeChrome,
+            gitStatusStore: gitStatusStore,
+            hostWindowID: hostWindowID,
+            paneID: paneID,
+            selection: selectionBinding,
+            items: resolvedItems,
+            cwd: cwd,
+            sortOrder: sortOrder,
+            showHiddenFiles: showHiddenFiles,
+            autoCalculateDirectorySizes: autoCalculateDirectorySizes,
+            directoryMetadataOverlay: directoryMetadataOverlay,
             executionContext: OutputExecutionContext(
                 cwd: cwd,
                 selectedItems: FileItem.resolveSelection(
@@ -198,7 +229,10 @@ struct ExplorerOutputSelectionLane: View {
             ),
             containerHeight: containerHeight,
             maxPanelHeight: maxPanelHeight,
-            onNavigateToDirectory: onNavigateToDirectory
+            onNavigateToDirectory: onNavigateToDirectory,
+            onOpenItem: onOpenItem,
+            onOpenTerminalAtPath: onOpenTerminalAtPath,
+            onRevealGitPath: onRevealGitPath
         )
         .onAppear { refreshResolved() }
         .onChange(of: useSecondarySelection) { _ in refreshResolved() }
@@ -219,6 +253,17 @@ struct ExplorerOutputSelectionLane: View {
             guard useSecondarySelection else { return }
             refreshResolved()
         }
+    }
+
+    /// 预览等面板写回选中时走 session store，再同步本地缓存。
+    private var selectionBinding: Binding<Set<FileItem.ID>> {
+        Binding(
+            get: { resolvedSelection },
+            set: { newValue in
+                resolvedSelection = newValue
+                activeSessionStore.commitSelection(newValue)
+            }
+        )
     }
 
     private func refreshResolved() {
