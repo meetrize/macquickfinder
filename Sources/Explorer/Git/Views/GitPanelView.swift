@@ -3,7 +3,7 @@ import FileList
 
 struct GitPanelView: View {
     @Binding var showGit: Bool
-    @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var chrome: ExplorerPaneChromeState
     @ObservedObject var gitStatusStore: GitStatusStore
 
     let selection: Set<FileItem.ID>
@@ -36,7 +36,7 @@ struct GitPanelView: View {
             }
             topBar(snapshot: displaySnapshot)
             Divider()
-            if !layout.isGitContentCollapsed {
+            if !chrome.isGitContentCollapsed {
                 panelBody
             }
         }
@@ -54,12 +54,12 @@ struct GitPanelView: View {
                 gitStatusStore.clear()
             }
         }
-        .onChange(of: layout.showGit) { isVisible in
+        .onChange(of: chrome.showGit) { isVisible in
             guard isVisible else { return }
             refreshIfNeeded(force: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .gitSettingsDidChange)) { _ in
-            guard layout.showGit else { return }
+            guard chrome.showGit else { return }
             Task { await gitStatusStore.refresh(cwd: cwd) }
         }
         .alert(
@@ -84,64 +84,75 @@ struct GitPanelView: View {
     }
 
     private func topBar(snapshot: GitWorkspaceSnapshot?) -> some View {
-        HStack(spacing: 6) {
-            Button {
-                layout.isGitContentCollapsed.toggle()
-            } label: {
-                Image(systemName: layout.isGitContentCollapsed ? "chevron.up" : "chevron.down")
-            }
-            .buttonStyle(.borderless)
-            .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
-            .contentShape(Rectangle())
-            .instantHoverTooltip(
-                layout.isGitContentCollapsed ? L10n.Git.Panel.expand : L10n.Git.Panel.collapse
-            )
-
-            Text(L10n.Git.Panel.title)
-                .font(.callout)
-                .fontWeight(.medium)
-
-            if let snapshot {
-                Text(GitStatusPresentation.statusStrip(snapshot: snapshot))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(-1)
-            }
-
-            Spacer(minLength: 0)
-
-            HStack(spacing: 8) {
+        GeometryReader { geo in
+            let showSecondary = geo.size.width >= RightPanelChromeMetrics.secondaryActionsRevealWidth
+            HStack(spacing: RightPanelChromeMetrics.spacing) {
                 Button {
-                    Task { await gitStatusStore.refresh(cwd: cwd) }
+                    chrome.isGitContentCollapsed.toggle()
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .rotationEffect(.degrees(gitStatusStore.isRefreshing ? 360 : 0))
-                        .animation(
-                            gitStatusStore.isRefreshing
-                                ? .linear(duration: 1).repeatForever(autoreverses: false)
-                                : .default,
-                            value: gitStatusStore.isRefreshing
-                        )
+                    Image(systemName: chrome.isGitContentCollapsed ? "chevron.up" : "chevron.down")
                 }
                 .buttonStyle(.borderless)
-                .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
+                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
                 .contentShape(Rectangle())
-                .instantHoverTooltip(L10n.Git.Panel.refresh)
-                .disabled(gitStatusStore.isRefreshing || isOperating)
+                .instantHoverTooltip(
+                    chrome.isGitContentCollapsed ? L10n.Git.Panel.expand : L10n.Git.Panel.collapse
+                )
+                .layoutPriority(8)
+
+                Text(L10n.Git.Panel.title)
+                    .font(.callout)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+
+                if let snapshot, geo.size.width >= RightPanelChromeMetrics.searchRevealWidth + 80 {
+                    Text(GitStatusPresentation.statusStrip(snapshot: snapshot))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(0)
+                } else {
+                    Spacer(minLength: 0)
+                }
+
+                if showSecondary {
+                    Button {
+                        Task { await gitStatusStore.refresh(cwd: cwd) }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .rotationEffect(.degrees(gitStatusStore.isRefreshing ? 360 : 0))
+                            .animation(
+                                gitStatusStore.isRefreshing
+                                    ? .linear(duration: 1).repeatForever(autoreverses: false)
+                                    : .default,
+                                value: gitStatusStore.isRefreshing
+                            )
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(L10n.Git.Panel.refresh)
+                    .disabled(gitStatusStore.isRefreshing || isOperating)
+                    .layoutPriority(5)
+                }
 
                 Button { showGit = false } label: {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.borderless)
-                .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
+                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
                 .contentShape(Rectangle())
                 .instantHoverTooltip(L10n.Git.Panel.close)
+                .layoutPriority(10)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
         }
         .frame(height: PanelTopBarMetrics.contentHeight)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, RightPanelChromeMetrics.horizontalPadding)
         .padding(.vertical, PanelTopBarMetrics.verticalPadding)
     }
 
@@ -444,20 +455,21 @@ struct GitPanelView: View {
         lastOperationError = nil
         defer { isOperating = false }
 
+        let outputLayout = ActiveWindowLayoutCenter.shared.keyWindowLayout
         let error: String?
         switch kind {
         case .sync:
             error = await GitService.sync(
                 snapshot: displaySnapshot,
                 cwd: cwd,
-                layout: layout,
+                layout: outputLayout,
                 statusStore: gitStatusStore
             )
         case .pull:
             error = await GitService.pull(
                 snapshot: displaySnapshot,
                 cwd: cwd,
-                layout: layout,
+                layout: outputLayout,
                 statusStore: gitStatusStore
             )
         case .commit:
@@ -466,7 +478,7 @@ struct GitPanelView: View {
                 cwd: cwd,
                 commitMessage: commitMessage,
                 scope: commitScope,
-                layout: layout,
+                layout: outputLayout,
                 statusStore: gitStatusStore
             )
             if error == nil {
@@ -476,7 +488,7 @@ struct GitPanelView: View {
             error = await GitService.push(
                 snapshot: displaySnapshot,
                 cwd: cwd,
-                layout: layout,
+                layout: outputLayout,
                 statusStore: gitStatusStore
             )
         case .commitAndSync:
@@ -485,7 +497,7 @@ struct GitPanelView: View {
                 cwd: cwd,
                 commitMessage: commitMessage,
                 scope: commitScope,
-                layout: layout,
+                layout: outputLayout,
                 statusStore: gitStatusStore
             )
             if error == nil {
@@ -494,7 +506,7 @@ struct GitPanelView: View {
         case .initRepository:
             error = await GitService.initRepository(
                 cwd: cwd,
-                layout: layout,
+                layout: outputLayout,
                 statusStore: gitStatusStore
             )
         }
@@ -517,7 +529,7 @@ struct GitPanelView: View {
 
         if let error = await GitService.initRepository(
             cwd: cwd,
-            layout: layout,
+            layout: ActiveWindowLayoutCenter.shared.keyWindowLayout,
             statusStore: gitStatusStore
         ) {
             lastOperationError = error

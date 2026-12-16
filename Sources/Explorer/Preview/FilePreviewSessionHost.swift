@@ -4,9 +4,10 @@ import FileList
 
 struct FilePreviewSessionHost: View {
     let hostWindowID: UUID
+    let paneID: ExplorerPaneID
     let selectedItem: FileItem
     @Binding var showPreview: Bool
-    @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var chrome: ExplorerPaneChromeState
     let directoryPath: String
     let directoryItems: [FileItem]
     let sortOrder: SortOrder
@@ -28,9 +29,10 @@ struct FilePreviewSessionHost: View {
 
     init(
         hostWindowID: UUID,
+        paneID: ExplorerPaneID,
         selectedItem: FileItem,
         showPreview: Binding<Bool>,
-        layout: ExplorerWindowLayoutState,
+        chrome: ExplorerPaneChromeState,
         directoryPath: String,
         directoryItems: [FileItem],
         sortOrder: SortOrder,
@@ -43,9 +45,10 @@ struct FilePreviewSessionHost: View {
         detachCoordinator: PreviewDetachCoordinator
     ) {
         self.hostWindowID = hostWindowID
+        self.paneID = paneID
         self.selectedItem = selectedItem
         _showPreview = showPreview
-        self.layout = layout
+        self.chrome = chrome
         self.directoryPath = directoryPath
         self.directoryItems = directoryItems
         self.sortOrder = sortOrder
@@ -57,9 +60,11 @@ struct FilePreviewSessionHost: View {
         self.onOpenTerminalAtPath = onOpenTerminalAtPath
         self.detachCoordinator = detachCoordinator
         _detachPlacement = State(initialValue: detachCoordinator.placement)
-        // 按窗口复用内联会话，避免每次选中新建 PreviewSession + 拆掉旧树。
-        let session = PreviewSessionStore.shared.existingInlineSession(hostWindowID: hostWindowID)
-            ?? PreviewSession(hostWindowID: hostWindowID, file: selectedItem)
+        // 按 (窗口, 栏) 复用内联会话，避免每次选中新建 PreviewSession + 拆掉旧树。
+        let session = PreviewSessionStore.shared.existingInlineSession(
+            hostWindowID: hostWindowID,
+            paneID: paneID
+        ) ?? PreviewSession(hostWindowID: hostWindowID, paneID: paneID, file: selectedItem)
         if session.file.id != selectedItem.id {
             session.replaceInlineFile(selectedItem)
         }
@@ -82,10 +87,10 @@ struct FilePreviewSessionHost: View {
                 // 标题跟列表选中走；session 尚未 replace 时也显示当前文件名。
                 title: selectedItem.name,
                 titleMaxWidth: previewToolbarTitleMaxWidth,
-                isContentCollapsed: layout.isPreviewContentCollapsed,
+                isContentCollapsed: chrome.isPreviewContentCollapsed,
                 placement: .inlinePanel,
                 actions: PreviewChromeActions(
-                    onToggleCollapse: { layout.isPreviewContentCollapsed.toggle() },
+                    onToggleCollapse: { chrome.isPreviewContentCollapsed.toggle() },
                     onBackFromFolderChild: { session.folderInlineChild = nil },
                     onDetach: canDetachPreview ? { detachPreview() } : nil,
                     onClose: { showPreview = false }
@@ -93,7 +98,7 @@ struct FilePreviewSessionHost: View {
             )
 
             Divider()
-            if !layout.isPreviewContentCollapsed {
+            if !chrome.isPreviewContentCollapsed {
                 inlinePreviewContent
             }
         }

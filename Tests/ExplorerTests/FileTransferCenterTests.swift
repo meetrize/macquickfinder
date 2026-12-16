@@ -67,7 +67,7 @@ final class FileTransferCenterTests: XCTestCase {
         XCTAssertEqual(policy, .immediate)
     }
 
-    func testBeginTransferImmediatePublishesProgress() {
+    func testBeginTransferImmediatePublishesProgress() throws {
         let center = FileTransferCenter.shared
         let sessionID = center.beginTransfer(
             mode: .copy,
@@ -79,7 +79,8 @@ final class FileTransferCenterTests: XCTestCase {
         XCTAssertEqual(center.activeProgress?.sessionID, sessionID)
 
         center.updateTransfer(sessionID: sessionID, completed: 1, total: 3, currentName: "a.txt", force: true)
-        XCTAssertEqual(center.activeProgress?.progressFraction, 1.0 / 3.0, accuracy: 0.0001)
+        let fraction = try XCTUnwrap(center.activeProgress?.progressFraction)
+        XCTAssertEqual(fraction, 1.0 / 3.0, accuracy: 0.0001)
 
         center.finish(sessionID: sessionID)
         XCTAssertNil(center.activeProgress)

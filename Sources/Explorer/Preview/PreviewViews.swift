@@ -4,8 +4,9 @@ import FileList
 
 struct FilePreviewView: View {
     let hostWindowID: UUID
+    let paneID: ExplorerPaneID
     @Binding var showPreview: Bool
-    @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var chrome: ExplorerPaneChromeState
     @Binding var selection: Set<FileItem.ID>
     let items: [FileItem]
     let directoryPath: String
@@ -68,9 +69,10 @@ struct FilePreviewView: View {
                     // 故意不加 `.id(selectedItem.id)`：复用宿主与 PreviewSession，避免每次点击拆建预览树拖慢列表。
                     FilePreviewSessionHost(
                         hostWindowID: hostWindowID,
+                        paneID: paneID,
                         selectedItem: selectedItem,
                         showPreview: $showPreview,
-                        layout: layout,
+                        chrome: chrome,
                         directoryPath: directoryPath,
                         directoryItems: items,
                         sortOrder: sortOrder,
@@ -84,7 +86,7 @@ struct FilePreviewView: View {
                     )
                 }
             } else {
-                FilePreviewEmptyChrome(showPreview: $showPreview, layout: layout)
+                FilePreviewEmptyChrome(showPreview: $showPreview, chrome: chrome)
             }
         }
         .onReceive(detachCoordinator.$placement) { detachPlacement = $0 }
@@ -128,12 +130,16 @@ struct FilePreviewView: View {
         lastNonEmptySelection = newSelection
 
         // 未保存文本编辑：确认后再接受新选中（拒绝则写回列表选中）。
-        guard PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(hostWindowID: hostWindowID) != nil else {
+        guard PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(
+            hostWindowID: hostWindowID,
+            paneID: paneID
+        ) != nil else {
             return
         }
         Task { @MainActor in
             if let session = PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(
-                hostWindowID: hostWindowID
+                hostWindowID: hostWindowID,
+                paneID: paneID
             ) {
                 guard await session.confirmDiscardTextEditsIfNeeded() else {
                     selection = previousSelection
@@ -147,30 +153,28 @@ struct FilePreviewView: View {
 
 private struct FilePreviewEmptyChrome: View {
     @Binding var showPreview: Bool
-    @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var chrome: ExplorerPaneChromeState
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: RightPanelChromeMetrics.spacing) {
                 Button {
-                    layout.isPreviewContentCollapsed.toggle()
+                    chrome.isPreviewContentCollapsed.toggle()
                 } label: {
-                    Image(systemName: layout.isPreviewContentCollapsed ? "chevron.up" : "chevron.down")
+                    Image(systemName: chrome.isPreviewContentCollapsed ? "chevron.up" : "chevron.down")
                 }
                 .buttonStyle(.borderless)
-                .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
+                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
                 .contentShape(Rectangle())
-                .instantHoverTooltip(layout.isPreviewContentCollapsed ? L10n.Preview.expand : L10n.Preview.collapse)
+                .instantHoverTooltip(chrome.isPreviewContentCollapsed ? L10n.Preview.expand : L10n.Preview.collapse)
+                .layoutPriority(8)
 
                 Text(L10n.Preview.title)
                     .font(.callout)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .frame(minWidth: 0, maxWidth: 72, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .layoutPriority(-1)
-
-                Spacer(minLength: 0)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(0)
 
                 Button {
                     showPreview = false
@@ -178,18 +182,19 @@ private struct FilePreviewEmptyChrome: View {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.borderless)
+                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                .contentShape(Rectangle())
                 .instantHoverTooltip(L10n.Preview.close)
-                .fixedSize()
-                .layoutPriority(2)
+                .layoutPriority(10)
             }
             .frame(height: PanelTopBarMetrics.contentHeight)
             .frame(maxWidth: .infinity)
             .clipped()
-            .padding(.horizontal, 10)
+            .padding(.horizontal, RightPanelChromeMetrics.horizontalPadding)
             .padding(.vertical, PanelTopBarMetrics.verticalPadding)
 
             Divider()
-            if !layout.isPreviewContentCollapsed {
+            if !chrome.isPreviewContentCollapsed {
                 Text(L10n.Preview.emptyState)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

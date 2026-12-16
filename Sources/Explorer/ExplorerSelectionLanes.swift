@@ -9,48 +9,33 @@ import SwiftUI
 /// 避免连点文件时反复拆建整棵右栏。
 struct ExplorerRightPanelVisibilityLane<Content: View>: View {
     let sessionStore: ExplorerWindowSessionStore
-    let secondarySelectionStore: ExplorerWindowSessionStore
-    @ObservedObject var layout: ExplorerWindowLayoutState
-    var useSecondarySelection: Bool = false
-    let primaryItems: [FileItem]
-    let secondaryItems: [FileItem]
+    @ObservedObject var chrome: ExplorerPaneChromeState
+    let rightPanelMode: RightPanelMode
+    let items: [FileItem]
     @ViewBuilder var content: (_ hasRealSelection: Bool) -> Content
 
     @State private var hasRealSelection = false
 
     var body: some View {
         Group {
-            if layout.isRightPanelEffectivelyVisible(hasSelection: hasRealSelection) {
+            if chrome.isRightPanelEffectivelyVisible(
+                hasSelection: hasRealSelection,
+                rightPanelMode: rightPanelMode
+            ) {
                 content(hasRealSelection)
             }
         }
         .onAppear { refreshHasRealSelection() }
-        .onChange(of: useSecondarySelection) { _ in refreshHasRealSelection() }
-        .onChange(of: primaryItems.map(\.id)) { _ in
-            guard !useSecondarySelection else { return }
-            refreshHasRealSelection()
-        }
-        .onChange(of: secondaryItems.map(\.id)) { _ in
-            guard useSecondarySelection else { return }
+        .onChange(of: items.map(\.id)) { _ in
             refreshHasRealSelection()
         }
         .onReceive(sessionStore.$selectionEpoch) { _ in
-            guard !useSecondarySelection else { return }
-            refreshHasRealSelection()
-        }
-        .onReceive(secondarySelectionStore.$selectionEpoch) { _ in
-            guard useSecondarySelection else { return }
             refreshHasRealSelection()
         }
     }
 
     private func refreshHasRealSelection() {
-        let next: Bool
-        if useSecondarySelection {
-            next = secondarySelectionStore.hasRealSelection(in: secondaryItems)
-        } else {
-            next = sessionStore.hasRealSelection(in: primaryItems)
-        }
+        let next = sessionStore.hasRealSelection(in: items)
         if next != hasRealSelection {
             hasRealSelection = next
         }

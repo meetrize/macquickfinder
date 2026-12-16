@@ -19,16 +19,55 @@ extension Notification.Name {
 
 @MainActor
 final class ExplorerWindowLayoutState: ObservableObject {
-    @Published var showPreview: Bool {
-        didSet { UserDefaultsStorage.set(showPreview, forKey: AppPreferences.Layout.showPreview, in: defaults) }
+    /// 主栏右栏（单栏与双栏主列）；持久化键与历史窗口级偏好一致。
+    let primaryChrome: ExplorerPaneChromeState
+    /// 副栏右栏；独立持久化。
+    let secondaryChrome: ExplorerPaneChromeState
+
+    /// 兼容旧调用：等同 `primaryChrome.showPreview`。
+    var showPreview: Bool {
+        get { primaryChrome.showPreview }
+        set { primaryChrome.showPreview = newValue }
     }
 
-    @Published var showSnippets: Bool {
-        didSet { UserDefaultsStorage.set(showSnippets, forKey: AppPreferences.Layout.showSnippets, in: defaults) }
+    var showSnippets: Bool {
+        get { primaryChrome.showSnippets }
+        set { primaryChrome.showSnippets = newValue }
     }
 
-    @Published var showGit: Bool {
-        didSet { UserDefaultsStorage.set(showGit, forKey: AppPreferences.Layout.showGit, in: defaults) }
+    var showGit: Bool {
+        get { primaryChrome.showGit }
+        set { primaryChrome.showGit = newValue }
+    }
+
+    var previewPanelWidth: Double {
+        get { primaryChrome.previewPanelWidth }
+        set { primaryChrome.previewPanelWidth = newValue }
+    }
+
+    var previewSnippetsSplitRatio: Double {
+        get { primaryChrome.previewSnippetsSplitRatio }
+        set { primaryChrome.previewSnippetsSplitRatio = newValue }
+    }
+
+    var gitPanelHeight: Double {
+        get { primaryChrome.gitPanelHeight }
+        set { primaryChrome.gitPanelHeight = newValue }
+    }
+
+    var isSnippetsContentCollapsed: Bool {
+        get { primaryChrome.isSnippetsContentCollapsed }
+        set { primaryChrome.isSnippetsContentCollapsed = newValue }
+    }
+
+    var isPreviewContentCollapsed: Bool {
+        get { primaryChrome.isPreviewContentCollapsed }
+        set { primaryChrome.isPreviewContentCollapsed = newValue }
+    }
+
+    var isGitContentCollapsed: Bool {
+        get { primaryChrome.isGitContentCollapsed }
+        set { primaryChrome.isGitContentCollapsed = newValue }
     }
 
     /// 期望显隐（持久化的用户偏好）；生效状态见 `effectiveRightPanelVisibility(hasSelection:)`。
@@ -63,24 +102,6 @@ final class ExplorerWindowLayoutState: ObservableObject {
         }
     }
 
-    @Published var previewPanelWidth: Double {
-        didSet { UserDefaultsStorage.set(previewPanelWidth, forKey: AppPreferences.Layout.previewPanelWidth, in: defaults) }
-    }
-
-    @Published var previewSnippetsSplitRatio: Double {
-        didSet {
-            UserDefaultsStorage.set(
-                previewSnippetsSplitRatio,
-                forKey: AppPreferences.Layout.previewSnippetsSplitRatio,
-                in: defaults
-            )
-        }
-    }
-
-    @Published var gitPanelHeight: Double {
-        didSet { UserDefaultsStorage.set(gitPanelHeight, forKey: AppPreferences.Layout.gitPanelHeight, in: defaults) }
-    }
-
     @Published var isOutputPanelVisible: Bool {
         didSet { UserDefaultsStorage.set(isOutputPanelVisible, forKey: AppPreferences.Panels.outputVisible, in: defaults) }
     }
@@ -89,41 +110,11 @@ final class ExplorerWindowLayoutState: ObservableObject {
         didSet { UserDefaultsStorage.set(outputPanelHeight, forKey: AppPreferences.Panels.outputHeight, in: defaults) }
     }
 
-    @Published var isSnippetsContentCollapsed: Bool {
-        didSet {
-            UserDefaultsStorage.set(
-                isSnippetsContentCollapsed,
-                forKey: AppPreferences.Panels.snippetsContentCollapsed,
-                in: defaults
-            )
-        }
-    }
-
     @Published var isOutputPanelContentCollapsed: Bool {
         didSet {
             UserDefaultsStorage.set(
                 isOutputPanelContentCollapsed,
                 forKey: AppPreferences.Panels.outputContentCollapsed,
-                in: defaults
-            )
-        }
-    }
-
-    @Published var isPreviewContentCollapsed: Bool {
-        didSet {
-            UserDefaultsStorage.set(
-                isPreviewContentCollapsed,
-                forKey: AppPreferences.Panels.previewContentCollapsed,
-                in: defaults
-            )
-        }
-    }
-
-    @Published var isGitContentCollapsed: Bool {
-        didSet {
-            UserDefaultsStorage.set(
-                isGitContentCollapsed,
-                forKey: AppPreferences.Panels.gitContentCollapsed,
                 in: defaults
             )
         }
@@ -179,29 +170,53 @@ final class ExplorerWindowLayoutState: ObservableObject {
         self.defaults = defaults
         // 崩溃恢复必须在读视图模式之前执行。
         ExplorerSessionRecovery.prepareLaunchIfNeeded(defaults: defaults)
+        primaryChrome = ExplorerPaneChromeState(paneID: .primary, defaults: defaults, seedFromPrimary: false)
+        secondaryChrome = ExplorerPaneChromeState(paneID: .secondary, defaults: defaults, seedFromPrimary: true)
         let stored = Self.loadSnapshot(from: defaults)
-        showPreview = stored.showPreview
-        showSnippets = stored.showSnippets
-        showGit = stored.showGit
         rightPanelModeRaw = stored.rightPanelModeRaw
         leftPanelModeRaw = stored.leftPanelModeRaw
         leftPanelLastVisibleModeRaw = stored.leftPanelLastVisibleModeRaw
         leftPanelSidebarWidth = stored.leftPanelSidebarWidth
-        previewPanelWidth = stored.previewPanelWidth
-        previewSnippetsSplitRatio = stored.previewSnippetsSplitRatio
-        gitPanelHeight = stored.gitPanelHeight
         isOutputPanelVisible = stored.isOutputPanelVisible
         outputPanelHeight = stored.outputPanelHeight
-        isSnippetsContentCollapsed = stored.isSnippetsContentCollapsed
         isOutputPanelContentCollapsed = stored.isOutputPanelContentCollapsed
-        isPreviewContentCollapsed = stored.isPreviewContentCollapsed
-        isGitContentCollapsed = stored.isGitContentCollapsed
         fileListViewModeRaw = stored.fileListViewModeRaw
         thumbnailCellSize = stored.thumbnailCellSize
         isDualPaneEnabled = stored.isDualPaneEnabled
         dualPaneSplitRatio = stored.dualPaneSplitRatio
         dualPaneSecondaryPath = stored.dualPaneSecondaryPath
+        observeChromeChanges()
         observeRightPanelModeDefaultsChanges()
+    }
+
+    func chrome(for paneID: ExplorerPaneID) -> ExplorerPaneChromeState {
+        switch paneID {
+        case .primary: return primaryChrome
+        case .secondary: return secondaryChrome
+        }
+    }
+
+    var showPreviewBinding: Binding<Bool> {
+        Binding(get: { self.showPreview }, set: { self.showPreview = $0 })
+    }
+
+    var showSnippetsBinding: Binding<Bool> {
+        Binding(get: { self.showSnippets }, set: { self.showSnippets = $0 })
+    }
+
+    var showGitBinding: Binding<Bool> {
+        Binding(get: { self.showGit }, set: { self.showGit = $0 })
+    }
+
+    private func observeChromeChanges() {
+        primaryChrome.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+        secondaryChrome.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     /// 设置页 / 其它窗口改了 `rightPanel.mode` 后，当前窗口立刻跟上。
@@ -351,95 +366,100 @@ final class ExplorerWindowLayoutState: ObservableObject {
 
     /// 生效的右侧显隐：pinned 直接透传期望值；auto 无选中时全部隐藏，有选中恢复期望组合。
     func effectiveRightPanelVisibility(hasSelection: Bool) -> (showPreview: Bool, showSnippets: Bool, showGit: Bool) {
-        guard rightPanelMode == .pinned || hasSelection else {
-            return (false, false, false)
-        }
-        return (showPreview, showSnippets, showGit)
+        primaryChrome.effectiveRightPanelVisibility(
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
+    }
+
+    func effectiveRightPanelVisibility(
+        for paneID: ExplorerPaneID,
+        hasSelection: Bool
+    ) -> (showPreview: Bool, showSnippets: Bool, showGit: Bool) {
+        chrome(for: paneID).effectiveRightPanelVisibility(
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
     }
 
     func isRightPanelEffectivelyVisible(hasSelection: Bool) -> Bool {
-        let effective = effectiveRightPanelVisibility(hasSelection: hasSelection)
-        return effective.showPreview || effective.showSnippets || effective.showGit
+        primaryChrome.isRightPanelEffectivelyVisible(
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
+    }
+
+    func isRightPanelEffectivelyVisible(for paneID: ExplorerPaneID, hasSelection: Bool) -> Bool {
+        chrome(for: paneID).isRightPanelEffectivelyVisible(
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
     }
 
     var isRightPanelVisible: Bool {
-        showPreview || showSnippets || showGit
+        primaryChrome.isRightPanelVisible
     }
 
     func toggleRightPanel() {
-        if isRightPanelVisible {
-            // 整栏关闭前记住当前组合，再次打开时按原样恢复（含「预览已关」）。
-            persistLastRightPanelCombination(
-                preview: showPreview,
-                snippets: showSnippets,
-                git: showGit
-            )
-            showPreview = false
-            showSnippets = false
-            showGit = false
-        } else {
-            let restored = loadLastRightPanelCombination()
-            showPreview = restored.preview
-            showSnippets = restored.snippets
-            showGit = restored.git
-            // 若历史上从未记过且全是关，给一个可用默认组合。
-            if !isRightPanelVisible {
-                showPreview = true
-                showSnippets = true
-            }
-        }
+        primaryChrome.toggleRightPanel()
     }
 
-    private func persistLastRightPanelCombination(preview: Bool, snippets: Bool, git: Bool) {
-        UserDefaultsStorage.set(preview, forKey: AppPreferences.Layout.lastRightPanelShowPreview, in: defaults)
-        UserDefaultsStorage.set(snippets, forKey: AppPreferences.Layout.lastRightPanelShowSnippets, in: defaults)
-        UserDefaultsStorage.set(git, forKey: AppPreferences.Layout.lastRightPanelShowGit, in: defaults)
-    }
-
-    private func loadLastRightPanelCombination() -> (preview: Bool, snippets: Bool, git: Bool) {
-        (
-            UserDefaultsStorage.bool(
-                forKey: AppPreferences.Layout.lastRightPanelShowPreview,
-                default: true,
-                in: defaults
-            ),
-            UserDefaultsStorage.bool(
-                forKey: AppPreferences.Layout.lastRightPanelShowSnippets,
-                default: true,
-                in: defaults
-            ),
-            UserDefaultsStorage.bool(
-                forKey: AppPreferences.Layout.lastRightPanelShowGit,
-                default: false,
-                in: defaults
-            )
-        )
+    func toggleRightPanel(for paneID: ExplorerPaneID) {
+        chrome(for: paneID).toggleRightPanel()
     }
 
     /// auto 且无选中时只改期望值（选中后生效），调用方可用返回值决定是否 toast 提示。
     /// - Returns: 面板是否实际可见变化（false 表示仅记住了偏好）。
     @discardableResult
     func setPreviewVisible(_ visible: Bool, hasSelection: Bool) -> Bool {
-        showPreview = visible
-        return rightPanelMode == .pinned || hasSelection
+        primaryChrome.setPreviewVisible(visible, hasSelection: hasSelection, rightPanelMode: rightPanelMode)
+    }
+
+    @discardableResult
+    func setPreviewVisible(
+        _ visible: Bool,
+        for paneID: ExplorerPaneID,
+        hasSelection: Bool
+    ) -> Bool {
+        chrome(for: paneID).setPreviewVisible(
+            visible,
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
     }
 
     @discardableResult
     func setSnippetsVisible(_ visible: Bool, hasSelection: Bool) -> Bool {
-        showSnippets = visible
-        return rightPanelMode == .pinned || hasSelection
+        primaryChrome.setSnippetsVisible(visible, hasSelection: hasSelection, rightPanelMode: rightPanelMode)
+    }
+
+    @discardableResult
+    func setSnippetsVisible(
+        _ visible: Bool,
+        for paneID: ExplorerPaneID,
+        hasSelection: Bool
+    ) -> Bool {
+        chrome(for: paneID).setSnippetsVisible(
+            visible,
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
     }
 
     func toggleGitPanel() {
-        showGit.toggle()
+        primaryChrome.toggleGitPanel()
+    }
+
+    func toggleGitPanel(for paneID: ExplorerPaneID) {
+        chrome(for: paneID).toggleGitPanel()
     }
 
     var gitPanelHeightValue: CGFloat {
-        CGFloat(gitPanelHeight)
+        primaryChrome.gitPanelHeightValue
     }
 
     func setGitPanelHeight(_ height: CGFloat) {
-        gitPanelHeight = Double(height)
+        primaryChrome.setGitPanelHeight(height)
     }
 
     func toggleOutputPanel() {
@@ -474,22 +494,13 @@ final class ExplorerWindowLayoutState: ObservableObject {
     }
 
     private struct Snapshot {
-        var showPreview: Bool
-        var showSnippets: Bool
-        var showGit: Bool
         var rightPanelModeRaw: String
         var leftPanelModeRaw: String
         var leftPanelLastVisibleModeRaw: String
         var leftPanelSidebarWidth: Double
-        var previewPanelWidth: Double
-        var previewSnippetsSplitRatio: Double
-        var gitPanelHeight: Double
         var isOutputPanelVisible: Bool
         var outputPanelHeight: Double
-        var isSnippetsContentCollapsed: Bool
         var isOutputPanelContentCollapsed: Bool
-        var isPreviewContentCollapsed: Bool
-        var isGitContentCollapsed: Bool
         var fileListViewModeRaw: String
         var thumbnailCellSize: Double
         var isDualPaneEnabled: Bool
@@ -499,9 +510,6 @@ final class ExplorerWindowLayoutState: ObservableObject {
 
     private static func loadSnapshot(from defaults: UserDefaults) -> Snapshot {
         Snapshot(
-            showPreview: UserDefaultsStorage.bool(forKey: AppPreferences.Layout.showPreview, default: true, in: defaults),
-            showSnippets: UserDefaultsStorage.bool(forKey: AppPreferences.Layout.showSnippets, default: true, in: defaults),
-            showGit: UserDefaultsStorage.bool(forKey: AppPreferences.Layout.showGit, default: false, in: defaults),
             rightPanelModeRaw: UserDefaultsStorage.string(
                 forKey: AppPreferences.Layout.rightPanelMode,
                 default: RightPanelMode.auto.rawValue,
@@ -522,21 +530,6 @@ final class ExplorerWindowLayoutState: ObservableObject {
                 default: 240,
                 in: defaults
             ),
-            previewPanelWidth: UserDefaultsStorage.double(
-                forKey: AppPreferences.Layout.previewPanelWidth,
-                default: 320,
-                in: defaults
-            ),
-            previewSnippetsSplitRatio: UserDefaultsStorage.double(
-                forKey: AppPreferences.Layout.previewSnippetsSplitRatio,
-                default: 0.55,
-                in: defaults
-            ),
-            gitPanelHeight: UserDefaultsStorage.double(
-                forKey: AppPreferences.Layout.gitPanelHeight,
-                default: Double(GitPanelMetrics.defaultHeight),
-                in: defaults
-            ),
             isOutputPanelVisible: UserDefaultsStorage.bool(
                 forKey: AppPreferences.Panels.outputVisible,
                 default: false,
@@ -547,23 +540,8 @@ final class ExplorerWindowLayoutState: ObservableObject {
                 default: 200,
                 in: defaults
             ),
-            isSnippetsContentCollapsed: UserDefaultsStorage.bool(
-                forKey: AppPreferences.Panels.snippetsContentCollapsed,
-                default: false,
-                in: defaults
-            ),
             isOutputPanelContentCollapsed: UserDefaultsStorage.bool(
                 forKey: AppPreferences.Panels.outputContentCollapsed,
-                default: false,
-                in: defaults
-            ),
-            isPreviewContentCollapsed: UserDefaultsStorage.bool(
-                forKey: AppPreferences.Panels.previewContentCollapsed,
-                default: false,
-                in: defaults
-            ),
-            isGitContentCollapsed: UserDefaultsStorage.bool(
-                forKey: AppPreferences.Panels.gitContentCollapsed,
                 default: false,
                 in: defaults
             ),

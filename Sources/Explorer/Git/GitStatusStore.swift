@@ -22,7 +22,12 @@ final class GitStatusStore: ObservableObject {
     }
 
     func scheduleRefresh(cwd: String) {
-        pendingCWD = cwd
+        let standardized = (cwd as NSString).standardizingPath
+        // 同 cwd 已在 debounce 队列中：不重置计时，避免双栏同路径各刷一次。
+        if pendingCWD == standardized, debounceTask != nil {
+            return
+        }
+        pendingCWD = standardized
         debounceTask?.cancel()
         debounceTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: self?.debounceNanoseconds ?? 500_000_000)

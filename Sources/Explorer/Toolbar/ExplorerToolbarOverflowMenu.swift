@@ -134,11 +134,11 @@ struct ExplorerToolbarOverflowMenu: View {
         case .newWindow:
             return L10n.Toolbar.newWindow
         case .preview:
-            return environment.layout.showPreview ? L10n.Menu.hidePreview : L10n.Menu.showPreview
+            return environment.activeChrome.showPreview ? L10n.Menu.hidePreview : L10n.Menu.showPreview
         case .snippets:
-            return environment.layout.showSnippets ? L10n.Menu.hideSnippets : L10n.Menu.showSnippets
+            return environment.activeChrome.showSnippets ? L10n.Menu.hideSnippets : L10n.Menu.showSnippets
         case .git:
-            return environment.layout.showGit ? L10n.Menu.hideGit : L10n.Menu.showGit
+            return environment.activeChrome.showGit ? L10n.Menu.hideGit : L10n.Menu.showGit
         case .recordOperations:
             return environment.isOperationRecording
                 ? L10n.Toolbar.recordOperationsActive

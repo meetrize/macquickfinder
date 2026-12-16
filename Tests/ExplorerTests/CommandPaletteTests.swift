@@ -1,6 +1,7 @@
 import XCTest
 @testable import Explorer
 
+@MainActor
 final class CommandPaletteTests: XCTestCase {
     func testFuzzyMatcherPrefersPrefixMatch() {
         let items = [

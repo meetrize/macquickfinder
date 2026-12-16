@@ -19,8 +19,8 @@ final class PreviewTextSearchKeyboardTests: XCTestCase {
             timestamp: 0,
             windowNumber: 0,
             context: nil,
-            characters: characters,
-            charactersIgnoringModifiers: characters,
+            characters: characters ?? "",
+            charactersIgnoringModifiers: characters ?? "",
             isARepeat: false,
             keyCode: keyCode
         )

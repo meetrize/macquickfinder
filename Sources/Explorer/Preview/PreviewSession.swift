@@ -10,6 +10,8 @@ import PDFKit
 final class PreviewSession: ObservableObject, Identifiable {
     let id: PreviewSessionID
     let hostWindowID: UUID
+    /// 内联会话按栏隔离；分离窗口会话仍保留来源栏，便于对账。
+    let paneID: ExplorerPaneID
     /// 内联预览复用同一会话切换文件时会更新（避免每次选中拆建整棵预览树）。
     @Published var file: FileItem
 
@@ -58,11 +60,13 @@ final class PreviewSession: ObservableObject, Identifiable {
     init(
         id: PreviewSessionID = PreviewSessionID(),
         hostWindowID: UUID,
+        paneID: ExplorerPaneID = .primary,
         file: FileItem,
         folderInlineChild: FileItem? = nil
     ) {
         self.id = id
         self.hostWindowID = hostWindowID
+        self.paneID = paneID
         self.file = file
         self.folderInlineChild = folderInlineChild
         observeNestedStates()

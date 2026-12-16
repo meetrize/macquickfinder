@@ -31,7 +31,8 @@ final class FontPreviewLoaderTests: XCTestCase {
         XCTAssertTrue(FontPreviewLoader.ensureFontRegistered(at: url!))
         let font = FontPreviewLoader.makePreviewFont(from: url!, size: 24)
         XCTAssertNotNil(font)
-        XCTAssertEqual(font?.pointSize, 24, accuracy: 0.1)
+        let pointSize = try XCTUnwrap(font?.pointSize)
+        XCTAssertEqual(Double(pointSize), 24, accuracy: 0.1)
         FontPreviewLoader.unregisterFontForPreview(at: url!)
     }
 

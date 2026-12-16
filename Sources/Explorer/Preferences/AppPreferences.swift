@@ -40,6 +40,23 @@ enum AppPreferences {
         static let dualPaneEnabled = "dualPane.enabled"
         static let dualPaneSplitRatio = "dualPane.splitRatio"
         static let dualPaneSecondaryPath = "dualPane.secondaryPath"
+
+        /// 副栏右栏偏好（主栏继续用上方无后缀键）。
+        enum Pane {
+            static let secondarySeeded = "rightPanel.secondary.seeded"
+            static let secondaryShowPreview = "rightPanel.secondary.showPreview"
+            static let secondaryShowSnippets = "rightPanel.secondary.showSnippets"
+            static let secondaryShowGit = "rightPanel.secondary.showGit"
+            static let secondaryPreviewPanelWidth = "rightPanel.secondary.previewPanelWidth"
+            static let secondaryPreviewSnippetsSplitRatio = "rightPanel.secondary.previewSnippetsSplitRatio"
+            static let secondaryGitPanelHeight = "rightPanel.secondary.gitPanelHeight"
+            static let secondaryPreviewContentCollapsed = "rightPanel.secondary.previewContentCollapsed"
+            static let secondarySnippetsContentCollapsed = "rightPanel.secondary.snippetsContentCollapsed"
+            static let secondaryGitContentCollapsed = "rightPanel.secondary.gitContentCollapsed"
+            static let secondaryLastShowPreview = "rightPanel.secondary.lastShowPreview"
+            static let secondaryLastShowSnippets = "rightPanel.secondary.lastShowSnippets"
+            static let secondaryLastShowGit = "rightPanel.secondary.lastShowGit"
+        }
     }
 
     /// 输出/片段面板折叠与尺寸。

@@ -1,6 +1,7 @@
 import XCTest
 @testable import Explorer
 
+@MainActor
 final class RecentServersStoreTests: XCTestCase {
     private var defaults: UserDefaults!
     private var suiteName: String!
@@ -66,7 +67,7 @@ final class RecentServersStoreTests: XCTestCase {
         XCTAssertEqual(reader.bookmarks.first?.urlString, "smb://nas.local/media")
     }
 
-    func testRemoveBookmark() {
+    func testRemoveBookmark() throws {
         let store = RecentServersStore(defaults: defaults)
         let url = URL(string: "smb://nas.local/media")!
         store.recordConnection(for: url)

@@ -57,8 +57,8 @@ final class SnippetRecordingDraftBuilderTests: XCTestCase {
         let first = try makeFile(named: "a.txt")
         let second = try makeFile(named: "b.txt")
         let operations = [
-            RecordedOperation.trash(items: [first]),
-            RecordedOperation.trash(items: [second]),
+            RecordedOperation.trash(urls: [first]),
+            RecordedOperation.trash(urls: [second]),
         ]
         let scope = SnippetRecordingDraftBuilder.inferScope(
             from: operations,
@@ -71,7 +71,7 @@ final class SnippetRecordingDraftBuilderTests: XCTestCase {
         let first = try makeFile(named: "a.txt")
         let second = try makeFile(named: "b.pdf")
         let operations = [
-            RecordedOperation.trash(items: [first, second]),
+            RecordedOperation.trash(urls: [first, second]),
         ]
         let scope = SnippetRecordingDraftBuilder.inferScope(
             from: operations,
@@ -84,7 +84,7 @@ final class SnippetRecordingDraftBuilderTests: XCTestCase {
         let first = try makeDirectory(named: "alpha")
         let second = try makeDirectory(named: "beta")
         let operations = [
-            RecordedOperation.trash(items: [first, second]),
+            RecordedOperation.trash(urls: [first, second]),
         ]
         let scope = SnippetRecordingDraftBuilder.inferScope(
             from: operations,

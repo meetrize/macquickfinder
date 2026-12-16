@@ -82,8 +82,8 @@ struct PreviewImageColorSwatch: View {
 private enum PreviewToolbarSearchFieldMetrics {
     static let height: CGFloat = 24
     static let horizontalPadding: CGFloat = 8
-    /// 固定总宽：输入前后保持一致，不因匹配控件出现而撑开。
-    static let width: CGFloat = 220
+    static let idealWidth: CGFloat = RightPanelChromeMetrics.searchIdealWidth
+    static let minWidth: CGFloat = RightPanelChromeMetrics.searchMinWidth
     static let matchStatusWidth: CGFloat = 52
     static let navButtonsWidth: CGFloat = 36
     static let clearButtonWidth: CGFloat = 14
@@ -91,7 +91,20 @@ private enum PreviewToolbarSearchFieldMetrics {
 
 struct PreviewTextSearchToolbarControls: View {
     @ObservedObject var session: PreviewSession
+    /// 可用总宽；窄时自动收缩，过窄时隐藏匹配计数/翻页。
+    var maxWidth: CGFloat = PreviewToolbarSearchFieldMetrics.idealWidth
     @State private var isSearchFieldFocused = false
+
+    private var resolvedWidth: CGFloat {
+        min(
+            PreviewToolbarSearchFieldMetrics.idealWidth,
+            max(PreviewToolbarSearchFieldMetrics.minWidth, maxWidth)
+        )
+    }
+
+    private var showsMatchChrome: Bool {
+        resolvedWidth >= RightPanelChromeMetrics.searchCompactBelow
+    }
 
     private var trimmedQuery: String {
         session.text.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -162,32 +175,34 @@ struct PreviewTextSearchToolbarControls: View {
                 )
             }
 
-            Text(matchStatusLabel)
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(hasMatches ? Color.secondary : Color.orange)
-                .lineLimit(1)
-                .frame(width: PreviewToolbarSearchFieldMetrics.matchStatusWidth, alignment: .trailing)
-                .opacity(hasQuery ? 1 : 0)
-                .instantHoverTooltip(matchStatusTooltip)
+            if showsMatchChrome {
+                Text(matchStatusLabel)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(hasMatches ? Color.secondary : Color.orange)
+                    .lineLimit(1)
+                    .frame(width: PreviewToolbarSearchFieldMetrics.matchStatusWidth, alignment: .trailing)
+                    .opacity(hasQuery ? 1 : 0)
+                    .instantHoverTooltip(matchStatusTooltip)
 
-            HStack(spacing: 0) {
-                PreviewFocuslessIconButton(
-                    systemImageName: "chevron.up",
-                    accessibilityLabel: L10n.Preview.Toolbar.previousMatch,
-                    action: { session.text.findPreviousSearchMatch() }
-                )
-                .instantHoverTooltip(L10n.Preview.Toolbar.previousMatch)
+                HStack(spacing: 0) {
+                    PreviewFocuslessIconButton(
+                        systemImageName: "chevron.up",
+                        accessibilityLabel: L10n.Preview.Toolbar.previousMatch,
+                        action: { session.text.findPreviousSearchMatch() }
+                    )
+                    .instantHoverTooltip(L10n.Preview.Toolbar.previousMatch)
 
-                PreviewFocuslessIconButton(
-                    systemImageName: "chevron.down",
-                    accessibilityLabel: L10n.Preview.Toolbar.nextMatch,
-                    action: { session.text.findNextSearchMatch() }
-                )
-                .instantHoverTooltip(L10n.Preview.Toolbar.nextMatch)
+                    PreviewFocuslessIconButton(
+                        systemImageName: "chevron.down",
+                        accessibilityLabel: L10n.Preview.Toolbar.nextMatch,
+                        action: { session.text.findNextSearchMatch() }
+                    )
+                    .instantHoverTooltip(L10n.Preview.Toolbar.nextMatch)
+                }
+                .frame(width: PreviewToolbarSearchFieldMetrics.navButtonsWidth)
+                .opacity(hasMatches ? 1 : 0)
+                .allowsHitTesting(hasMatches)
             }
-            .frame(width: PreviewToolbarSearchFieldMetrics.navButtonsWidth)
-            .opacity(hasMatches ? 1 : 0)
-            .allowsHitTesting(hasMatches)
 
             Button {
                 session.text.clearSearchQuery()
@@ -205,8 +220,9 @@ struct PreviewTextSearchToolbarControls: View {
         }
         .padding(.horizontal, PreviewToolbarSearchFieldMetrics.horizontalPadding)
         .frame(
-            width: PreviewToolbarSearchFieldMetrics.width - PreviewToolbarSearchFieldMetrics.horizontalPadding * 2,
-            height: PreviewToolbarSearchFieldMetrics.height
+            maxWidth: .infinity,
+            minHeight: PreviewToolbarSearchFieldMetrics.height,
+            maxHeight: PreviewToolbarSearchFieldMetrics.height
         )
         .background {
             Capsule(style: .continuous)
@@ -216,7 +232,7 @@ struct PreviewTextSearchToolbarControls: View {
             Capsule(style: .continuous)
                 .strokeBorder(Color.secondary.opacity(0.22), lineWidth: 1)
         }
-        .frame(width: PreviewToolbarSearchFieldMetrics.width, height: PreviewToolbarSearchFieldMetrics.height)
+        .frame(width: resolvedWidth, height: PreviewToolbarSearchFieldMetrics.height)
         .background {
             TextEditingKeyMonitor(isActive: isSearchFieldFocused)
         }

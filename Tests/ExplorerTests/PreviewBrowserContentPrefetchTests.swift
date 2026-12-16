@@ -1,4 +1,5 @@
 import AppKit
+import FileList
 import XCTest
 @testable import Explorer
 

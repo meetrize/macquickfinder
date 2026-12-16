@@ -129,12 +129,14 @@ enum CommandPaletteRegistry {
             shortcutDisplay: "⌘⇧B",
             priority: 79,
             isEnabled: { _ in true },
-            perform: { $0.layout.toggleRightPanel() }
+            perform: { ToolbarBuiltinDispatcher.perform(.rightPanel, environment: $0.toolbarEnvironment) }
         ),
         CommandPaletteDefinition(
             id: "toggle_preview",
             title: { context in
-                context.layout.showPreview ? L10n.Menu.hidePreview : L10n.Menu.showPreview
+                context.toolbarEnvironment.activeChrome.showPreview
+                    ? L10n.Menu.hidePreview
+                    : L10n.Menu.showPreview
             },
             category: L10n.Help.sectionTitle("preview"),
             keywords: ["preview", "预览"],
@@ -146,7 +148,9 @@ enum CommandPaletteRegistry {
         CommandPaletteDefinition(
             id: "toggle_snippets",
             title: { context in
-                context.layout.showSnippets ? L10n.Menu.hideSnippets : L10n.Menu.showSnippets
+                context.toolbarEnvironment.activeChrome.showSnippets
+                    ? L10n.Menu.hideSnippets
+                    : L10n.Menu.showSnippets
             },
             category: L10n.Help.sectionTitle("snippets"),
             keywords: ["snippets", "片段"],
@@ -158,7 +162,9 @@ enum CommandPaletteRegistry {
         CommandPaletteDefinition(
             id: "toggle_git",
             title: { context in
-                context.layout.showGit ? L10n.Menu.hideGit : L10n.Menu.showGit
+                context.toolbarEnvironment.activeChrome.showGit
+                    ? L10n.Menu.hideGit
+                    : L10n.Menu.showGit
             },
             category: L10n.Help.sectionTitle("snippets"),
             keywords: ["git", "版本控制"],

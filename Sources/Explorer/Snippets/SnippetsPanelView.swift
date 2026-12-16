@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 struct SnippetsPanelView: View {
     @Binding var showSnippets: Bool
-    @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var chrome: ExplorerPaneChromeState
     let selection: Set<FileItem.ID>
     let items: [FileItem]
     let cwd: String
@@ -44,7 +44,7 @@ struct SnippetsPanelView: View {
         VStack(spacing: 0) {
             topBar
             Divider()
-            if !layout.isSnippetsContentCollapsed {
+            if !chrome.isSnippetsContentCollapsed {
                 snippetGrid
                 searchBar
             }
@@ -79,54 +79,66 @@ struct SnippetsPanelView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 6) {
-            Button {
-                layout.isSnippetsContentCollapsed.toggle()
-            } label: {
-                Image(systemName: layout.isSnippetsContentCollapsed ? "chevron.up" : "chevron.down")
-            }
-            .buttonStyle(.borderless)
-            .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
-            .contentShape(Rectangle())
-            .instantHoverTooltip(layout.isSnippetsContentCollapsed ? L10n.Snippets.Panel.expand : L10n.Snippets.Panel.collapse)
-
-            Text(L10n.Snippets.title)
-                .font(.callout)
-                .fontWeight(.medium)
-            Spacer(minLength: 0)
-
-            HStack(spacing: 8) {
-                Button { presentNewSnippetEditor() } label: {
-                    Image(systemName: "plus")
+        GeometryReader { geo in
+            let showSecondary = geo.size.width >= RightPanelChromeMetrics.secondaryActionsRevealWidth
+            HStack(spacing: RightPanelChromeMetrics.spacing) {
+                Button {
+                    chrome.isSnippetsContentCollapsed.toggle()
+                } label: {
+                    Image(systemName: chrome.isSnippetsContentCollapsed ? "chevron.up" : "chevron.down")
                 }
                 .buttonStyle(.borderless)
-                .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
+                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
                 .contentShape(Rectangle())
-                .instantHoverTooltip(L10n.Snippets.Panel.new)
+                .instantHoverTooltip(chrome.isSnippetsContentCollapsed ? L10n.Snippets.Panel.expand : L10n.Snippets.Panel.collapse)
+                .layoutPriority(8)
 
-                Menu {
-                    Button(L10n.Snippets.Panel.importAction) { importSnippets() }
-                    Button(L10n.Snippets.Panel.exportAll) { exportAll() }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
+                Text(L10n.Snippets.title)
+                    .font(.callout)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(0)
+
+                if showSecondary {
+                    Button { presentNewSnippetEditor() } label: {
+                        Image(systemName: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(L10n.Snippets.Panel.new)
+                    .layoutPriority(5)
+
+                    Menu {
+                        Button(L10n.Snippets.Panel.importAction) { importSnippets() }
+                        Button(L10n.Snippets.Panel.exportAll) { exportAll() }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
+                    .contentShape(Rectangle())
+                    .instantHoverTooltip(L10n.Snippets.Panel.importExport)
+                    .layoutPriority(5)
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
-                .contentShape(Rectangle())
-                .instantHoverTooltip(L10n.Snippets.Panel.importExport)
 
                 Button { showSnippets = false } label: {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.borderless)
-                .frame(width: 22, height: PanelTopBarMetrics.contentHeight)
+                .frame(width: RightPanelChromeMetrics.iconButtonWidth, height: PanelTopBarMetrics.contentHeight)
                 .contentShape(Rectangle())
                 .instantHoverTooltip(L10n.Snippets.Panel.close)
+                .layoutPriority(10)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
         }
         .frame(height: PanelTopBarMetrics.contentHeight)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, RightPanelChromeMetrics.horizontalPadding)
         .padding(.vertical, PanelTopBarMetrics.verticalPadding)
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded { resignSearchFocus() })
@@ -297,7 +309,12 @@ struct SnippetsPanelView: View {
     }
 
     private func execute(_ snippet: Snippet, inSystemTerminal: Bool? = nil) {
-        executor.execute(snippet, context: executionContext(), inSystemTerminal: inSystemTerminal, layout: layout)
+        executor.execute(
+            snippet,
+            context: executionContext(),
+            inSystemTerminal: inSystemTerminal,
+            layout: ActiveWindowLayoutCenter.shared.keyWindowLayout
+        )
     }
 
     private func exportAll() {

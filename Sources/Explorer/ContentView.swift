@@ -429,6 +429,7 @@ struct ContentView: View {
     @AppStorage(AppPreferences.Directory.useIconPreview) private var useIconPreview = false
     @AppStorage(AppPreferences.Preview.hoverPreviewEnabled) private var hoverPreviewEnabled = false
     @State private var livePreviewPanelWidth: CGFloat = 320
+    @State private var liveSecondaryPreviewPanelWidth: CGFloat = 320
     @State private var activeBarField: BarTextFieldID?
     @State private var previewHostWindowID = UUID()
     @State private var hostWindow: NSWindow?
@@ -463,10 +464,12 @@ struct ContentView: View {
     @State private var isContentSearchFilterExpanded = false
     /// 首帧可延后挂预览/片段/Git。
     @State private var deferHeavyRightPanels = false
-    /// auto 模式从「无选中」变为「有选中」时先让列表高亮上屏，下一帧再挂预览树。
-    @State private var deferRightPanelForSelectionReveal = false
+    /// auto 模式从「无选中」变为「有选中」时先让列表高亮上屏，下一帧再挂预览树（按栏）。
+    @State private var deferPrimaryRightPanelForSelectionReveal = false
+    @State private var deferSecondaryRightPanelForSelectionReveal = false
     /// 上一帧右栏是否已生效可见；用于识别「刚因选中弹出」。
-    @State private var lastRightPanelEffectivelyVisible = false
+    @State private var lastPrimaryRightPanelEffectivelyVisible = false
+    @State private var lastSecondaryRightPanelEffectivelyVisible = false
     /// 世代内拒绝 restored 时，hostWindow 可能尚未挂上，挂上后立刻关闭。
     @State private var closeWhenHostWindowAppears = false
     /// 无参 main 壳延后判决中：先隐藏，等 odoc/Reveal 抑制后再关壳。
@@ -576,8 +579,10 @@ struct ContentView: View {
         return filteredItems
     }
     
-    private let minPreviewPanelWidth: CGFloat = 200
+    private let minPreviewPanelWidth: CGFloat = RightPanelChromeMetrics.minPanelWidth
     private let minMainPanelWidth: CGFloat = 360
+    /// 双栏列内列表最小宽度，避免本栏右栏把列表挤没。
+    private let minPaneBrowserWidth: CGFloat = 180
     
     private var leftPanelMode: LeftPanelMode { layout.leftPanelMode }
     
@@ -683,57 +688,19 @@ struct ContentView: View {
                 }
 
                 VStack(spacing: 0) {
-                    HStack(spacing: 0) {
-                        explorerMainBrowserArea
-
-                        // 右栏显隐 / 预览选中均在叶子订阅；hasReal 未翻转时不拆建右栏。
-                        ExplorerRightPanelVisibilityLane(
-                            sessionStore: sessionStore,
-                            secondarySelectionStore: secondaryPane.selectionStore,
-                            layout: layout,
-                            useSecondarySelection: isSecondaryPaneActive,
-                            primaryItems: items,
-                            secondaryItems: secondaryPane.items
-                        ) { hasSelection in
-                            if deferHeavyRightPanels || deferRightPanelForSelectionReveal {
-                                Color.clear
-                                    .frame(width: livePreviewPanelWidth)
-                                    .frame(maxHeight: .infinity)
-                            } else {
-                                ExplorerPreviewSelectionLane(
-                                    sessionStore: sessionStore,
-                                    secondarySelectionStore: secondaryPane.selectionStore,
-                                    useSecondary: isSecondaryPaneActive,
-                                    items: activeBrowseItems,
-                                    listingToken: "\(path)|\(loadGeneration)",
-                                    hostWindowID: previewHostWindowID
-                                ) { selectionBinding in
-                                    explorerRightPanelColumn(
-                                        maxPreviewWidth: maxPreviewWidth,
-                                        selection: selectionBinding,
-                                        hasSelection: hasSelection
-                                    )
-                                }
-                            }
+                    explorerMainBrowserArea
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                        .onAppear {
+                            livePreviewPanelWidth = clampPreviewWidth(
+                                CGFloat(layout.primaryChrome.previewPanelWidth),
+                                maxWidth: maxPreviewWidth
+                            )
+                            liveSecondaryPreviewPanelWidth = clampPreviewWidth(
+                                CGFloat(layout.secondaryChrome.previewPanelWidth),
+                                maxWidth: maxPreviewWidth
+                            )
                         }
-                    }
-                    .animation(nil, value: livePreviewPanelWidth)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .onAppear {
-                        livePreviewPanelWidth = clampPreviewWidth(
-                            CGFloat(layout.previewPanelWidth),
-                            maxWidth: maxPreviewWidth
-                        )
-                    }
-                    .onChange(of: containerWidth) { newWidth in
-                        let maxPreview = max(minPreviewPanelWidth, newWidth - minMainPanelWidth)
-                        let clamped = clampPreviewWidth(livePreviewPanelWidth, maxWidth: maxPreview)
-                        if clamped != livePreviewPanelWidth {
-                            livePreviewPanelWidth = clamped
-                            layout.previewPanelWidth = Double(clamped)
-                        }
-                    }
 
                     ExplorerOutputSelectionLane(
                         sessionStore: sessionStore,
@@ -839,10 +806,19 @@ struct ContentView: View {
             scheduleGitRefreshIfPanelVisible(cwd: newPath)
             updateGitWorkspaceFSEventsMonitoring()
         }
-        .onChange(of: layout.showGit) { isVisible in
+        .onChange(of: layout.primaryChrome.showGit) { isVisible in
             if isVisible {
                 scheduleGitRefreshIfPanelVisible(cwd: path)
-            } else {
+            } else if !layout.secondaryChrome.showGit || !isDualPaneActive {
+                gitStatusStore.cancelScheduledRefresh()
+            }
+            updateGitWorkspaceFSEventsMonitoring()
+        }
+        .onChange(of: layout.secondaryChrome.showGit) { isVisible in
+            guard isDualPaneActive else { return }
+            if isVisible {
+                scheduleGitRefreshIfPanelVisible(cwd: secondaryPane.path)
+            } else if !layout.primaryChrome.showGit {
                 gitStatusStore.cancelScheduledRefresh()
             }
             updateGitWorkspaceFSEventsMonitoring()
@@ -855,10 +831,8 @@ struct ContentView: View {
                 DispatchQueue.main.async {
                     scheduleDeferredRightPanelRevealIfNeeded()
                     // Git 刷新较重：仅面板真正可见时再调度，避免点选路径带动 StatusStore 刷新整树。
-                    if layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit {
-                        scheduleGitRefreshIfPanelVisible(cwd: path)
-                        updateGitWorkspaceFSEventsMonitoring()
-                    }
+                    scheduleGitRefreshForVisiblePanes()
+                    updateGitWorkspaceFSEventsMonitoring()
                     AppIdleMemoryReclaimer.noteUserActivity()
                 }
             }
@@ -873,7 +847,7 @@ struct ContentView: View {
             ExplorerActiveTabNotificationLane(
                 isActiveExplorerTab: isActiveExplorerTab,
                 path: path,
-                showGit: layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit,
+                showGit: isAnyGitPanelEffectivelyVisible,
                 onGitWorkingTreeChanged: { cwd in
                     gitStatusStore.scheduleRefresh(cwd: cwd)
                 },
@@ -958,8 +932,13 @@ struct ContentView: View {
         )
         .onAppear {
             toolbarStore.loadIfNeeded()
-            lastRightPanelEffectivelyVisible = layout.isRightPanelEffectivelyVisible(
-                hasSelection: hasRealSelection
+            lastPrimaryRightPanelEffectivelyVisible = layout.primaryChrome.isRightPanelEffectivelyVisible(
+                hasSelection: sessionStore.hasRealSelection(in: items),
+                rightPanelMode: layout.rightPanelMode
+            )
+            lastSecondaryRightPanelEffectivelyVisible = layout.secondaryChrome.isRightPanelEffectivelyVisible(
+                hasSelection: secondaryPane.hasRealSelection,
+                rightPanelMode: layout.rightPanelMode
             )
 
             if let mapped = fileListPreferences.sort.explorerSortOrder {
@@ -1077,7 +1056,7 @@ struct ContentView: View {
         .sheet(item: $operationRecordingReview) { context in
             OperationRecordingReviewSheet(context: context) { snippet in
                 SnippetStore.shared.add(snippet)
-                layout.showSnippets = true
+                activePaneChrome.showSnippets = true
                 showTransientNotice(L10n.OperationRecording.snippetSaved(snippet.name))
             }
         }
@@ -1293,7 +1272,7 @@ struct ContentView: View {
 
     private func handleContentSearchMatchSelected(_ match: ContentSearchMatch) {
         selection = [match.fileURL.path]
-        layout.showPreview = true
+        activePaneChrome.showPreview = true
         let request = ContentSearchRevealRequest(
             hostWindowID: previewHostWindowID,
             fileID: match.fileURL.path,
@@ -1335,6 +1314,7 @@ struct ContentView: View {
     @ViewBuilder
     private var explorerMainBrowserArea: some View {
         // 始终同一套 HStack + 主栏首位，避免开关双栏时拆掉主栏 FileList 再重建（可卡数百毫秒）。
+        // 每栏自带本栏 RightPanelStack；双栏不再在窗外挂一份共享右栏。
         GeometryReader { geo in
             let total = max(geo.size.width, 1)
             // 布局只占 1pt 细线，命中区溢出叠在两栏上，避免中间留空隙。
@@ -1344,9 +1324,43 @@ struct ContentView: View {
                 ? usable * CGFloat(liveDualPaneSplitRatio)
                 : total
             HStack(spacing: 0) {
-                primaryBrowserColumnChrome
-                    .frame(width: leftWidth)
-                    .frame(maxHeight: .infinity)
+                ExplorerPaneColumn(
+                    paneID: .primary,
+                    chrome: layout.primaryChrome,
+                    rightPanelMode: layout.rightPanelMode,
+                    gitStatusStore: gitStatusStore,
+                    hostWindowID: previewHostWindowID,
+                    sessionStore: sessionStore,
+                    items: items,
+                    cwd: path,
+                    sortOrder: sortOrder,
+                    showHiddenFiles: showHiddenFiles,
+                    autoCalculateDirectorySizes: shouldAutoCalculateDirectorySizes(for: path),
+                    directoryMetadataOverlay: directoryMetadataOverlay,
+                    listingToken: "\(path)|\(loadGeneration)",
+                    livePreviewPanelWidth: $livePreviewPanelWidth,
+                    minPreviewPanelWidth: minPreviewPanelWidth,
+                    minBrowserWidth: minPaneBrowserWidth,
+                    deferHeavyRightPanels: deferHeavyRightPanels,
+                    deferRightPanelForSelectionReveal: deferPrimaryRightPanelForSelectionReveal,
+                    onPreviewWidthCommitted: { width in
+                        layout.primaryChrome.previewPanelWidth = Double(width)
+                    },
+                    onNavigate: { target in
+                        activatePrimaryPane()
+                        navigateToDirectory(target)
+                    },
+                    onOpenItem: { item in
+                        activatePrimaryPane()
+                        openItem(item)
+                    },
+                    onOpenTerminalAtPath: { TerminalHelper.open(at: $0) },
+                    onRevealGitPath: revealGitPathInFileList
+                ) {
+                    primaryBrowserColumnChrome
+                }
+                .frame(width: leftWidth)
+                .frame(maxHeight: .infinity)
 
                 if isDualPaneActive {
                     DualPaneSplitDivider(
@@ -1362,9 +1376,43 @@ struct ContentView: View {
                     )
                     .dualPaneSplitDividerChrome()
 
-                    secondaryBrowserColumn
-                        .frame(maxWidth: .infinity)
-                        .frame(maxHeight: .infinity)
+                    ExplorerPaneColumn(
+                        paneID: .secondary,
+                        chrome: layout.secondaryChrome,
+                        rightPanelMode: layout.rightPanelMode,
+                        gitStatusStore: gitStatusStore,
+                        hostWindowID: previewHostWindowID,
+                        sessionStore: secondaryPane.selectionStore,
+                        items: secondaryPane.items,
+                        cwd: secondaryPane.path,
+                        sortOrder: sortOrder,
+                        showHiddenFiles: showHiddenFiles,
+                        autoCalculateDirectorySizes: shouldAutoCalculateDirectorySizes(for: secondaryPane.path),
+                        directoryMetadataOverlay: directoryMetadataOverlay,
+                        listingToken: "\(secondaryPane.path)|\(secondaryPane.loadGeneration)",
+                        livePreviewPanelWidth: $liveSecondaryPreviewPanelWidth,
+                        minPreviewPanelWidth: minPreviewPanelWidth,
+                        minBrowserWidth: minPaneBrowserWidth,
+                        deferHeavyRightPanels: deferHeavyRightPanels,
+                        deferRightPanelForSelectionReveal: deferSecondaryRightPanelForSelectionReveal,
+                        onPreviewWidthCommitted: { width in
+                            layout.secondaryChrome.previewPanelWidth = Double(width)
+                        },
+                        onNavigate: { target in
+                            activePaneID = .secondary
+                            secondaryPane.navigateToDirectory(target)
+                            secondaryPane.loadItems(showHiddenFiles: showHiddenFiles)
+                        },
+                        onOpenItem: { item in
+                            openItemInSecondaryPane(item, openInDetachedPreview: false)
+                        },
+                        onOpenTerminalAtPath: { TerminalHelper.open(at: $0) },
+                        onRevealGitPath: revealGitPathInFileList
+                    ) {
+                        secondaryBrowserColumn
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(maxHeight: .infinity)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
@@ -1379,6 +1427,10 @@ struct ContentView: View {
             isEnabled: isDualPaneActive && !isAnyTextFieldEditing,
             onToggle: toggleActivePane
         ))
+    }
+
+    private var activePaneChrome: ExplorerPaneChromeState {
+        layout.chrome(for: isSecondaryPaneActive ? .secondary : .primary)
     }
 
     private var primaryBrowserColumnChrome: some View {
@@ -1400,12 +1452,12 @@ struct ContentView: View {
             isActive: activePaneID == .secondary,
             hostWindow: hostWindow,
             showHiddenFiles: showHiddenFiles,
-            showPreview: $layout.showPreview,
+            showPreview: layout.secondaryChrome.showPreviewBinding,
             viewMode: fileListViewMode,
             thumbnailCellSize: thumbnailCellSize,
             useIconPreview: useIconPreview,
             hoverPreviewEnabled: hoverPreviewEnabled,
-            rightPanelPreviewVisible: layout.showPreview,
+            rightPanelPreviewVisible: layout.secondaryChrome.showPreview,
             rightPanelPreviewURL: nil,
             directoryMetadataOverlay: directoryMetadataOverlay,
             contextActions: secondaryFileContextActions,
@@ -1463,7 +1515,7 @@ struct ContentView: View {
 
                 GitPathBarChip(
                     gitStatusStore: gitStatusStore,
-                    showGit: $layout.showGit,
+                    showGit: layout.primaryChrome.showGitBinding,
                     cwd: path
                 )
             }
@@ -1514,7 +1566,7 @@ struct ContentView: View {
                             handleContentSearchMatchOpen(match)
                         },
                         onShowPreview: {
-                            layout.showPreview = true
+                            activePaneChrome.showPreview = true
                         },
                         onDismiss: dismissContentSearch
                     )
@@ -1529,15 +1581,15 @@ struct ContentView: View {
         .focusedValue(
             \.windowLayoutCommands,
             WindowLayoutCommands(
-                showPreview: layout.showPreview,
-                showSnippets: layout.showSnippets,
-                showGit: layout.showGit,
+                showPreview: activePaneChrome.showPreview,
+                showSnippets: activePaneChrome.showSnippets,
+                showGit: activePaneChrome.showGit,
                 isOutputPanelVisible: layout.isOutputPanelVisible,
                 toggleLeftPanel: { layout.toggleLeftPanelVisibility() },
-                toggleRightPanel: { layout.toggleRightPanel() },
+                toggleRightPanel: { layout.toggleRightPanel(for: activePaneID) },
                 togglePreview: { togglePreviewPanel() },
                 toggleSnippets: { toggleSnippetsPanel() },
-                toggleGit: { layout.toggleGitPanel() },
+                toggleGit: { layout.toggleGitPanel(for: activePaneID) },
                 toggleOutputPanel: { layout.toggleOutputPanel() }
             )
         )
@@ -1793,8 +1845,13 @@ struct ContentView: View {
     }
 
     private func togglePreviewPanel() {
-        let visible = !layout.showPreview
-        let applied = layout.setPreviewVisible(visible, hasSelection: hasRealSelection)
+        let chrome = activePaneChrome
+        let visible = !chrome.showPreview
+        let applied = chrome.setPreviewVisible(
+            visible,
+            hasSelection: hasRealSelection,
+            rightPanelMode: layout.rightPanelMode
+        )
         if !applied && visible {
             showTransientNotice(L10n.Settings.General.rightPanelAutoHiddenNotice)
         }
@@ -1802,28 +1859,72 @@ struct ContentView: View {
 
     /// auto 模式首次因选中弹出右栏时：先占位宽度，让列表选中高亮先上屏，再挂预览/片段/Git。
     private func scheduleDeferredRightPanelRevealIfNeeded() {
-        let visible = layout.isRightPanelEffectivelyVisible(hasSelection: hasRealSelection)
-        let newlyVisible = visible && !lastRightPanelEffectivelyVisible
-        lastRightPanelEffectivelyVisible = visible
+        scheduleDeferredRightPanelReveal(
+            paneID: .primary,
+            hasSelection: sessionStore.hasRealSelection(in: items),
+            lastVisible: &lastPrimaryRightPanelEffectivelyVisible,
+            deferFlag: &deferPrimaryRightPanelForSelectionReveal
+        )
+        if isDualPaneActive {
+            scheduleDeferredRightPanelReveal(
+                paneID: .secondary,
+                hasSelection: secondaryPane.hasRealSelection,
+                lastVisible: &lastSecondaryRightPanelEffectivelyVisible,
+                deferFlag: &deferSecondaryRightPanelForSelectionReveal
+            )
+        }
+    }
+
+    private func scheduleDeferredRightPanelReveal(
+        paneID: ExplorerPaneID,
+        hasSelection: Bool,
+        lastVisible: inout Bool,
+        deferFlag: inout Bool
+    ) {
+        let chrome = layout.chrome(for: paneID)
+        let visible = chrome.isRightPanelEffectivelyVisible(
+            hasSelection: hasSelection,
+            rightPanelMode: layout.rightPanelMode
+        )
+        let newlyVisible = visible && !lastVisible
+        lastVisible = visible
         guard newlyVisible, !deferHeavyRightPanels else {
             if !visible {
-                deferRightPanelForSelectionReveal = false
+                deferFlag = false
             }
             return
         }
-        deferRightPanelForSelectionReveal = true
+        deferFlag = true
+        let mode = layout.rightPanelMode
         DispatchQueue.main.async {
-            guard layout.isRightPanelEffectivelyVisible(hasSelection: hasRealSelection) else {
-                deferRightPanelForSelectionReveal = false
-                return
+            let stillVisible = self.layout.chrome(for: paneID).isRightPanelEffectivelyVisible(
+                hasSelection: paneID == .secondary
+                    ? self.secondaryPane.hasRealSelection
+                    : self.sessionStore.hasRealSelection(in: self.items),
+                rightPanelMode: mode
+            )
+            if paneID == .secondary {
+                self.deferSecondaryRightPanelForSelectionReveal = false
+                if !stillVisible {
+                    self.lastSecondaryRightPanelEffectivelyVisible = false
+                }
+            } else {
+                self.deferPrimaryRightPanelForSelectionReveal = false
+                if !stillVisible {
+                    self.lastPrimaryRightPanelEffectivelyVisible = false
+                }
             }
-            deferRightPanelForSelectionReveal = false
         }
     }
 
     private func toggleSnippetsPanel() {
-        let visible = !layout.showSnippets
-        let applied = layout.setSnippetsVisible(visible, hasSelection: hasRealSelection)
+        let chrome = activePaneChrome
+        let visible = !chrome.showSnippets
+        let applied = chrome.setSnippetsVisible(
+            visible,
+            hasSelection: hasRealSelection,
+            rightPanelMode: layout.rightPanelMode
+        )
         if !applied && visible {
             showTransientNotice(L10n.Settings.General.rightPanelAutoHiddenNotice)
         }
@@ -1832,6 +1933,7 @@ struct ContentView: View {
     private var toolbarEnvironment: ExplorerToolbarEnvironment {
         ExplorerToolbarEnvironment(
             layout: layout,
+            activeChrome: activePaneChrome,
             showHiddenFiles: showHiddenFiles,
             sortOrder: sortOrder,
             autoCalculateDirectorySizes: autoCalculateDirectorySizes,
@@ -1860,7 +1962,11 @@ struct ContentView: View {
             editOpenApp: editToolbarOpenApp,
             performOpenShortcut: performToolbarOpenShortcut,
             toggleOperationRecording: toggleOperationRecording,
-            toggleDualPane: toggleDualPane
+            toggleDualPane: toggleDualPane,
+            toggleActiveRightPanel: { layout.toggleRightPanel(for: activePaneID) },
+            toggleActivePreview: { togglePreviewPanel() },
+            toggleActiveSnippets: { toggleSnippetsPanel() },
+            toggleActiveGit: { layout.toggleGitPanel(for: activePaneID) }
         )
     }
 
@@ -1934,44 +2040,6 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
-    private func explorerRightPanelColumn(
-        maxPreviewWidth: CGFloat,
-        selection: Binding<Set<FileItem.ID>>,
-        hasSelection: Bool
-    ) -> some View {
-        HorizontalResizeDivider(
-            trailingWidth: $livePreviewPanelWidth,
-            minTrailingWidth: minPreviewPanelWidth,
-            maxTrailingWidth: maxPreviewWidth,
-            onDragEnded: {
-                layout.previewPanelWidth = Double(livePreviewPanelWidth)
-            }
-        )
-        .horizontalResizeDividerChrome()
-
-        RightPanelStackView(
-            layout: layout,
-            gitStatusStore: gitStatusStore,
-            hostWindowID: previewHostWindowID,
-            selection: selection,
-            items: activeBrowseItems,
-            hasSelection: hasSelection,
-            cwd: activeBrowsePath,
-            sortOrder: sortOrder,
-            showHiddenFiles: showHiddenFiles,
-            autoCalculateDirectorySizes: shouldAutoCalculateDirectorySizes(for: activeBrowsePath),
-            directoryMetadataOverlay: directoryMetadataOverlay,
-            panelWidth: livePreviewPanelWidth,
-            onNavigate: { navigateToDirectory($0) },
-            onOpenItem: { openItemInActivePane($0) },
-            onOpenTerminalAtPath: { TerminalHelper.open(at: $0) },
-            onRevealGitPath: revealGitPathInFileList
-        )
-        .frame(width: livePreviewPanelWidth)
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-    
     private var explorerFileListSection: some View {
         // 闭包读写 store：点选不重建 FileListView / makeListRows。
         // 双栏下 AppKit 列表点击不会冒泡到 SwiftUI onTapGesture，须在选中/打开时显式激活主栏，
@@ -1984,7 +2052,7 @@ struct ContentView: View {
                 activatePrimaryPane()
                 sessionStore.commitSelection(newValue)
             },
-            showPreview: $layout.showPreview,
+            showPreview: layout.primaryChrome.showPreviewBinding,
             searchText: searchText,
             isContentSearchActive: isContentSearchActive,
             quickSearchText: $quickSearchText,
@@ -2001,8 +2069,8 @@ struct ContentView: View {
             preferWorkspaceIconsInThumbnail: isNetworkVolume,
             isLoading: isLoading,
             hoverPreviewEnabled: hoverPreviewEnabled,
-            // 悬停与右栏协调：用 layout 开关近似，避免 body 读 selection。
-            rightPanelPreviewVisible: layout.showPreview,
+            // 悬停与右栏协调：用本栏开关近似，避免 body 读 selection。
+            rightPanelPreviewVisible: layout.primaryChrome.showPreview,
             rightPanelPreviewURL: nil,
             onThumbnailCellSizeChange: { layout.thumbnailCellSizeValue = $0 },
             onItemOpen: { item, openInDetachedPreview in
@@ -2569,19 +2637,66 @@ struct ContentView: View {
         updateGitWorkspaceFSEventsMonitoring()
     }
     
+    private var isAnyGitPanelEffectivelyVisible: Bool {
+        let primaryVisible = layout.primaryChrome.isRightPanelEffectivelyVisible(
+            hasSelection: sessionStore.hasRealSelection(in: items),
+            rightPanelMode: layout.rightPanelMode
+        ) && layout.primaryChrome.showGit
+        if !isDualPaneActive {
+            return primaryVisible
+        }
+        let secondaryVisible = layout.secondaryChrome.isRightPanelEffectivelyVisible(
+            hasSelection: secondaryPane.hasRealSelection,
+            rightPanelMode: layout.rightPanelMode
+        ) && layout.secondaryChrome.showGit
+        return primaryVisible || secondaryVisible
+    }
+
     private func scheduleGitRefreshIfPanelVisible(cwd: String) {
         guard isActiveExplorerTab else { return }
-        guard layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit else { return }
+        guard shouldRefreshGit(for: cwd) else { return }
         gitStatusStore.scheduleRefresh(cwd: cwd)
+    }
+
+    private func scheduleGitRefreshForVisiblePanes() {
+        guard isActiveExplorerTab else { return }
+        if shouldRefreshGit(for: path) {
+            gitStatusStore.scheduleRefresh(cwd: path)
+        }
+        if isDualPaneActive, shouldRefreshGit(for: secondaryPane.path) {
+            gitStatusStore.scheduleRefresh(cwd: secondaryPane.path)
+        }
+    }
+
+    /// 仅当某栏 Git 面板对指定 cwd 真正可见时才刷新；同 cwd 由 store 去重。
+    private func shouldRefreshGit(for cwd: String) -> Bool {
+        let primaryMatch = ExternalSelectionPathMatcher.standardizedPath(path) ==
+            ExternalSelectionPathMatcher.standardizedPath(cwd)
+        if primaryMatch,
+           layout.primaryChrome.effectiveRightPanelVisibility(
+            hasSelection: sessionStore.hasRealSelection(in: items),
+            rightPanelMode: layout.rightPanelMode
+           ).showGit {
+            return true
+        }
+        guard isDualPaneActive else { return false }
+        let secondaryMatch = ExternalSelectionPathMatcher.standardizedPath(secondaryPane.path) ==
+            ExternalSelectionPathMatcher.standardizedPath(cwd)
+        return secondaryMatch
+            && layout.secondaryChrome.effectiveRightPanelVisibility(
+                hasSelection: secondaryPane.hasRealSelection,
+                rightPanelMode: layout.rightPanelMode
+            ).showGit
     }
 
     private func updateGitWorkspaceFSEventsMonitoring(for directoryPath: String? = nil) {
         guard ownsSharedDirectorySession else { return }
-        guard layout.effectiveRightPanelVisibility(hasSelection: hasRealSelection).showGit else {
+        guard isAnyGitPanelEffectivelyVisible else {
             GitWorkspaceFSEventsMonitor.shared.stop()
             return
         }
-        let directoryPath = directoryPath ?? path
+        let directoryPath = directoryPath
+            ?? (isSecondaryPaneActive ? secondaryPane.path : path)
         guard !TrashLoader.isTrashPath(directoryPath) else {
             GitWorkspaceFSEventsMonitor.shared.stop()
             return
@@ -2746,7 +2861,7 @@ struct ContentView: View {
         if item.isDirectory {
             path = item.url.path
             selection = []
-            layout.showPreview = true
+            activePaneChrome.showPreview = true
             return
         }
         if ArchiveOperations.isArchive(item),
@@ -2764,7 +2879,7 @@ struct ContentView: View {
             return
         }
         selection = [item.id]
-        layout.showPreview = true
+        activePaneChrome.showPreview = true
     }
 
     private func openItemInDetachedPreview(_ item: FileItem) {
@@ -2798,7 +2913,7 @@ struct ContentView: View {
                 directoryItems: items,
                 sortOrder: sortOrder,
                 showHiddenFiles: showHiddenFiles,
-                showPreviewPanel: layout.showPreview,
+                showPreviewPanel: layout.primaryChrome.showPreview,
                 selectionContainsFile: { selection.contains($0) },
                 openWindow: openWindow,
                 detachCoordinator: detachCoordinator
@@ -3342,6 +3457,10 @@ struct ContentView: View {
         DispatchQueue.main.async {
             self.secondaryFSEventsBridge.stop()
             self.secondaryPane.releaseResources()
+            PreviewSessionStore.shared.removeInlineSessions(
+                forHostWindowID: self.previewHostWindowID,
+                paneID: .secondary
+            )
             if secondaryWasActive {
                 self.loadItems(clearingSelection: false, showsLoadingIndicator: false)
             }
@@ -3405,7 +3524,7 @@ struct ContentView: View {
                     directoryItems: secondaryPane.items,
                     sortOrder: sortOrder,
                     showHiddenFiles: showHiddenFiles,
-                    showPreviewPanel: layout.showPreview,
+                    showPreviewPanel: layout.secondaryChrome.showPreview,
                     selectionContainsFile: { secondaryPane.selection.contains($0) },
                     openWindow: openWindow,
                     detachCoordinator: detachCoordinator
@@ -3703,7 +3822,7 @@ private struct LeadingResizeDivider: NSViewRepresentable {
         nsView.onDragEnded = onDragEnded
     }
 }
-private struct HorizontalResizeDivider: NSViewRepresentable {
+struct HorizontalResizeDivider: NSViewRepresentable {
     @Binding var trailingWidth: CGFloat
     let minTrailingWidth: CGFloat
     let maxTrailingWidth: CGFloat
@@ -3748,13 +3867,13 @@ private struct HorizontalResizeDivider: NSViewRepresentable {
 }
 
 /// 水平分隔条：布局只占 `visualWidth`，命中区 `hitWidth` 居中溢出并压在邻面板之上。
-private enum HorizontalResizeDividerMetrics {
+enum HorizontalResizeDividerMetrics {
     static let visualWidth: CGFloat = PanelResizeHandleMetrics.visualExtent
     static let hitWidth: CGFloat = PanelResizeHandleMetrics.hitExtent
     static let hoverThickness: CGFloat = PanelResizeHandleMetrics.hoverThickness
 }
 
-private extension View {
+extension View {
     func horizontalResizeDividerChrome() -> some View {
         frame(width: HorizontalResizeDividerMetrics.hitWidth)
             .padding(
@@ -3771,7 +3890,7 @@ private extension View {
     }
 }
 
-private final class ResizeDividerNSView: NSView {
+final class ResizeDividerNSView: NSView {
     var onResize: ((CGFloat) -> Void)?
     var onDragEnded: (() -> Void)?
     private var lastMouseX: CGFloat?

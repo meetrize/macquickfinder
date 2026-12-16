@@ -49,9 +49,11 @@ final class PreviewSessionStore: ObservableObject {
     }
 
     /// 侧栏关闭预览等场景：仅移除仍挂载在内联面板的会话，保留已分离窗口会话。
-    func removeInlineSessions(forHostWindowID hostWindowID: UUID) {
+    func removeInlineSessions(forHostWindowID hostWindowID: UUID, paneID: ExplorerPaneID? = nil) {
         let ids = sessions.values.filter {
-            $0.hostWindowID == hostWindowID && !$0.location.isDetached
+            $0.hostWindowID == hostWindowID
+                && !$0.location.isDetached
+                && (paneID == nil || $0.paneID == paneID)
         }.map(\.id)
         ids.forEach { remove($0) }
     }
@@ -79,6 +81,17 @@ final class PreviewSessionStore: ObservableObject {
         }
     }
 
+    func existingInlineSession(hostWindowID: UUID, paneID: ExplorerPaneID, fileID: FileItem.ID) -> PreviewSession? {
+        sessions.values.first { session in
+            session.hostWindowID == hostWindowID
+                && session.paneID == paneID
+                && session.file.id == fileID
+                && session.folderInlineChild == nil
+                && !session.location.isDetached
+        }
+    }
+
+    /// 未指定栏：任意内联会话（分离预览等场景优先命中当前文件）。
     func existingInlineSession(hostWindowID: UUID, fileID: FileItem.ID) -> PreviewSession? {
         sessions.values.first { session in
             session.hostWindowID == hostWindowID
@@ -88,24 +101,37 @@ final class PreviewSessionStore: ObservableObject {
         }
     }
 
-    /// 任意内联会话（按窗口），供选中切换时复用，避免 `.id(file)` 拆建。
-    func existingInlineSession(hostWindowID: UUID) -> PreviewSession? {
+    /// 按 (窗口, 栏) 复用内联会话，避免 `.id(file)` 拆建，并支持双栏并存。
+    func existingInlineSession(hostWindowID: UUID, paneID: ExplorerPaneID) -> PreviewSession? {
         sessions.values.first { session in
-            session.hostWindowID == hostWindowID && !session.location.isDetached
+            session.hostWindowID == hostWindowID
+                && session.paneID == paneID
+                && !session.location.isDetached
         }
     }
 
-    func existingInlineSession(hostWindowID: UUID, browseTargetID: FileItem.ID) -> PreviewSession? {
+    /// 兼容旧调用：未指定栏时取 primary。
+    func existingInlineSession(hostWindowID: UUID) -> PreviewSession? {
+        existingInlineSession(hostWindowID: hostWindowID, paneID: .primary)
+    }
+
+    func existingInlineSession(hostWindowID: UUID, paneID: ExplorerPaneID, browseTargetID: FileItem.ID) -> PreviewSession? {
         sessions.values.first { session in
             session.hostWindowID == hostWindowID
+                && session.paneID == paneID
                 && session.browseTarget.id == browseTargetID
                 && !session.location.isDetached
         }
     }
 
-    func inlineSessionWithUnsavedTextEdits(hostWindowID: UUID) -> PreviewSession? {
+    func existingInlineSession(hostWindowID: UUID, browseTargetID: FileItem.ID) -> PreviewSession? {
+        existingInlineSession(hostWindowID: hostWindowID, paneID: .primary, browseTargetID: browseTargetID)
+    }
+
+    func inlineSessionWithUnsavedTextEdits(hostWindowID: UUID, paneID: ExplorerPaneID? = nil) -> PreviewSession? {
         sessions.values.first { session in
             session.hostWindowID == hostWindowID
+                && (paneID == nil || session.paneID == paneID)
                 && !session.location.isDetached
                 && session.text.isEditing
                 && session.text.hasUnsavedChanges

@@ -3,6 +3,8 @@ import SwiftUI
 
 struct ExplorerToolbarEnvironment {
     var layout: ExplorerWindowLayoutState
+    /// 工具栏预览/片段/Git 勾选态与切换目标：当前活动栏 chrome。
+    var activeChrome: ExplorerPaneChromeState
     var showHiddenFiles: Bool
     var sortOrder: SortOrder
     var autoCalculateDirectorySizes: Bool
@@ -30,6 +32,10 @@ struct ExplorerToolbarEnvironment {
     var performOpenShortcut: (CustomOpenShortcutAction) -> Void
     var toggleOperationRecording: () -> Void
     var toggleDualPane: () -> Void
+    var toggleActiveRightPanel: () -> Void
+    var toggleActivePreview: () -> Void
+    var toggleActiveSnippets: () -> Void
+    var toggleActiveGit: () -> Void
 
     func withCustomizing(_ value: Bool) -> ExplorerToolbarEnvironment {
         var copy = self
@@ -47,15 +53,15 @@ enum ToolbarBuiltinDispatcher {
         case .leftPanel:
             environment.toggleLeftPanelVisibility()
         case .rightPanel:
-            environment.layout.toggleRightPanel()
+            environment.toggleActiveRightPanel()
         case .newWindow:
             environment.openNewWindow()
         case .preview:
-            environment.layout.showPreview.toggle()
+            environment.toggleActivePreview()
         case .snippets:
-            environment.layout.showSnippets.toggle()
+            environment.toggleActiveSnippets()
         case .git:
-            environment.layout.toggleGitPanel()
+            environment.toggleActiveGit()
         case .recordOperations:
             environment.toggleOperationRecording()
         case .outputPanel:

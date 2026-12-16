@@ -1,3 +1,4 @@
+import FileList
 import XCTest
 @testable import Explorer
 
@@ -201,11 +202,15 @@ final class PreviewBrowserContextTests: XCTestCase {
             name: hidden.name,
             isDirectory: false,
             modificationDate: hidden.modificationDate,
+            creationDate: hidden.creationDate,
             size: hidden.size,
             isHidden: true,
             fileType: hidden.fileType,
             sizeDisplay: hidden.sizeDisplay,
-            dateDisplay: hidden.dateDisplay
+            dateDisplay: hidden.dateDisplay,
+            creationDateDisplay: hidden.creationDateDisplay,
+            finderComment: hidden.finderComment,
+            tags: hidden.tags
         )
         let visible = makeFileItem(id: "v", name: "visible.png")
 

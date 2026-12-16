@@ -4,8 +4,9 @@ import XCTest
 @MainActor
 final class DualPaneLayoutStateTests: XCTestCase {
     func testDualPanePreferencesRoundTrip() {
-        let defaults = UserDefaults(suiteName: "DualPaneLayoutStateTests.\(UUID().uuidString)")!
-        defer { defaults.removePersistentDomain(forName: defaults.suiteName!) }
+        let suiteName = "DualPaneLayoutStateTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let layout = ExplorerWindowLayoutState(defaults: defaults)
         XCTAssertFalse(layout.isDualPaneEnabled)
@@ -22,8 +23,9 @@ final class DualPaneLayoutStateTests: XCTestCase {
     }
 
     func testEqualizeDualPaneSplit() {
-        let defaults = UserDefaults(suiteName: "DualPaneEqualize.\(UUID().uuidString)")!
-        defer { defaults.removePersistentDomain(forName: defaults.suiteName!) }
+        let suiteName = "DualPaneEqualize.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
         let layout = ExplorerWindowLayoutState(defaults: defaults)
         layout.dualPaneSplitRatio = 0.7
         layout.equalizeDualPaneSplit()

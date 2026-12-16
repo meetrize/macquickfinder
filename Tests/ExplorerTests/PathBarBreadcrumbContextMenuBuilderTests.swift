@@ -1,6 +1,7 @@
 import XCTest
 @testable import Explorer
 
+@MainActor
 final class PathBarBreadcrumbContextMenuBuilderTests: XCTestCase {
     func testItemOrderOpenFirstWithClipboard() {
         let snapshot = PathBarBreadcrumbContextMenuBuilder.Snapshot(

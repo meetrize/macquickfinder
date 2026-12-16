@@ -26,14 +26,15 @@ final class PreviewLoadPayloadTests: XCTestCase {
         )
     }
 
-    func testApplyUnavailableClearsBinaryContentAndMarksLoaded() {
+    func testApplyUnavailableClearsBinaryContentAndMarksLoaded() async {
         let session = makeSession()
         session.content.textContent = "stale"
         session.content.archiveEntries = [
             ArchiveEntryPreview(path: "a.txt", isDirectory: false, size: 1)
         ]
 
-        XCTAssertTrue(session.applyLoadPayload(.unavailable, expectedItemID: "file-a"))
+        let applied = await session.applyLoadPayload(.unavailable, expectedItemID: "file-a")
+        XCTAssertTrue(applied)
 
         XCTAssertNil(session.content.image)
         XCTAssertNil(session.content.pdfDocument)
@@ -47,9 +48,10 @@ final class PreviewLoadPayloadTests: XCTestCase {
         }
     }
 
-    func testApplyFailureSetsErrorPhase() {
+    func testApplyFailureSetsErrorPhase() async {
         let session = makeSession()
-        XCTAssertTrue(session.applyLoadPayload(.failure("boom"), expectedItemID: "file-a"))
+        let applied = await session.applyLoadPayload(.failure("boom"), expectedItemID: "file-a")
+        XCTAssertTrue(applied)
         if case .failed("boom") = session.content.loadPhase {
             // expected
         } else {
@@ -57,9 +59,10 @@ final class PreviewLoadPayloadTests: XCTestCase {
         }
     }
 
-    func testApplyRejectsStaleItemID() {
+    func testApplyRejectsStaleItemID() async {
         let session = makeSession()
-        XCTAssertFalse(session.applyLoadPayload(.text("hello"), expectedItemID: "other-id"))
+        let applied = await session.applyLoadPayload(.text("hello"), expectedItemID: "other-id")
+        XCTAssertFalse(applied)
         XCTAssertTrue(session.content.textContent.isEmpty)
     }
 }

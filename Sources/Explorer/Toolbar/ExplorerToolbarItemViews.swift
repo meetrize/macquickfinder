@@ -130,7 +130,7 @@ struct ExplorerToolbarItemView: View {
                 let previewButton = Button {
                     ToolbarBuiltinDispatcher.perform(.preview, environment: environment)
                 } label: {
-                    PreviewToolbarIcon(isActive: environment.layout.showPreview)
+                    PreviewToolbarIcon(isActive: environment.activeChrome.showPreview)
                 }
                 .buttonStyle(ExplorerToolbarPlainButtonStyle())
                 .disabled(isBuiltinDisabled(.preview))
@@ -327,11 +327,11 @@ struct ExplorerToolbarItemView: View {
         case .newWindow:
             return L10n.Toolbar.newWindow
         case .preview:
-            return environment.layout.showPreview ? L10n.Menu.hidePreview : L10n.Menu.showPreview
+            return environment.activeChrome.showPreview ? L10n.Menu.hidePreview : L10n.Menu.showPreview
         case .snippets:
-            return environment.layout.showSnippets ? L10n.Menu.hideSnippets : L10n.Menu.showSnippets
+            return environment.activeChrome.showSnippets ? L10n.Menu.hideSnippets : L10n.Menu.showSnippets
         case .git:
-            return environment.layout.showGit ? L10n.Menu.hideGit : L10n.Menu.showGit
+            return environment.activeChrome.showGit ? L10n.Menu.hideGit : L10n.Menu.showGit
         case .recordOperations:
             return environment.isOperationRecording
                 ? L10n.Toolbar.recordOperationsActive
@@ -408,11 +408,11 @@ extension ToolbarBuiltinID {
         case .newWindow:
             return .appWindow
         case .preview:
-            return .fileImage(isActive: environment.layout.showPreview)
+            return .fileImage(isActive: environment.activeChrome.showPreview)
         case .snippets:
-            return .braces(isActive: environment.layout.showSnippets)
+            return .braces(isActive: environment.activeChrome.showSnippets)
         case .git:
-            return .gitBranch(isActive: environment.layout.showGit)
+            return .gitBranch(isActive: environment.activeChrome.showGit)
         case .recordOperations:
             return .record(isRecording: environment.isOperationRecording)
         case .outputPanel:
@@ -446,7 +446,7 @@ extension ToolbarBuiltinID {
         case .newWindow:
             SFSymbolToolbarIcon(systemName: "rectangle.on.rectangle")
         case .preview:
-            PreviewToolbarIcon(isActive: environment.layout.showPreview)
+            PreviewToolbarIcon(isActive: environment.activeChrome.showPreview)
         case .recordOperations:
             RecordOperationsToolbarIcon(isRecording: environment.isOperationRecording)
         case .outputPanel:

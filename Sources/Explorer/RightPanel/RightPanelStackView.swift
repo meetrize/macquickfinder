@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct RightPanelStackView: View {
-    @ObservedObject var layout: ExplorerWindowLayoutState
+    @ObservedObject var chrome: ExplorerPaneChromeState
+    let rightPanelMode: RightPanelMode
     @ObservedObject var gitStatusStore: GitStatusStore
 
     let hostWindowID: UUID
+    let paneID: ExplorerPaneID
     @Binding var selection: Set<FileItem.ID>
     let items: [FileItem]
     /// 是否有真实选中（排除 `..` 虚拟项）；auto 模式无选中时整列隐藏。
@@ -24,19 +26,22 @@ struct RightPanelStackView: View {
     @State private var dragSnippetsHeight: CGFloat?
 
     private var previewMinHeight: CGFloat {
-        layout.isPreviewContentCollapsed ? PanelTopBarMetrics.collapsedChromeHeight : 80
+        chrome.isPreviewContentCollapsed ? PanelTopBarMetrics.collapsedChromeHeight : 80
     }
 
     private var snippetsMinHeight: CGFloat {
-        layout.isSnippetsContentCollapsed ? PanelTopBarMetrics.collapsedChromeHeight : 80
+        chrome.isSnippetsContentCollapsed ? PanelTopBarMetrics.collapsedChromeHeight : 80
     }
 
     private var gitMinHeight: CGFloat {
-        layout.isGitContentCollapsed ? PanelTopBarMetrics.collapsedChromeHeight : GitPanelMetrics.minHeight
+        chrome.isGitContentCollapsed ? PanelTopBarMetrics.collapsedChromeHeight : GitPanelMetrics.minHeight
     }
 
     var body: some View {
-        let effective = layout.effectiveRightPanelVisibility(hasSelection: hasSelection)
+        let effective = chrome.effectiveRightPanelVisibility(
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
         GeometryReader { geo in
             let totalHeight = geo.size.height
             let layoutInput = heightInput(totalHeight: totalHeight)
@@ -89,8 +94,9 @@ struct RightPanelStackView: View {
                 if effective.showPreview {
                     FilePreviewView(
                         hostWindowID: hostWindowID,
-                        showPreview: $layout.showPreview,
-                        layout: layout,
+                        paneID: paneID,
+                        showPreview: $chrome.showPreview,
+                        chrome: chrome,
                         selection: $selection,
                         items: items,
                         directoryPath: cwd,
@@ -119,7 +125,7 @@ struct RightPanelStackView: View {
                                 dragPreviewHeight = nil
                                 return
                             }
-                            layout.previewSnippetsSplitRatio = Double(finalHeight / upperHeight)
+                            chrome.previewSnippetsSplitRatio = Double(finalHeight / upperHeight)
                             dragPreviewHeight = nil
                         }
                     )
@@ -128,8 +134,8 @@ struct RightPanelStackView: View {
 
                 if effective.showSnippets {
                     SnippetsPanelView(
-                        showSnippets: $layout.showSnippets,
-                        layout: layout,
+                        showSnippets: $chrome.showSnippets,
+                        chrome: chrome,
                         selection: selection,
                         items: items,
                         cwd: cwd,
@@ -152,7 +158,7 @@ struct RightPanelStackView: View {
                             let newGitHeight = stableLowerStackHeight
                                 - finalSnippetsHeight
                                 - dividerThickness
-                            layout.setGitPanelHeight(newGitHeight)
+                            chrome.setGitPanelHeight(newGitHeight)
                             dragSnippetsHeight = nil
                         }
                     )
@@ -170,7 +176,7 @@ struct RightPanelStackView: View {
                             let newGitHeight = previewGitRegionHeight
                                 - finalPreviewHeight
                                 - dividerThickness
-                            layout.setGitPanelHeight(newGitHeight)
+                            chrome.setGitPanelHeight(newGitHeight)
                             dragPreviewHeight = nil
                         }
                     )
@@ -179,8 +185,8 @@ struct RightPanelStackView: View {
 
                 if effective.showGit {
                     GitPanelView(
-                        showGit: $layout.showGit,
-                        layout: layout,
+                        showGit: $chrome.showGit,
+                        chrome: chrome,
                         gitStatusStore: gitStatusStore,
                         selection: selection,
                         items: items,
@@ -198,9 +204,12 @@ struct RightPanelStackView: View {
             .animation(nil, value: effectivePreviewHeight)
             .animation(nil, value: effectiveSnippetsHeight)
             .animation(nil, value: effectiveGitHeight)
-            .onChange(of: layout.showPreview) { isVisible in
+            .onChange(of: chrome.showPreview) { isVisible in
                 if !isVisible {
-                    PreviewSessionStore.shared.removeInlineSessions(forHostWindowID: hostWindowID)
+                    PreviewSessionStore.shared.removeInlineSessions(
+                        forHostWindowID: hostWindowID,
+                        paneID: paneID
+                    )
                 }
             }
         }
@@ -210,16 +219,20 @@ struct RightPanelStackView: View {
         totalHeight: CGFloat,
         dragPreviewHeight: CGFloat? = nil
     ) -> RightPanelHeightCalculator.Input {
-        RightPanelHeightCalculator.Input(
+        let effective = chrome.effectiveRightPanelVisibility(
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
+        return RightPanelHeightCalculator.Input(
             totalHeight: totalHeight,
-            showPreview: layout.effectiveRightPanelVisibility(hasSelection: hasSelection).showPreview,
-            showSnippets: layout.effectiveRightPanelVisibility(hasSelection: hasSelection).showSnippets,
-            showGit: layout.effectiveRightPanelVisibility(hasSelection: hasSelection).showGit,
-            isPreviewContentCollapsed: layout.isPreviewContentCollapsed,
-            isSnippetsContentCollapsed: layout.isSnippetsContentCollapsed,
-            isGitContentCollapsed: layout.isGitContentCollapsed,
-            previewSnippetsSplitRatio: layout.previewSnippetsSplitRatio,
-            gitPanelHeight: layout.gitPanelHeightValue,
+            showPreview: effective.showPreview,
+            showSnippets: effective.showSnippets,
+            showGit: effective.showGit,
+            isPreviewContentCollapsed: chrome.isPreviewContentCollapsed,
+            isSnippetsContentCollapsed: chrome.isSnippetsContentCollapsed,
+            isGitContentCollapsed: chrome.isGitContentCollapsed,
+            previewSnippetsSplitRatio: chrome.previewSnippetsSplitRatio,
+            gitPanelHeight: chrome.gitPanelHeightValue,
             dragPreviewHeight: dragPreviewHeight ?? self.dragPreviewHeight,
             dividerHeight: VerticalResizeDividerMetrics.visualHeight,
             previewMinHeight: previewMinHeight,

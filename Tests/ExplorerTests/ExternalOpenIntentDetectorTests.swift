@@ -103,7 +103,7 @@ final class ExternalOpenRouterTests: XCTestCase {
     )
   }
 
-  func testDefaultFileViewerTreatsIncomingOpenAsReveal() {
+  func testDefaultFileViewerTreatsIncomingOpenAsReveal() throws {
     // 当 MeoFind 是 NSFileViewer 时，微信/open -R 的普通 odoc 应视为 Reveal，不走预览。
     // 此处用显式 nil intent + 探测器无法读到 srev 的场景：依赖 shouldTreat 启发式。
     // 若当前进程不是默认文件管理器，跳过（CI/本地未设置 NSFileViewer 时）。
