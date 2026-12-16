@@ -74,6 +74,20 @@ extension FileListTableController {
         }
     }
 
+    /// 拖放命中行：右侧 padding / 数据列以右空白区视为当前目录，不按纵向吸附到某一行。
+    func dropHitRowIndex(at point: NSPoint, in tableView: NSTableView) -> Int? {
+        let hitRow = tableView.row(at: point)
+        let hitRowIndex = hitRow >= 0 ? hitRow : nil
+        let trailingX = dataColumnsTrailingX(in: tableView)
+        let inTrailingBlank =
+            point.x >= trailingX
+            || isBlankPaddingPoint(point, in: tableView)
+        return FileListDropTargetResolver.effectiveRowIndex(
+            hitRowIndex: hitRowIndex,
+            isInTrailingBlankArea: inTrailingBlank
+        )
+    }
+
     func handleDraggingUpdated(_ draggingInfo: NSDraggingInfo) -> NSDragOperation {
         guard let tableView else {
             clearAllDropHighlights()
@@ -81,8 +95,7 @@ extension FileListTableController {
         }
 
         let point = tableView.convert(draggingInfo.draggingLocation, from: nil)
-        let row = tableView.row(at: point)
-        let rowIndex = row >= 0 ? row : nil
+        let rowIndex = dropHitRowIndex(at: point, in: tableView)
 
         guard let evaluation = FileListDragDropSupport.evaluateDrop(
             displayRows: displayRows,
@@ -103,8 +116,7 @@ extension FileListTableController {
         guard let tableView else { return false }
 
         let point = tableView.convert(draggingInfo.draggingLocation, from: nil)
-        let row = tableView.row(at: point)
-        let rowIndex = row >= 0 ? row : nil
+        let rowIndex = dropHitRowIndex(at: point, in: tableView)
 
         guard let evaluation = FileListDragDropSupport.evaluateDrop(
             displayRows: displayRows,
@@ -180,8 +192,7 @@ extension FileListTableController {
         guard operation != [] else { return [] }
 
         let point = tableView.convert(info.draggingLocation, from: nil)
-        let targetRow = tableView.row(at: point)
-        if targetRow >= 0,
+        if let targetRow = dropHitRowIndex(at: point, in: tableView),
            targetRow < displayRows.count,
            interaction.dropDestinationPath(displayRows[targetRow]) != nil {
             row.pointee = targetRow

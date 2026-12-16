@@ -8,6 +8,14 @@ enum FileListDropTargetResolver {
         let destinationPath: String
     }
 
+    /// 右侧表头空白 / padding 区应忽略纵向行命中，改为当前目录。
+    static func effectiveRowIndex(
+        hitRowIndex: Int?,
+        isInTrailingBlankArea: Bool
+    ) -> Int? {
+        isInTrailingBlankArea ? nil : hitRowIndex
+    }
+
     static func resolve(
         displayRows: [FileListRow],
         rowIndex: Int?,

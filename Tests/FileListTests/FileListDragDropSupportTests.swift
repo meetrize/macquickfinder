@@ -65,6 +65,50 @@ final class FileListDragDropSupportTests: XCTestCase {
         XCTAssertEqual(evaluation?.operation, .copy)
     }
 
+    func testEffectiveRowIndexIgnoresHitWhenInTrailingBlankArea() {
+        XCTAssertNil(
+            FileListDropTargetResolver.effectiveRowIndex(
+                hitRowIndex: 3,
+                isInTrailingBlankArea: true
+            )
+        )
+        XCTAssertEqual(
+            FileListDropTargetResolver.effectiveRowIndex(
+                hitRowIndex: 3,
+                isInTrailingBlankArea: false
+            ),
+            3
+        )
+        XCTAssertNil(
+            FileListDropTargetResolver.effectiveRowIndex(
+                hitRowIndex: nil,
+                isInTrailingBlankArea: false
+            )
+        )
+    }
+
+    func testEvaluateDropUsesCurrentDirectoryWhenTrailingBlankClearsRow() {
+        let rows = [makeDirectoryRow(id: "/tmp/current/subdir", name: "subdir")]
+        let interaction = makeInteraction(dropDestination: "/tmp/current/subdir")
+        let urls = [URL(fileURLWithPath: "/tmp/file.txt")]
+        let clearedRow = FileListDropTargetResolver.effectiveRowIndex(
+            hitRowIndex: 0,
+            isInTrailingBlankArea: true
+        )
+
+        let evaluation = FileListDragDropSupport.evaluateDrop(
+            displayRows: rows,
+            rowIndex: clearedRow,
+            interaction: interaction,
+            urls: urls,
+            copy: false
+        )
+
+        XCTAssertEqual(evaluation?.highlight, .currentDirectory)
+        XCTAssertEqual(evaluation?.destinationPath, "/tmp/current")
+        XCTAssertNil(evaluation?.rowIndex)
+    }
+
     func testResolvedURLsUsesActiveDragFallback() {
         let pasteboard = NSPasteboard(name: .drag)
         pasteboard.clearContents()
