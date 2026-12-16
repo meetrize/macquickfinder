@@ -102,6 +102,10 @@ extension WindowDockLayoutStore {
                 doc.trailing.stack = nil
             }
         case .bottom:
+            // 与 moveInstance(to:) 一致：隐藏态搬家不带上休眠槽里的其它面板。
+            if !doc.bottom.isVisible {
+                clearBottomHostSlots(in: &doc)
+            }
             insertIntoBottom(id, before: beforeID, columnID: columnID, in: &doc)
         }
         refreshRegionVisibility(&doc)

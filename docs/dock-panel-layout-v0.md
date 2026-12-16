@@ -1,6 +1,6 @@
-# 可停靠面板布局 — v0 冻结规范
+# 可停靠面板布局 — v0.1 规范
 
-> **状态**：已冻结（2026-03-16）  
+> **状态**：v0.1（2026-03-16）— 在 v0 冻结基础上修订 Output 单实例与宿主 chrome  
 > **范围**：数据模型 + 区域规则 + 分阶段落地；本文件不包含实现代码。  
 > **原则**：外壳统一，内容特化（Output / Preview / Git / Snippets 业务 UI 各自保留）。
 
@@ -13,11 +13,11 @@
 | 1 | 双栏 × 右侧 | **窗口级一份** trailing（方案 A）；不再每栏一套 |
 | 2 | 底部列数 | **默认上限 2**；设置可开到 **4** |
 | 3 | Preview 位置 | **默认右侧**；允许显式移到底部 |
-| 4 | Output 多开 | Dock 层最多 **2 个** Output 实例；Job 标签仍在实例内部 |
+| 4 | Output 多开 | Dock 层最多 **1 个** Output 实例；默认**不**挂到底部宿主（「显示终端」或显式移入才挂载）；底部一律宿主标签（含仅终端时），关闭在标签上；JobStore 仍可多 Job，dock 内 **隐藏 Job 标签栏** |
 | 5 | Stack 全折叠 | **保留区域 chrome 细条**；不等于隐藏/关闭 |
 | 6 | 右 / 底能力不对称 | 右：`tabs` \| `stack`，**禁止 columns**；底：`tabs` \| `columns`，**禁止 stack** |
 
-变更以上任一条须显式修订本文件版本号（v0.1+）。
+变更以上任一条须显式修订本文件版本号（v0.2+）。
 
 ---
 
@@ -160,7 +160,7 @@ DockRegion
 - 右侧 ↔ 底部 = **搬家**（非复制）。  
 - 源区空则隐藏；目标区自动显示。  
 - 单例 kind 已存在于目标：聚焦已有实例，不新建。  
-- Output 已达 2 实例：拒绝再新建，可提示「最多两个输出面板」。
+- Output 已达 1 实例：拒绝再新建，改为聚焦已有「终端」（菜单「显示终端」）。
 
 ### 4.4 默认落点
 
@@ -241,19 +241,19 @@ Preview 进底部仅通过「移到底部」等显式操作。
 
 ### P2 — 面板身份统一 + 跨区移动（菜单）
 
-- [x] Output 注册为 `PanelInstance`；最多 2 实例
-- [x] 菜单：「移到右侧」「移到底部」「在底部新建输出面板」
+- [x] Output 注册为 `PanelInstance`；最多 1 实例（v0.1）
+- [x] 菜单：「移到右侧」「移到底部」「显示终端」（聚焦/创建，不新建第二实例）
 - [x] 默认落点：`focusOrCreate`（Preview→trailing，Output→bottom）
 - [x] 工具栏 Output 开关改走 `focusOrCreate` / `hasVisibleOutput`
 
-#### P2 实现备注（2026-03-16）
+#### P2 实现备注（2026-03-16；v0.1 修订）
 
 | 项 | 说明 |
 |----|------|
-| API | `WindowDockLayoutStore+Docking`：`moveKind` / `focusOrCreate` / `addOutputInstance` |
+| API | `WindowDockLayoutStore+Docking`：`moveKind` / `focusOrCreate` / `addOutputInstance`（满则聚焦） |
 | 右侧 Output | Tabs 嵌入 `OutputPanelView(embedStyle: .fillContainer)`；Stack 底部固定条 |
-| 底部多面板 | `BottomDockHostView` 标签栏；非 Output 面板暂为标题占位，可「移回右侧」 |
-| 第二 Output | `DockStableInstanceID.outputSecondary`；内容仍共享 `JobStore`（payload 分会话留后续） |
+| 底部多面板 | `BottomDockHostView` 标签栏；`chromeDensity: .hostEmbedded` 隐藏 kind 标题与折叠/关闭 |
+| Output 单实例 | `PanelKind.maxOutputInstances = 1`；`ensureSingleOutputInstance`；历史 `outputSecondary` 仅迁移裁剪 |
 
 ### P3 — 底部分栏
 
@@ -308,3 +308,4 @@ Preview 进底部仅通过「移到底部」等显式操作。
 | v0 + P2 | 2026-03-16 | P2：跨区移动、Output 双实例、focusOrCreate、BottomDockHost |
 | v0 + P3 | 2026-03-16 | P3：底部分栏 columns、列宽拖拽、maxBottomColumns 设置 |
 | v0 + P4 | 2026-03-16 | P4：跨区拖放、落点高亮、Output→右侧吸附 tabs |
+| v0.1 | 2026-03-16 | 决策 #4→Dock 最多 1 Output；hostEmbedded chrome；`isBottomDockVisible`；`DockTabChip`；空列塌缩 |

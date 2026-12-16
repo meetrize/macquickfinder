@@ -49,57 +49,31 @@ struct RightPanelTabBar: View {
     private func tabChip(id: PanelInstanceID, kind: PanelKind) -> some View {
         let isSelected = chrome.selectedTrailingInstanceID == id
             || (chrome.selectedTrailingInstanceID == nil && chrome.selectedTrailingKind == kind)
-        let isTargeted = targetedInstanceID == id
 
-        return HStack(spacing: 4) {
-            Text(kind.trailingTabTitle)
-                .lineLimit(1)
-                .font(.system(size: 11, weight: isSelected ? .medium : .regular))
-                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                .fixedSize(horizontal: true, vertical: false)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    chrome.selectTrailingInstance(id)
-                }
-
-            Image(systemName: "xmark")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(Color.secondary.opacity(0.85))
-                .frame(width: 14, height: 14)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    closeInstance(id, kind: kind)
-                }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: tabHeight)
-        .fixedSize(horizontal: true, vertical: false)
-        .background(
-            Rectangle()
-                .fill(isSelected ? Color(nsColor: .windowBackgroundColor) : Color(nsColor: .controlBackgroundColor))
-        )
-        .dockDropHighlight(isTargeted, cornerRadius: 0)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            chrome.selectTrailingInstance(id)
-        }
-        .onDrag {
-            DockPanelDragPayload(instanceID: id, kind: kind).makeItemProvider()
-        }
-        .onDrop(
-            of: DockPanelDragPayload.readableTypes,
-            delegate: DockPanelDropDelegate(
+        return DockTabChip(
+            title: kind.trailingTabTitle,
+            isSelected: isSelected,
+            height: tabHeight,
+            isDropTargeted: targetedInstanceID == id,
+            fixedSizeHorizontally: true,
+            onSelect: { chrome.selectTrailingInstance(id) },
+            onClose: { closeInstance(id, kind: kind) },
+            onDrag: {
+                DockPanelDragPayload(instanceID: id, kind: kind).makeItemProvider()
+            },
+            dropDelegate: DockPanelDropDelegate(
                 target: .trailingTab(before: id),
                 store: chrome.dockStore,
                 isTargeted: Binding(
                     get: { targetedInstanceID == id },
                     set: { targeted in
-                        targetedInstanceID = targeted ? id : (targetedInstanceID == id ? nil : targetedInstanceID)
+                        targetedInstanceID = targeted ? id : (
+                            targetedInstanceID == id ? nil : targetedInstanceID
+                        )
                     }
                 )
             )
-        )
-        .contextMenu {
+        ) {
             Button(L10n.Dock.Trailing.moveLeft) {
                 chrome.moveTrailingKind(kind, offset: -1)
             }
@@ -140,4 +114,3 @@ struct RightPanelTabBar: View {
         }
     }
 }
-

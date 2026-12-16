@@ -32,8 +32,28 @@ enum PanelKind: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Output 全局实例上限（v0 拍板）。
-    static let maxOutputInstances = 2
+    /// Output 全局实例上限（v0.1：Dock 单实例；Job 仍可多开）。
+    static let maxOutputInstances = 1
+}
+
+/// 嵌入宿主时的面板顶栏密度：tabs/columns 宿主已有标签关闭时用 `.hostEmbedded`。
+enum DockPanelChromeDensity: Equatable, Sendable {
+    case full
+    case hostEmbedded
+
+    var showsCollapseAndClose: Bool {
+        switch self {
+        case .full: return true
+        case .hostEmbedded: return false
+        }
+    }
+
+    var showsKindTitle: Bool {
+        switch self {
+        case .full: return true
+        case .hostEmbedded: return false
+        }
+    }
 }
 
 typealias PanelInstanceID = UUID
@@ -218,7 +238,21 @@ struct WindowDockLayout: Codable, Equatable, Sendable {
                     columns[i].tabs.selectedID = columns[i].tabs.orderedIDs.first
                 }
             }
-            bottom.columns = columns
+            columns.removeAll { $0.tabs.orderedIDs.isEmpty }
+            if columns.count <= 1 {
+                let tabs = columns.first?.tabs ?? .empty
+                bottom.hostMode = .tabs
+                bottom.tabs = tabs
+                bottom.columns = nil
+            } else {
+                let sum = columns.reduce(0.0) { $0 + $1.widthRatio }
+                if sum > 0 {
+                    for i in columns.indices {
+                        columns[i].widthRatio /= sum
+                    }
+                }
+                bottom.columns = columns
+            }
         }
     }
 }
@@ -245,11 +279,13 @@ extension WindowDockLayout {
             regionSize: DockRegionSize(trailingWidth: 320, bottomHeight: nil, isBottomContentCollapsed: nil)
         )
 
+        // Output 实例在 instances 表中，但不挂到底部宿主；「显示终端」或显式移入时再挂载。
+        // 否则隐藏底部时若已占位 Output，侧栏「移到底部」会把终端一并带出来。
         let bottom = DockRegion(
             id: .bottom,
             isVisible: false,
             hostMode: .tabs,
-            tabs: PanelTabGroup(orderedIDs: [output.id], selectedID: output.id),
+            tabs: .empty,
             stack: nil,
             columns: nil,
             regionSize: DockRegionSize(

@@ -92,9 +92,28 @@ struct DockLayoutP3Tests {
         let store = WindowDockLayoutStore(defaults: makeDefaults("P3.append"))
         seedTwoBottomTabs(store)
         #expect(store.splitBottomColumn(availableWidth: 800) == .split)
-        #expect(store.addOutputInstance(in: .bottom) == .created)
+        // v0.1：Output 单实例，再 add 只聚焦，不新建
+        #expect(store.addOutputInstance(in: .bottom) == .rejectedOutputLimit)
         #expect(store.bottomHostMode == .columns)
-        #expect(store.outputInstanceCount() == 2)
+        #expect(store.outputInstanceCount() == 1)
+        _ = store.moveKind(.git, to: .bottom)
+        #expect(store.bottomHostMode == .columns)
+        #expect(store.bottomOrderedKinds.contains(.git))
+    }
+
+    @Test func removeInstanceCollapsesEmptyColumnsToTabs() {
+        let store = WindowDockLayoutStore(defaults: makeDefaults("P3.emptyCol"))
+        seedTwoBottomTabs(store)
+        #expect(store.splitBottomColumn(availableWidth: 800) == .split)
+        #expect(store.bottomColumns.count == 2)
+
+        // 关掉右列唯一标签后应塌回 tabs
+        let rightColumn = store.bottomColumns[1]
+        let rightID = rightColumn.tabs.orderedIDs.first!
+        store.closeInstance(rightID)
+        #expect(store.bottomHostMode == .tabs)
+        #expect(store.bottomColumns.isEmpty)
+        #expect(!store.bottomOrderedIDs.isEmpty)
     }
 
     @Test func columnWidthRatioAdjustsPair() {

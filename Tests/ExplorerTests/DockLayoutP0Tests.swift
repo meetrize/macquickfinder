@@ -86,14 +86,14 @@ struct DockLayoutP0Tests {
     @Test func outputVisibilityRoundTripsThroughDockStore() {
         let defaults = makeDefaults("DockOutput")
         let layout = ExplorerWindowLayoutState(defaults: defaults)
-        #expect(layout.isOutputPanelVisible == false)
+        #expect(layout.isBottomDockVisible == false)
 
-        layout.isOutputPanelVisible = true
+        layout.isBottomDockVisible = true
         layout.outputPanelHeight = 333
         layout.isOutputPanelContentCollapsed = true
 
         let restored = ExplorerWindowLayoutState(defaults: defaults)
-        #expect(restored.isOutputPanelVisible == true)
+        #expect(restored.isBottomDockVisible == true)
         #expect(restored.outputPanelHeight == 333)
         #expect(restored.isOutputPanelContentCollapsed == true)
     }

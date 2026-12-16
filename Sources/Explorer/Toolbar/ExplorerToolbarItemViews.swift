@@ -158,7 +158,7 @@ struct ExplorerToolbarItemView: View {
                 } label: {
                     SFSymbolToolbarIcon(
                         systemName: "greaterthan.square",
-                        isActive: environment.layout.isOutputPanelVisible
+                        isActive: environment.layout.hasVisibleOutput
                     )
                 }
                 .buttonStyle(ExplorerToolbarPlainButtonStyle())
@@ -327,35 +327,33 @@ struct ExplorerToolbarItemView: View {
             ),
             .separator(),
             ExplorerToolbarMenuAction(
-                title: L10n.Dock.Output.newBottomPanel,
+                title: L10n.Dock.Output.showTerminal,
                 handler: { environment.layout.addOutputPanel(in: .bottom) }
             ),
         ]
 
-        // 工具栏无法拿到底部实际宽度；用宽松上限，仍由「至少两面板」约束能否拆分。
         let dock = environment.layout.dockStore
-        let bottomSplitWidth: CGFloat = 2400
-        let canSplitBottom = dock.canSplitBottom(availableWidth: bottomSplitWidth)
+        let canSplitBottom = BottomDockLayoutActions.canSplit(dock)
         if dock.bottomHostMode == .columns {
             actions.append(
                 ExplorerToolbarMenuAction(
                     title: L10n.Dock.Bottom.mergeTabs,
-                    handler: { _ = dock.mergeBottomColumnsToTabs() }
+                    handler: { _ = BottomDockLayoutActions.merge(dock) }
                 )
             )
             actions.append(
                 ExplorerToolbarMenuAction(
                     title: L10n.Dock.Bottom.moveToNewColumn,
                     isEnabled: canSplitBottom,
-                    handler: { _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth) }
+                    handler: { _ = BottomDockLayoutActions.split(dock) }
                 )
             )
-        } else if environment.layout.isOutputPanelVisible {
+        } else if environment.layout.isBottomDockVisible {
             actions.append(
                 ExplorerToolbarMenuAction(
                     title: L10n.Dock.Bottom.splitColumns,
                     isEnabled: canSplitBottom,
-                    handler: { _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth) }
+                    handler: { _ = BottomDockLayoutActions.split(dock) }
                 )
             )
         }
@@ -421,7 +419,7 @@ struct ExplorerToolbarItemView: View {
                 ? L10n.Toolbar.recordOperationsActive
                 : L10n.Toolbar.recordOperations
         case .outputPanel:
-            return environment.layout.isOutputPanelVisible
+            return environment.layout.hasVisibleOutput
                 ? L10n.Menu.hideOutputPanel
                 : L10n.Menu.showOutputPanel
         case .newFolder:
@@ -500,7 +498,7 @@ extension ToolbarBuiltinID {
         case .recordOperations:
             return .record(isRecording: environment.isOperationRecording)
         case .outputPanel:
-            return .terminal(isActive: environment.layout.isOutputPanelVisible)
+            return .terminal(isActive: environment.layout.hasVisibleOutput)
         case .newFolder:
             return .folderPlus
         case .newFile:
@@ -536,7 +534,7 @@ extension ToolbarBuiltinID {
         case .outputPanel:
             SFSymbolToolbarIcon(
                 systemName: "greaterthan.square",
-                isActive: environment.layout.isOutputPanelVisible
+                isActive: environment.layout.hasVisibleOutput
             )
         case .newFolder:
             SFSymbolToolbarIcon(systemName: "folder.badge.plus")

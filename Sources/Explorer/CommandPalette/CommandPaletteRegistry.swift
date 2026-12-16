@@ -176,7 +176,7 @@ enum CommandPaletteRegistry {
         CommandPaletteDefinition(
             id: "toggle_output",
             title: { context in
-                context.layout.isOutputPanelVisible ? L10n.Menu.hideOutputPanel : L10n.Menu.showOutputPanel
+                context.layout.hasVisibleOutput ? L10n.Menu.hideOutputPanel : L10n.Menu.showOutputPanel
             },
             category: L10n.Help.sectionTitle("output"),
             keywords: ["output", "terminal", "shell", "输出"],

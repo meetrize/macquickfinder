@@ -248,7 +248,7 @@ enum DockLayoutValidator {
             }
             return doc.bottom.tabs?.orderedIDs ?? []
         }()
-        // 底部：P0 允许实例存在但 isVisible=false（Output 关闭时仍保留实例）
+        // 底部：允许实例在 instances 表中而 isVisible=false；宿主槽由搬家/显示终端显式管理。
         if bottomIDs.isEmpty {
             doc.bottom.isVisible = false
         }

@@ -13,6 +13,8 @@ struct SnippetsPanelView: View {
     let panelWidth: CGFloat
     /// 标签宿主已有关闭时隐藏折叠/关闭，并强制展开内容。
     var showsCollapseAndClose: Bool = true
+    /// 宿主已有 kind 标签时隐藏面板内 kind 标题。
+    var showsKindTitle: Bool = true
 
     @ObservedObject private var store = SnippetStore.shared
     @ObservedObject private var executor = SnippetExecutor.shared
@@ -101,13 +103,17 @@ struct SnippetsPanelView: View {
                     .layoutPriority(8)
                 }
 
-                Text(L10n.Snippets.title)
-                    .font(.callout)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    .layoutPriority(0)
+                if showsKindTitle {
+                    Text(L10n.Snippets.title)
+                        .font(.callout)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(0)
+                } else {
+                    Spacer(minLength: 0)
+                }
 
                 if showSecondary {
                     Button { presentNewSnippetEditor() } label: {

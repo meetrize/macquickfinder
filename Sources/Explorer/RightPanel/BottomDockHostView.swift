@@ -27,41 +27,30 @@ struct BottomDockHostView: View {
     @State private var targetedInstanceID: PanelInstanceID?
     @State private var targetedRegionColumnID: DockColumnID?
     @State private var isHostRegionTargeted = false
+    /// 拖中高度，松手再写 Store，避免每帧持久化。
+    @State private var dragPanelHeight: CGFloat?
+    /// 拖中列宽比，松手再 `applyBottomColumnWidthRatios`。
+    @State private var dragColumnWidthRatios: [Double]?
 
     private var store: WindowDockLayoutStore { layout.dockStore }
     private var kinds: [PanelKind] { store.bottomOrderedKinds }
     private var isColumns: Bool { store.bottomHostMode == .columns }
 
+    private var effectivePanelHeight: CGFloat {
+        dragPanelHeight ?? CGFloat(layout.outputPanelHeight)
+    }
+
+    private var effectiveColumnWidthRatios: [Double] {
+        dragColumnWidthRatios ?? store.bottomColumns.map(\.widthRatio)
+    }
+
     var body: some View {
         Group {
-            if !layout.isOutputPanelVisible || kinds.isEmpty {
+            if !layout.isBottomDockVisible || kinds.isEmpty {
                 EmptyView()
-            } else if !isColumns, !kinds.isEmpty, kinds.allSatisfy({ $0 == .output }) {
-                // 底部仅有终端时：单一 chrome，不再套宿主标签 + Job 标签。
-                OutputPanelView(
-                    layout: layout,
-                    containerHeight: containerHeight,
-                    maxPanelHeight: maxPanelHeight,
-                    embedStyle: .windowBottom,
-                    executionContext: executionContext,
-                    onNavigateToDirectory: onNavigateToDirectory,
-                    // 搬家走标签右键「移到右侧」，不再显示 ⋯ 按钮。
-                    showsDockMoveActions: false,
-                    showsJobTabBar: false
-                )
-                .dockDropHighlight(isHostRegionTargeted)
-                .onDrop(
-                    of: DockPanelDragPayload.readableTypes,
-                    delegate: DockPanelDropDelegate(
-                        target: .bottomRegion(columnID: nil),
-                        store: store,
-                        isTargeted: $isHostRegionTargeted
-                    )
-                )
-                .onAppear {
-                    store.ensureSingleOutputInstance()
-                }
             } else {
+                // 一律走宿主标签/分栏：仅终端时也是一枚标签（关闭在标签上），
+                // 不再使用 Output 自带 windowBottom 总控 chrome（折叠/关闭/「终端」条）。
                 GeometryReader { geo in
                     VStack(spacing: 0) {
                         if isColumns {
@@ -82,12 +71,16 @@ struct BottomDockHostView: View {
                         )
                     )
                     .overlay(alignment: .top) {
+                        // 容器级高度拖拽；面板关闭只在标签 × 上。
                         OutputPanelResizeHandle(
-                            panelHeight: CGFloat(layout.outputPanelHeight),
+                            panelHeight: effectivePanelHeight,
                             minHeight: OutputPanelMetrics.minimumExpandedChromeHeight,
                             maxHeight: maxPanelHeight,
-                            onHeightChange: { layout.outputPanelHeight = Double($0) },
-                            onDragEnded: { layout.outputPanelHeight = Double($0) }
+                            onHeightChange: { dragPanelHeight = $0 },
+                            onDragEnded: { finalHeight in
+                                layout.outputPanelHeight = Double(finalHeight)
+                                dragPanelHeight = nil
+                            }
                         )
                         .frame(height: OutputPanelMetrics.resizeHandleHitHeight)
                         .offset(y: -OutputPanelMetrics.resizeHandleHitHeight / 2)
@@ -95,13 +88,16 @@ struct BottomDockHostView: View {
                     }
                 }
                 .frame(height: bottomHostHeight)
+                .onAppear {
+                    store.ensureSingleOutputInstance()
+                }
             }
         }
     }
 
     private var bottomHostHeight: CGFloat {
         OutputPanelMetrics.clampedPanelHeight(
-            desired: CGFloat(layout.outputPanelHeight),
+            desired: effectivePanelHeight,
             containerHeight: containerHeight,
             isContentCollapsed: layout.isOutputPanelContentCollapsed
         )
@@ -123,6 +119,7 @@ struct BottomDockHostView: View {
 
     private func columnsBody(availableWidth: CGFloat) -> some View {
         let columns = store.bottomColumns
+        let ratios = effectiveColumnWidthRatios
         let dividerCount = max(columns.count - 1, 0)
         let dividerWidth = PanelResizeHandleMetrics.hitExtent
         let dividerTotal = CGFloat(dividerCount) * dividerWidth
@@ -133,9 +130,10 @@ struct BottomDockHostView: View {
                 if index > 0 {
                     columnDivider(leftIndex: index - 1, columns: columns, totalWidth: contentWidth)
                 }
+                let ratio = ratios.indices.contains(index) ? ratios[index] : column.widthRatio
                 let width = max(
                     WindowDockLayoutStore.minimumBottomColumnWidth,
-                    contentWidth * CGFloat(column.widthRatio)
+                    contentWidth * CGFloat(ratio)
                 )
                 columnPane(column, availableWidth: availableWidth, width: width)
                     .frame(width: width)
@@ -187,19 +185,45 @@ struct BottomDockHostView: View {
         columns: [PanelColumn],
         totalWidth: CGFloat
     ) -> some View {
-        let pairSum = columns[leftIndex].widthRatio + columns[leftIndex + 1].widthRatio
+        let ratios = effectiveColumnWidthRatios
+        let left = ratios.indices.contains(leftIndex) ? ratios[leftIndex] : columns[leftIndex].widthRatio
+        let right = ratios.indices.contains(leftIndex + 1)
+            ? ratios[leftIndex + 1]
+            : columns[leftIndex + 1].widthRatio
+        let pairSum = left + right
         let minRatio = max(0.12, Double(WindowDockLayoutStore.minimumBottomColumnWidth / max(totalWidth, 1)))
         return DualPaneSplitDivider(
             splitRatio: Binding(
-                get: { store.bottomColumns[safe: leftIndex]?.widthRatio ?? columns[leftIndex].widthRatio },
-                set: { store.setBottomColumnWidthRatio(leftIndex: leftIndex, leftRatio: $0) }
+                get: {
+                    let live = effectiveColumnWidthRatios
+                    return live.indices.contains(leftIndex) ? live[leftIndex] : left
+                },
+                set: { newLeft in
+                    let base = dragColumnWidthRatios ?? store.bottomColumns.map(\.widthRatio)
+                    dragColumnWidthRatios = WindowDockLayoutStore.livePairWidthRatios(
+                        base,
+                        leftIndex: leftIndex,
+                        leftRatio: newLeft
+                    )
+                }
             ),
             containerWidth: max(totalWidth, 1),
             minRatio: min(minRatio, pairSum / 2),
             maxRatio: max(pairSum - minRatio, pairSum / 2),
-            onDragEnded: nil,
+            onDragEnded: {
+                if let live = dragColumnWidthRatios {
+                    store.applyBottomColumnWidthRatios(live)
+                }
+                dragColumnWidthRatios = nil
+            },
             onDoubleClickEqualize: {
-                store.setBottomColumnWidthRatio(leftIndex: leftIndex, leftRatio: pairSum / 2)
+                let equalized = WindowDockLayoutStore.livePairWidthRatios(
+                    store.bottomColumns.map(\.widthRatio),
+                    leftIndex: leftIndex,
+                    leftRatio: pairSum / 2
+                )
+                store.applyBottomColumnWidthRatios(equalized)
+                dragColumnWidthRatios = nil
             }
         )
         .frame(width: PanelResizeHandleMetrics.hitExtent)
@@ -211,7 +235,7 @@ struct BottomDockHostView: View {
         availableWidth: CGFloat,
         instanceIDs: [PanelInstanceID]
     ) -> some View {
-        let canSplit = store.canSplitBottom(availableWidth: availableWidth)
+        let canSplit = BottomDockLayoutActions.canSplit(store, availableWidth: availableWidth)
         let showsHostControls =
             columnID == nil
             || columnID == store.focusedBottomColumn()?.id
@@ -249,9 +273,9 @@ struct BottomDockHostView: View {
                             _ = store.moveInstance(selectedID, to: .trailing, before: nil)
                         }
                     },
-                    onNewBottomPanel: { layout.addOutputPanel(in: .bottom) },
-                    onSplit: { _ = store.splitBottomColumn(availableWidth: availableWidth) },
-                    onMerge: { _ = store.mergeBottomColumnsToTabs() }
+                    onNewBottomPanel: { layout.addOutputPanel(in: .bottom) }, // show/focus terminal
+                    onSplit: { _ = BottomDockLayoutActions.split(store, availableWidth: availableWidth) },
+                    onMerge: { _ = BottomDockLayoutActions.merge(store) }
                 )
                 .frame(
                     width: OutputPanelMetrics.titleBarIconWidth,
@@ -273,9 +297,9 @@ struct BottomDockHostView: View {
         let enabled = isColumns || canSplit
         return Button {
             if isColumns {
-                _ = store.mergeBottomColumnsToTabs()
+                _ = BottomDockLayoutActions.merge(store)
             } else {
-                _ = store.splitBottomColumn(availableWidth: availableWidth)
+                _ = BottomDockLayoutActions.split(store, availableWidth: availableWidth)
             }
         } label: {
             // 2x1 = 左右分栏；1x2 是上下，勿混用。
@@ -321,38 +345,19 @@ struct BottomDockHostView: View {
             }
             return store.document.bottom.tabs?.selectedID
         }()
-        let isSelected = instanceID == selectedID
-        let isTargeted = targetedInstanceID == instanceID
-        let canSplit = store.canSplitBottom(availableWidth: availableWidth)
+        let canSplit = BottomDockLayoutActions.canSplit(store, availableWidth: availableWidth)
 
-        return HStack(spacing: 4) {
-            Text(kind.bottomTabTitle)
-                .lineLimit(1)
-                .font(.system(size: 11, weight: isSelected ? .medium : .regular))
-                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-            Image(systemName: "xmark")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(Color.secondary.opacity(0.85))
-                .frame(width: 14, height: 14)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    store.closeInstance(instanceID)
-                }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: OutputPanelMetrics.titleBarHeight)
-        .background(isSelected ? Color(nsColor: .windowBackgroundColor) : Color(nsColor: .controlBackgroundColor))
-        .dockDropHighlight(isTargeted, cornerRadius: 0)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            store.selectBottomInstance(instanceID, inColumn: columnID)
-        }
-        .onDrag {
-            DockPanelDragPayload(instanceID: instanceID, kind: kind).makeItemProvider()
-        }
-        .onDrop(
-            of: DockPanelDragPayload.readableTypes,
-            delegate: DockPanelDropDelegate(
+        return DockTabChip(
+            title: kind.bottomTabTitle,
+            isSelected: instanceID == selectedID,
+            height: OutputPanelMetrics.titleBarHeight,
+            isDropTargeted: targetedInstanceID == instanceID,
+            onSelect: { store.selectBottomInstance(instanceID, inColumn: columnID) },
+            onClose: { store.closeInstance(instanceID) },
+            onDrag: {
+                DockPanelDragPayload(instanceID: instanceID, kind: kind).makeItemProvider()
+            },
+            dropDelegate: DockPanelDropDelegate(
                 target: .bottomTab(columnID: columnID, before: instanceID),
                 store: store,
                 isTargeted: Binding(
@@ -364,26 +369,32 @@ struct BottomDockHostView: View {
                     }
                 )
             )
-        )
-        .contextMenu {
+        ) {
             Button(L10n.Dock.Move.toTrailing) {
                 _ = store.moveInstance(instanceID, to: .trailing, before: nil)
             }
             Divider()
             if isColumns {
                 Button(L10n.Dock.Bottom.moveToNewColumn) {
-                    store.selectBottomInstance(instanceID, inColumn: columnID)
-                    _ = store.splitBottomColumn(availableWidth: availableWidth)
+                    _ = BottomDockLayoutActions.splitSelecting(
+                        store,
+                        instanceID: instanceID,
+                        columnID: columnID,
+                        availableWidth: availableWidth
+                    )
                 }
                 .disabled(!canSplit)
                 Button(L10n.Dock.Bottom.mergeTabs) {
-                    _ = store.mergeBottomColumnsToTabs()
+                    _ = BottomDockLayoutActions.merge(store)
                 }
             } else {
                 Button(L10n.Dock.Bottom.splitColumns) {
-                    // 先选中该标签，拆分后它会进入右栏。
-                    store.selectBottomInstance(instanceID, inColumn: columnID)
-                    _ = store.splitBottomColumn(availableWidth: availableWidth)
+                    _ = BottomDockLayoutActions.splitSelecting(
+                        store,
+                        instanceID: instanceID,
+                        columnID: columnID,
+                        availableWidth: availableWidth
+                    )
                 }
                 .disabled(!canSplit)
             }
@@ -396,61 +407,33 @@ struct BottomDockHostView: View {
 
     @ViewBuilder
     private func panelBody(for selected: PanelKind?, panelWidth: CGFloat) -> some View {
-        switch selected {
-        case .output, .none:
-            OutputPanelView(
-                layout: layout,
-                containerHeight: containerHeight,
-                maxPanelHeight: maxPanelHeight,
-                embedStyle: .fillContainer,
-                executionContext: executionContext,
-                onNavigateToDirectory: onNavigateToDirectory,
-                showsDockMoveActions: false,
-                showsJobTabBar: false
-            )
-        case .preview:
-            FilePreviewView(
-                hostWindowID: hostWindowID,
-                paneID: paneID,
-                showPreview: kindVisibilityBinding(.preview),
-                chrome: chrome,
-                selection: $selection,
-                items: items,
-                directoryPath: cwd,
-                sortOrder: sortOrder,
-                showHiddenFiles: showHiddenFiles,
-                autoCalculateDirectorySizes: autoCalculateDirectorySizes,
-                metadataOverlay: directoryMetadataOverlay,
-                onNavigate: onNavigateToDirectory,
-                onOpenItem: onOpenItem,
-                onOpenTerminalAtPath: onOpenTerminalAtPath,
-                // 底部标签已可关闭，不重复折叠/关闭。
-                showsCollapseAndClose: false
-            )
-        case .snippets:
-            SnippetsPanelView(
-                showSnippets: kindVisibilityBinding(.snippets),
-                chrome: chrome,
-                selection: selection,
-                items: items,
-                cwd: cwd,
-                showHiddenFiles: showHiddenFiles,
-                panelWidth: max(panelWidth, 1),
-                showsCollapseAndClose: false
-            )
-        case .git:
-            GitPanelView(
-                showGit: kindVisibilityBinding(.git),
-                chrome: chrome,
-                gitStatusStore: gitStatusStore,
-                selection: selection,
-                items: items,
-                cwd: cwd,
-                showsTopSeparator: false,
-                showsCollapseAndClose: false,
-                onRevealPath: onRevealGitPath
-            )
-        }
+        let kind = selected ?? .output
+        DockEmbeddedPanel(
+            kind: kind,
+            layout: layout,
+            chrome: chrome,
+            gitStatusStore: gitStatusStore,
+            hostWindowID: hostWindowID,
+            paneID: paneID,
+            selection: $selection,
+            items: items,
+            cwd: cwd,
+            sortOrder: sortOrder,
+            showHiddenFiles: showHiddenFiles,
+            autoCalculateDirectorySizes: autoCalculateDirectorySizes,
+            directoryMetadataOverlay: directoryMetadataOverlay,
+            panelWidth: panelWidth,
+            showPreview: kindVisibilityBinding(.preview),
+            showSnippets: kindVisibilityBinding(.snippets),
+            showGit: kindVisibilityBinding(.git),
+            chromeDensity: .hostEmbedded,
+            showsGitTopSeparator: false,
+            outputExecutionContext: executionContext,
+            onNavigate: onNavigateToDirectory,
+            onOpenItem: onOpenItem,
+            onOpenTerminalAtPath: onOpenTerminalAtPath,
+            onRevealGitPath: onRevealGitPath
+        )
     }
 
     /// 底部宿主内关闭 = 关掉该 kind（不论在底/右）；打开态以实例是否存在为准。

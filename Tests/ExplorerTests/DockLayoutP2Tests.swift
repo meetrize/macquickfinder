@@ -34,6 +34,36 @@ struct DockLayoutP2Tests {
         #expect(store.isInBottom(.preview))
         #expect(!store.isInTrailing(.preview))
         #expect(store.bottomOrderedKinds.contains(.preview))
+        // 未点「显示终端」时，移到底部不应带上 Output。
+        #expect(!store.bottomOrderedKinds.contains(.output))
+        #expect(store.bottomOrderedKinds == [.preview])
+    }
+
+    @Test func movePreviewToBottomClearsDormantHiddenOutput() {
+        let store = WindowDockLayoutStore(defaults: makeDefaults("P2.movePrevDormant"))
+        // 先显示终端再隐藏底部，留下「隐藏态仍占位」的 Output（不经 normalized 清槽）。
+        _ = store.focusOrCreate(.output, defaultRegion: .bottom)
+        #expect(store.isInBottom(.output))
+        var doc = store.document
+        doc.bottom.isVisible = false
+        // 直接写 document 字段会经 replaceDocument 归一化；用 move 前的隐藏态清槽逻辑：
+        // 保持 tabs 含 output、isVisible=false，再 move preview。
+        store.replaceDocument({
+            var d = doc
+            d.bottom.isVisible = false
+            d.bottom.tabs = PanelTabGroup(
+                orderedIDs: [DockStableInstanceID.output],
+                selectedID: DockStableInstanceID.output
+            )
+            // 临时跳过「隐藏即清槽」：validator 不清槽，moveInstance 会清。
+            return d
+        }())
+        // replaceDocument 会 normalized，但不会因 isVisible=false 清槽。
+        #expect(store.document.bottom.isVisible == false)
+        #expect(store.document.bottom.tabs?.orderedIDs.contains(DockStableInstanceID.output) == true)
+        #expect(store.moveKind(.preview, to: .bottom))
+        #expect(store.bottomOrderedKinds == [.preview])
+        #expect(!store.isInBottom(.output))
     }
 
     @Test func focusOrCreatePreviewDefaultsToTrailing() {
@@ -45,20 +75,19 @@ struct DockLayoutP2Tests {
         #expect(store.isInTrailing(.preview))
     }
 
-    @Test func secondOutputInstanceLimit() {
+    @Test func secondOutputInstanceRejectedAtLimitOne() {
         let store = WindowDockLayoutStore(defaults: makeDefaults("P2.out2"))
-        // makeDefault 已含 1 个 output 实例
+        // makeDefault 已含 1 个 output 实例；v0.1 max=1
         #expect(store.outputInstanceCount() == 1)
-        #expect(store.addOutputInstance(in: .bottom) == .created)
-        #expect(store.outputInstanceCount() == 2)
         #expect(store.addOutputInstance(in: .bottom) == .rejectedOutputLimit)
-        #expect(store.outputInstanceCount() == 2)
+        #expect(store.outputInstanceCount() == 1)
+        #expect(store.hasVisibleOutput)
     }
 
     @Test func layoutFocusOrCreateOutputShowsBottom() {
         let layout = ExplorerWindowLayoutState(defaults: makeDefaults("P2.layoutOut"))
         _ = layout.focusOrCreatePanel(.output, defaultRegion: .bottom)
-        #expect(layout.isOutputPanelVisible == true)
+        #expect(layout.isBottomDockVisible == true)
         #expect(layout.dockStore.isInBottom(.output))
     }
 }

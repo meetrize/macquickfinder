@@ -111,7 +111,7 @@ final class BottomDockHostMenuNSView: NSView {
         }
         menu.addItem(.separator())
         menu.addItem(item(L10n.Dock.Move.toTrailing, #selector(moveToTrailing)))
-        menu.addItem(item(L10n.Dock.Output.newBottomPanel, #selector(newBottomPanel)))
+        menu.addItem(item(L10n.Dock.Output.showTerminal, #selector(newBottomPanel)))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height + 2), in: self)
     }
 

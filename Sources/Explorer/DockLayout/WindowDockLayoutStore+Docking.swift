@@ -1,7 +1,7 @@
 import Foundation
 
 extension DockStableInstanceID {
-    /// 第二个 Output 实例（P2）；主实例仍为 `output`。
+    /// 历史第二 Output 实例 ID（v0.1 起 max=1；仅用于迁移裁剪识别）。
     static let outputSecondary = UUID(uuidString: "A1000000-0000-4000-8000-000000000005")!
 }
 
@@ -113,6 +113,10 @@ extension WindowDockLayoutStore {
                 doc.trailing.stack = nil
             }
         case .bottom:
+            // 底部当前隐藏时：清空休眠宿主槽，只放入本次移入的面板（避免带上隐藏态的终端）。
+            if !doc.bottom.isVisible {
+                clearBottomHostSlots(in: &doc)
+            }
             appendToBottom(id, in: &doc, select: true)
         }
 
@@ -190,22 +194,39 @@ extension WindowDockLayoutStore {
 
     @discardableResult
     func addOutputInstance(in region: DockRegionID) -> DockFocusResult {
+        ensureSingleOutputInstance()
         let count = outputInstanceCount()
         if count >= PanelKind.maxOutputInstances {
-            // 已满：聚焦已有
-            if let id = document.instances.values.first(where: { $0.kind == .output })?.id,
-               let existing = self.region(ofInstance: id) {
-                focusInstance(id, in: existing)
+            // 已满：聚焦已有（v0.1 单实例策略）
+            if let id = document.instances.values.first(where: { $0.kind == .output })?.id {
+                if let existing = self.region(ofInstance: id) {
+                    focusInstance(id, in: existing)
+                } else {
+                    // 实例仍在表中但不在宿主：重新挂到目标区
+                    var doc = document
+                    removeFromAllHosts(id: id, in: &doc)
+                    switch region {
+                    case .trailing:
+                        appendToTrailing(id, in: &doc, preferTabs: true)
+                        let ids = trailingOrderedIDs(in: doc)
+                        doc.trailing.hostMode = .tabs
+                        doc.trailing.tabs = PanelTabGroup(orderedIDs: ids, selectedID: id)
+                        doc.trailing.stack = nil
+                    case .bottom:
+                        appendToBottom(id, in: &doc, select: true)
+                    }
+                    refreshRegionVisibility(&doc)
+                    replaceDocument(doc)
+                }
                 return .rejectedOutputLimit
             }
             return .rejectedOutputLimit
         }
 
-        let id = count == 0 ? DockStableInstanceID.output : DockStableInstanceID.outputSecondary
+        let id = DockStableInstanceID.output
         var doc = document
         if doc.instance(for: id) == nil {
-            let title = count == 0 ? nil : "Output 2"
-            doc.upsertInstance(PanelInstance(id: id, kind: .output, title: title))
+            doc.upsertInstance(PanelInstance(id: id, kind: .output))
         }
         removeFromAllHosts(id: id, in: &doc)
         switch region {
@@ -220,7 +241,7 @@ extension WindowDockLayoutStore {
         }
         refreshRegionVisibility(&doc)
         replaceDocument(doc)
-        return count == 0 ? .created : .created
+        return .created
     }
 
     func selectBottomKind(_ kind: PanelKind) {
@@ -404,6 +425,14 @@ extension WindowDockLayoutStore {
             doc.trailing.stack = stack
         }
         doc.trailing.isVisible = true
+    }
+
+    /// 清空底部 tabs/columns 宿主槽（不删 instances 表），用于隐藏态搬家。
+    func clearBottomHostSlots(in doc: inout WindowDockLayout) {
+        doc.bottom.hostMode = .tabs
+        doc.bottom.tabs = .empty
+        doc.bottom.columns = nil
+        focusedBottomColumnID = nil
     }
 
     func appendToBottom(_ id: PanelInstanceID, in doc: inout WindowDockLayout, select: Bool) {

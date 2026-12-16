@@ -587,7 +587,8 @@ enum L10n {
         }
 
         enum Output {
-            static var newBottomPanel: String { ModuleLocalization.localized("dock.output.new_bottom_panel", bundle: .module) }
+            /// 显示/聚焦终端（单实例；原「新建底部输出」）。
+            static var showTerminal: String { ModuleLocalization.localized("dock.output.new_bottom_panel", bundle: .module) }
         }
 
         enum Bottom {

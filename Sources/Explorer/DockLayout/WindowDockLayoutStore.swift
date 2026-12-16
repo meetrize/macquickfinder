@@ -49,6 +49,12 @@ final class WindowDockLayoutStore: ObservableObject {
     /// 替换整份文档并持久化。
     func replaceDocument(_ layout: WindowDockLayout) {
         document = DockLayoutValidator.normalized(layout)
+        if document.bottom.hostMode != .columns {
+            focusedBottomColumnID = nil
+        } else if let focused = focusedBottomColumnID,
+                  !(document.bottom.columns ?? []).contains(where: { $0.id == focused }) {
+            focusedBottomColumnID = document.bottom.columns?.first?.id
+        }
         persist()
     }
 
@@ -272,10 +278,8 @@ final class WindowDockLayoutStore: ObservableObject {
 
     // MARK: - Bottom / Output facade
 
-    /// 底部停靠区是否显示（可含 Output 以外面板）。
-    var isOutputPanelVisible: Bool {
-        isBottomDockVisible
-    }
+    /// 兼容旧调用：等同 `isBottomDockVisible`。
+    var isOutputPanelVisible: Bool { isBottomDockVisible }
 
     var outputPanelHeight: Double {
         document.bottom.regionSize.bottomHeight ?? 200

@@ -120,7 +120,7 @@ struct ExplorerToolbarOverflowMenu: View {
                         )
                     }
                     Divider()
-                    Button(L10n.Dock.Output.newBottomPanel) {
+                    Button(L10n.Dock.Output.showTerminal) {
                         environment.layout.addOutputPanel(in: .bottom)
                     }
                     bottomDockLayoutMenuItems
@@ -155,19 +155,18 @@ struct ExplorerToolbarOverflowMenu: View {
     @ViewBuilder
     private var bottomDockLayoutMenuItems: some View {
         let dock = environment.layout.dockStore
-        let bottomSplitWidth: CGFloat = 2400
-        let canSplitBottom = dock.canSplitBottom(availableWidth: bottomSplitWidth)
+        let canSplitBottom = BottomDockLayoutActions.canSplit(dock)
         if dock.bottomHostMode == .columns {
             Button(L10n.Dock.Bottom.mergeTabs) {
-                _ = dock.mergeBottomColumnsToTabs()
+                _ = BottomDockLayoutActions.merge(dock)
             }
             Button(L10n.Dock.Bottom.moveToNewColumn) {
-                _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth)
+                _ = BottomDockLayoutActions.split(dock)
             }
             .disabled(!canSplitBottom)
-        } else if environment.layout.isOutputPanelVisible {
+        } else if environment.layout.isBottomDockVisible {
             Button(L10n.Dock.Bottom.splitColumns) {
-                _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth)
+                _ = BottomDockLayoutActions.split(dock)
             }
             .disabled(!canSplitBottom)
         }
@@ -205,7 +204,7 @@ struct ExplorerToolbarOverflowMenu: View {
                 ? L10n.Toolbar.recordOperationsActive
                 : L10n.Toolbar.recordOperations
         case .outputPanel:
-            return environment.layout.isOutputPanelVisible
+            return environment.layout.hasVisibleOutput
                 ? L10n.Menu.hideOutputPanel
                 : L10n.Menu.showOutputPanel
         case .newFolder:

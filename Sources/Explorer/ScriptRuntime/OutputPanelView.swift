@@ -46,8 +46,13 @@ struct OutputPanelView: View {
     /// 强制展开状态：用户主动点击省略号展开后，即使内容不再需要折叠也保持展开
     @State private var forceCommandExpanded = false
 
+    /// 仅窗口底部宿主参与区域级折叠；fillContainer（右侧/底部分栏内）不受底部折叠污染。
+    private var isEmbedContentCollapsed: Bool {
+        embedStyle == .windowBottom && layout.isOutputPanelContentCollapsed
+    }
+
     private var desiredPanelHeight: CGFloat {
-        if layout.isOutputPanelContentCollapsed {
+        if isEmbedContentCollapsed {
             return OutputPanelMetrics.titleBarHeight
         }
         return dragPanelHeight ?? CGFloat(layout.outputPanelHeight)
@@ -57,7 +62,7 @@ struct OutputPanelView: View {
         OutputPanelMetrics.clampedPanelHeight(
             desired: desiredPanelHeight,
             containerHeight: containerHeight,
-            isContentCollapsed: layout.isOutputPanelContentCollapsed
+            isContentCollapsed: isEmbedContentCollapsed
         )
     }
 
@@ -67,7 +72,7 @@ struct OutputPanelView: View {
 
     private var isPresented: Bool {
         switch embedStyle {
-        case .windowBottom: return layout.isOutputPanelVisible
+        case .windowBottom: return layout.isBottomDockVisible
         case .fillContainer: return true
         }
     }
@@ -80,7 +85,7 @@ struct OutputPanelView: View {
                     panelContent
                         .frame(height: clampedPanelHeight)
                         .overlay(alignment: .top) {
-                            if layout.isOutputPanelContentCollapsed {
+                            if isEmbedContentCollapsed {
                                 PanelSolidSeparatorView()
                                     .frame(height: OutputPanelMetrics.resizeHandleHeight)
                                     .offset(y: -OutputPanelMetrics.resizeHandleHeight)
@@ -113,7 +118,7 @@ struct OutputPanelView: View {
             .onAppear {
                 jobStore.ensureShellSessionIfNeeded()
             }
-            .onChange(of: layout.isOutputPanelVisible) { visible in
+            .onChange(of: layout.isBottomDockVisible) { visible in
                 guard embedStyle == .windowBottom else { return }
                 if visible {
                     jobStore.ensureShellSessionIfNeeded()
@@ -137,7 +142,7 @@ struct OutputPanelView: View {
 
     private var panelContent: some View {
         VStack(spacing: 0) {
-            if !layout.isOutputPanelContentCollapsed, let job = jobStore.selectedJob {
+            if !isEmbedContentCollapsed, let job = jobStore.selectedJob {
                 VStack(spacing: 0) {
                     terminalTopChrome
                         .layoutPriority(2)
@@ -174,7 +179,7 @@ struct OutputPanelView: View {
                 .clipped()
             } else {
                 terminalTopChrome
-                if !layout.isOutputPanelContentCollapsed {
+                if !isEmbedContentCollapsed {
                     Text(L10n.Snippets.Output.emptyHint)
                         .foregroundStyle(tabTheme.placeholder.color)
                         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)

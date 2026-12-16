@@ -1608,7 +1608,7 @@ struct ContentView: View {
                 showPreview: activePaneChrome.showPreview,
                 showSnippets: activePaneChrome.showSnippets,
                 showGit: activePaneChrome.showGit,
-                isOutputPanelVisible: layout.isOutputPanelVisible,
+                isBottomDockVisible: layout.isBottomDockVisible,
                 toggleLeftPanel: { layout.toggleLeftPanelVisibility() },
                 toggleRightPanel: { layout.toggleRightPanel(for: activePaneID) },
                 togglePreview: { togglePreviewPanel() },
@@ -1821,7 +1821,7 @@ struct ContentView: View {
                 NotificationCenter.default.post(name: .snippetsExportAllRequested, object: nil)
             },
             focusOutputCommand: {
-                if !layout.isOutputPanelVisible {
+                if !layout.hasVisibleOutput {
                     layout.toggleOutputPanel()
                 }
                 if layout.isOutputPanelContentCollapsed {

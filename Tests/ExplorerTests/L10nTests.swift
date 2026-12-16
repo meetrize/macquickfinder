@@ -93,7 +93,7 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Dock.Move.toBottom, "dock.move.to_bottom")
         XCTAssertNotEqual(L10n.Dock.Panel.output, "dock.panel.output")
         XCTAssertNotEqual(L10n.Dock.Panel.terminal, "dock.panel.terminal")
-        XCTAssertNotEqual(L10n.Dock.Output.newBottomPanel, "dock.output.new_bottom_panel")
+        XCTAssertNotEqual(L10n.Dock.Output.showTerminal, "dock.output.new_bottom_panel")
         XCTAssertNotEqual(L10n.Dock.Bottom.layoutMenu, "dock.bottom.layout_menu")
         XCTAssertNotEqual(L10n.Dock.Bottom.splitColumns, "dock.bottom.split_columns")
         XCTAssertNotEqual(L10n.Dock.Bottom.mergeTabs, "dock.bottom.merge_tabs")

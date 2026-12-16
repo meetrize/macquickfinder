@@ -106,10 +106,11 @@ final class ExplorerWindowLayoutState: ObservableObject {
         }
     }
 
-    @Published var isOutputPanelVisible: Bool {
+    /// 底部停靠区是否显示（可含 Output 以外面板）。
+    @Published var isBottomDockVisible: Bool {
         didSet {
             guard !isApplyingOutputFromStore else { return }
-            dockStore.setOutputPanelVisible(isOutputPanelVisible)
+            dockStore.setOutputPanelVisible(isBottomDockVisible)
         }
     }
 
@@ -190,7 +191,7 @@ final class ExplorerWindowLayoutState: ObservableObject {
         leftPanelLastVisibleModeRaw = stored.leftPanelLastVisibleModeRaw
         leftPanelSidebarWidth = stored.leftPanelSidebarWidth
         isApplyingOutputFromStore = true
-        isOutputPanelVisible = stored.isOutputPanelVisible
+        isBottomDockVisible = stored.isOutputPanelVisible
         outputPanelHeight = stored.outputPanelHeight
         isOutputPanelContentCollapsed = stored.isOutputPanelContentCollapsed
         isApplyingOutputFromStore = false
@@ -235,7 +236,7 @@ final class ExplorerWindowLayoutState: ObservableObject {
                 guard let self else { return }
                 MainActor.assumeIsolated {
                     self.isApplyingOutputFromStore = true
-                    self.isOutputPanelVisible = self.dockStore.isOutputPanelVisible
+                    self.isBottomDockVisible = self.dockStore.isBottomDockVisible
                     self.outputPanelHeight = self.dockStore.outputPanelHeight
                     self.isOutputPanelContentCollapsed = self.dockStore.isOutputPanelContentCollapsed
                     self.isApplyingOutputFromStore = false
@@ -495,7 +496,7 @@ final class ExplorerWindowLayoutState: ObservableObject {
             if dockStore.isBottomDockVisible && dockStore.bottomOrderedKinds.contains(.output) {
                 // 底部还有其它面板时只关掉 Output；否则整区隐藏。
                 if dockStore.bottomOrderedKinds.allSatisfy({ $0 == .output }) {
-                    isOutputPanelVisible = false
+                    isBottomDockVisible = false
                 } else {
                     dockStore.closeKind(.output)
                 }
@@ -528,15 +529,16 @@ final class ExplorerWindowLayoutState: ObservableObject {
         }
     }
 
+    /// 显示/聚焦终端（单实例）；不再新建第二个 Output。
     func addOutputPanel(in region: DockRegionID = .bottom) {
-        _ = dockStore.addOutputInstance(in: region)
-        syncOutputVisibilityFromDockStore()
-        JobStore.shared.ensureShellSessionIfNeeded()
+        _ = focusOrCreatePanel(.output, defaultRegion: region)
     }
+
+    var hasVisibleOutput: Bool { dockStore.hasVisibleOutput }
 
     func syncOutputVisibilityFromDockStore() {
         isApplyingOutputFromStore = true
-        isOutputPanelVisible = dockStore.isBottomDockVisible
+        isBottomDockVisible = dockStore.isBottomDockVisible
         outputPanelHeight = dockStore.outputPanelHeight
         isOutputPanelContentCollapsed = dockStore.isOutputPanelContentCollapsed
         isApplyingOutputFromStore = false
@@ -605,7 +607,7 @@ final class ExplorerWindowLayoutState: ObservableObject {
                 default: 240,
                 in: defaults
             ),
-            isOutputPanelVisible: dockStore.isOutputPanelVisible,
+            isOutputPanelVisible: dockStore.isBottomDockVisible,
             outputPanelHeight: dockStore.outputPanelHeight,
             isOutputPanelContentCollapsed: dockStore.isOutputPanelContentCollapsed,
             fileListViewModeRaw: UserDefaultsStorage.string(
@@ -678,12 +680,12 @@ final class ActiveWindowLayoutCenter: ObservableObject {
     }
 
     func hideOutputPanel(on layout: ExplorerWindowLayoutState) {
-        layout.isOutputPanelVisible = false
+        layout.isBottomDockVisible = false
     }
 
     func hideOutputPanelOnAllWindows() {
         for layout in layouts.allObjects {
-            layout.isOutputPanelVisible = false
+            layout.isBottomDockVisible = false
         }
     }
 }
@@ -692,7 +694,7 @@ struct WindowLayoutCommands {
     var showPreview: Bool
     var showSnippets: Bool
     var showGit: Bool
-    var isOutputPanelVisible: Bool
+    var isBottomDockVisible: Bool
     var toggleLeftPanel: () -> Void
     var toggleRightPanel: () -> Void
     var togglePreview: () -> Void

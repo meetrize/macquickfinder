@@ -12,6 +12,8 @@ struct GitPanelView: View {
     var showsTopSeparator: Bool = false
     /// 标签宿主已有关闭时隐藏折叠/关闭，并强制展开内容。
     var showsCollapseAndClose: Bool = true
+    /// 宿主已有 kind 标签时隐藏面板内 kind 标题。
+    var showsKindTitle: Bool = true
     var onRevealPath: (String) -> Void = { _ in }
 
     @State private var showsPendingChanges = true
@@ -60,12 +62,13 @@ struct GitPanelView: View {
                 gitStatusStore.clear()
             }
         }
-        .onChange(of: chrome.showGit) { isVisible in
+        // 用面板自身显隐（含底部宿主 hasKind），勿绑 chrome.showGit（仅 trailing 为 true）。
+        .onChange(of: showGit) { isVisible in
             guard isVisible else { return }
             refreshIfNeeded(force: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .gitSettingsDidChange)) { _ in
-            guard chrome.showGit else { return }
+            guard showGit else { return }
             Task { await gitStatusStore.refresh(cwd: cwd) }
         }
         .alert(
@@ -108,11 +111,13 @@ struct GitPanelView: View {
                     .layoutPriority(8)
                 }
 
-                Text(L10n.Git.Panel.title)
-                    .font(.callout)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                    .layoutPriority(1)
+                if showsKindTitle {
+                    Text(L10n.Git.Panel.title)
+                        .font(.callout)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                }
 
                 if let snapshot, geo.size.width >= RightPanelChromeMetrics.searchRevealWidth + 80 {
                     Text(GitStatusPresentation.statusStrip(snapshot: snapshot))

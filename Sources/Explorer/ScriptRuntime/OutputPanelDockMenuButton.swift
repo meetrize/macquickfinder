@@ -112,7 +112,7 @@ final class OutputPanelDockMenuNSView: NSView {
             menu.addItem(item)
         }
         let newItem = NSMenuItem(
-            title: L10n.Dock.Output.newBottomPanel,
+            title: L10n.Dock.Output.showTerminal,
             action: #selector(newBottomPanel),
             keyEquivalent: ""
         )

@@ -267,71 +267,42 @@ struct RightPanelStackView: View {
 
     @ViewBuilder
     private func panelContent(for kind: PanelKind, fillsHeight: Bool) -> some View {
-        switch kind {
-        case .preview:
-            FilePreviewView(
-                hostWindowID: hostWindowID,
-                paneID: paneID,
-                showPreview: $chrome.showPreview,
-                chrome: chrome,
-                selection: $selection,
-                items: items,
-                directoryPath: cwd,
-                sortOrder: sortOrder,
-                showHiddenFiles: showHiddenFiles,
-                autoCalculateDirectorySizes: autoCalculateDirectorySizes,
-                metadataOverlay: directoryMetadataOverlay,
-                onNavigate: onNavigate,
-                onOpenItem: onOpenItem,
-                onOpenTerminalAtPath: onOpenTerminalAtPath,
-                showsCollapseAndClose: showsPanelCollapseAndClose
-            )
-        case .snippets:
-            SnippetsPanelView(
-                showSnippets: $chrome.showSnippets,
-                chrome: chrome,
-                selection: selection,
-                items: items,
+        let effective = chrome.effectiveRightPanelVisibility(
+            hasSelection: hasSelection,
+            rightPanelMode: rightPanelMode
+        )
+        DockEmbeddedPanel(
+            kind: kind,
+            layout: layout,
+            chrome: chrome,
+            gitStatusStore: gitStatusStore,
+            hostWindowID: hostWindowID,
+            paneID: paneID,
+            selection: $selection,
+            items: items,
+            cwd: cwd,
+            sortOrder: sortOrder,
+            showHiddenFiles: showHiddenFiles,
+            autoCalculateDirectorySizes: autoCalculateDirectorySizes,
+            directoryMetadataOverlay: directoryMetadataOverlay,
+            panelWidth: panelWidth,
+            showPreview: $chrome.showPreview,
+            showSnippets: $chrome.showSnippets,
+            showGit: $chrome.showGit,
+            chromeDensity: showsPanelCollapseAndClose ? .full : .hostEmbedded,
+            showsGitTopSeparator: fillsHeight
+                ? false
+                : (!effective.showPreview && !effective.showSnippets),
+            outputExecutionContext: OutputExecutionContext(
                 cwd: cwd,
-                showHiddenFiles: showHiddenFiles,
-                panelWidth: panelWidth,
-                showsCollapseAndClose: showsPanelCollapseAndClose
-            )
-        case .git:
-            let effective = chrome.effectiveRightPanelVisibility(
-                hasSelection: hasSelection,
-                rightPanelMode: rightPanelMode
-            )
-            GitPanelView(
-                showGit: $chrome.showGit,
-                chrome: chrome,
-                gitStatusStore: gitStatusStore,
-                selection: selection,
-                items: items,
-                cwd: cwd,
-                showsTopSeparator: fillsHeight
-                    ? false
-                    : (!effective.showPreview && !effective.showSnippets),
-                showsCollapseAndClose: showsPanelCollapseAndClose,
-                onRevealPath: onRevealGitPath
-            )
-        case .output:
-            // 右侧标签显示「终端」，内容直接铺满，不再套一层 Job/Shell 标签栏。
-            OutputPanelView(
-                layout: layout,
-                containerHeight: 800,
-                maxPanelHeight: 800,
-                embedStyle: .fillContainer,
-                executionContext: OutputExecutionContext(
-                    cwd: cwd,
-                    selectedItems: FileItem.resolveSelection(ids: selection, from: items),
-                    showHiddenFiles: showHiddenFiles
-                ),
-                onNavigateToDirectory: onNavigate,
-                showsDockMoveActions: false,
-                showsJobTabBar: false
-            )
-        }
+                selectedItems: FileItem.resolveSelection(ids: selection, from: items),
+                showHiddenFiles: showHiddenFiles
+            ),
+            onNavigate: onNavigate,
+            onOpenItem: onOpenItem,
+            onOpenTerminalAtPath: onOpenTerminalAtPath,
+            onRevealGitPath: onRevealGitPath
+        )
     }
 
     private func heightInput(

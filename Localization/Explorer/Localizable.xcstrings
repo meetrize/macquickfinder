@@ -10751,13 +10751,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New Output Panel at Bottom"
+            "value": "Show Terminal"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在底部新建输出面板"
+            "value": "显示终端"
           }
         }
       }

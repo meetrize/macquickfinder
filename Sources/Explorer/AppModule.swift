@@ -862,7 +862,7 @@ struct ExplorerApp: App {
                 )
             }
             .keyboardShortcut(ExplorerKeyboardShortcuts.toggleGit)
-            Button((keyLayout?.isOutputPanelVisible ?? false) ? L10n.Menu.hideOutputPanel : L10n.Menu.showOutputPanel) {
+            Button((keyLayout?.hasVisibleOutput ?? false) ? L10n.Menu.hideOutputPanel : L10n.Menu.showOutputPanel) {
                 performWindowLayoutAction(
                     onKeyLayout: { $0.toggleOutputPanel() },
                     fallback: { windowLayoutCommands?.toggleOutputPanel() }

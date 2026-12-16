@@ -129,20 +129,48 @@ extension WindowDockLayoutStore {
     }
 
     func setBottomColumnWidthRatio(leftIndex: Int, leftRatio: Double) {
-        var doc = document
-        guard var columns = doc.bottom.columns,
-              columns.indices.contains(leftIndex),
-              columns.indices.contains(leftIndex + 1) else { return }
-
+        var ratios = bottomColumns.map(\.widthRatio)
+        guard ratios.indices.contains(leftIndex),
+              ratios.indices.contains(leftIndex + 1) else { return }
         let rightIndex = leftIndex + 1
-        let pairSum = columns[leftIndex].widthRatio + columns[rightIndex].widthRatio
+        let pairSum = ratios[leftIndex] + ratios[rightIndex]
         let minRatio = 0.12
         let clampedLeft = min(max(leftRatio, minRatio), pairSum - minRatio)
-        columns[leftIndex].widthRatio = clampedLeft
-        columns[rightIndex].widthRatio = pairSum - clampedLeft
+        ratios[leftIndex] = clampedLeft
+        ratios[rightIndex] = pairSum - clampedLeft
+        applyBottomColumnWidthRatios(ratios)
+    }
+
+    /// 拖拽松手后一次性写入，避免每帧 `replaceDocument`。
+    func applyBottomColumnWidthRatios(_ ratios: [Double]) {
+        var doc = document
+        guard var columns = doc.bottom.columns, columns.count == ratios.count else { return }
+        for i in columns.indices {
+            columns[i].widthRatio = ratios[i]
+        }
         normalizeColumnRatios(&columns)
         doc.bottom.columns = columns
         replaceDocument(doc)
+    }
+
+    /// 仅在内存中调整一对列宽比，供拖拽过程使用（不写 Store）。
+    static func livePairWidthRatios(
+        _ ratios: [Double],
+        leftIndex: Int,
+        leftRatio: Double
+    ) -> [Double] {
+        var next = ratios
+        guard next.indices.contains(leftIndex),
+              next.indices.contains(leftIndex + 1) else { return ratios }
+        let rightIndex = leftIndex + 1
+        let pairSum = next[leftIndex] + next[rightIndex]
+        let minRatio = 0.12
+        let clampedLeft = min(max(leftRatio, minRatio), pairSum - minRatio)
+        next[leftIndex] = clampedLeft
+        next[rightIndex] = pairSum - clampedLeft
+        let sum = next.reduce(0, +)
+        guard sum > 0 else { return next }
+        return next.map { $0 / sum }
     }
 
     func focusedBottomColumn() -> PanelColumn? {
