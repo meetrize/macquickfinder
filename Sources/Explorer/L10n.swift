@@ -354,6 +354,12 @@ enum L10n {
             static var outputColorDark: String { ModuleLocalization.localized("settings.snippets.output_color.dark", bundle: .module) }
             static var outputColorLight: String { ModuleLocalization.localized("settings.snippets.output_color.light", bundle: .module) }
             static var outputColorGray: String { ModuleLocalization.localized("settings.snippets.output_color.gray", bundle: .module) }
+            static var outputAppearanceSection: String {
+                ModuleLocalization.localized("settings.snippets.output_appearance_section", bundle: .module)
+            }
+            static var outputAppearanceFooter: String {
+                ModuleLocalization.localized("settings.snippets.output_appearance_footer", bundle: .module)
+            }
             static var pinRecent: String { ModuleLocalization.localized("settings.pin_recent_snippets", bundle: .module) }
             static var autoShowOutput: String { ModuleLocalization.localized("settings.auto_show_output", bundle: .module) }
             static var confirmDestructive: String { ModuleLocalization.localized("settings.confirm_destructive", bundle: .module) }

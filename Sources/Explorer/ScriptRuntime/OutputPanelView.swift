@@ -148,8 +148,9 @@ struct OutputPanelView: View {
                 jobTabBar
                 if !layout.isOutputPanelContentCollapsed {
                     Text(L10n.Snippets.Output.emptyHint)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(tabTheme.placeholder.color)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(tabTheme.background.color)
                 }
             }
         }
@@ -169,41 +170,62 @@ struct OutputPanelView: View {
         ))
     }
 
+    private var tabTheme: OutputPanelTheme {
+        settings.outputColorScheme.theme
+    }
+
     private var jobTabBar: some View {
-        HStack(alignment: .center, spacing: 0) {
+        let theme = tabTheme
+        return HStack(alignment: .center, spacing: 0) {
             CenteredHorizontalScrollView(height: OutputPanelMetrics.titleBarHeight) {
-                HStack(alignment: .center, spacing: 4) {
-                    ForEach(jobStore.jobs) { job in
-                        jobTabChip(job: job)
+                HStack(alignment: .center, spacing: 0) {
+                    ForEach(Array(jobStore.jobs.enumerated()), id: \.element.id) { index, job in
+                        if index > 0 {
+                            Rectangle()
+                                .fill(theme.tabSeparator.color)
+                                .frame(width: 1)
+                                .frame(maxHeight: .infinity)
+                        }
+                        jobTabChip(job: job, theme: theme)
                     }
                 }
-                .padding(.horizontal, 8)
             }
             .frame(height: OutputPanelMetrics.titleBarHeight)
 
+            Rectangle()
+                .fill(theme.tabSeparator.color)
+                .frame(width: 1)
+                .frame(maxHeight: .infinity)
+
             titleBarIconButton(
                 systemName: layout.isOutputPanelContentCollapsed ? "chevron.up" : "chevron.down",
-                tooltip: layout.isOutputPanelContentCollapsed ? L10n.Snippets.Output.expand : L10n.Snippets.Output.collapse
+                tooltip: layout.isOutputPanelContentCollapsed ? L10n.Snippets.Output.expand : L10n.Snippets.Output.collapse,
+                theme: theme
             ) {
                 layout.isOutputPanelContentCollapsed.toggle()
             }
 
             titleBarIconButton(
                 systemName: "xmark",
-                tooltip: L10n.Snippets.Output.closePanel
+                tooltip: L10n.Snippets.Output.closePanel,
+                theme: theme
             ) {
                 jobStore.closeOutputPanel()
             }
         }
         .frame(height: OutputPanelMetrics.titleBarHeight)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(theme.tabBarBackground.color)
+        // 强制跟随 settings.outputColorScheme，避免静态 Style 漏刷新
+        .id(settings.outputColorScheme)
     }
 
-    private func jobTabChip(job: JobRecord) -> some View {
-        HStack(alignment: .center, spacing: 4) {
+    private func jobTabChip(job: JobRecord, theme: OutputPanelTheme) -> some View {
+        let isSelected = jobStore.selectedJobID == job.id
+        return HStack(alignment: .center, spacing: 4) {
             Text(job.snippetName)
                 .lineLimit(1)
-                .font(.system(size: 11))
+                .font(.system(size: 11, weight: isSelected ? .medium : .regular))
+                .foregroundStyle(isSelected ? theme.selectedTabText.color : theme.unselectedTabText.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -212,18 +234,22 @@ struct OutputPanelView: View {
 
             Image(systemName: "xmark")
                 .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(
+                    (isSelected ? theme.selectedTabText.color : theme.unselectedTabText.color)
+                        .opacity(0.75)
+                )
                 .frame(width: 14, height: 14)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     jobStore.removeJob(id: job.id)
                 }
         }
-        .padding(.horizontal, 6)
-        .frame(height: OutputPanelMetrics.titleBarChipHeight, alignment: .center)
-        .background(jobStore.selectedJobID == job.id ? Color.accentColor.opacity(0.2) : Color.clear)
-        .cornerRadius(4)
-        .padding(.trailing, 4)
+        .padding(.horizontal, 10)
         .frame(height: OutputPanelMetrics.titleBarHeight, alignment: .center)
+        .background(
+            Rectangle()
+                .fill(isSelected ? theme.selectedTabBackground.color : theme.unselectedTabBackground.color)
+        )
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             closeCurrentJobTab(jobID: job.id)
@@ -246,10 +272,12 @@ struct OutputPanelView: View {
     private func titleBarIconButton(
         systemName: String,
         tooltip: String,
+        theme: OutputPanelTheme,
         action: @escaping () -> Void
     ) -> some View {
         Image(systemName: systemName)
             .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(theme.tabBarIcon.color)
             .frame(
                 width: OutputPanelMetrics.titleBarIconWidth,
                 height: OutputPanelMetrics.titleBarHeight,

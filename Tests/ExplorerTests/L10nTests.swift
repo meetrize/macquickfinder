@@ -86,6 +86,8 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Settings.Snippets.outputColorDark, "settings.snippets.output_color.dark")
         XCTAssertNotEqual(L10n.Settings.Snippets.outputColorLight, "settings.snippets.output_color.light")
         XCTAssertNotEqual(L10n.Settings.Snippets.outputColorGray, "settings.snippets.output_color.gray")
+        XCTAssertNotEqual(L10n.Settings.Snippets.outputAppearanceSection, "settings.snippets.output_appearance_section")
+        XCTAssertNotEqual(L10n.Settings.Snippets.outputAppearanceFooter, "settings.snippets.output_appearance_footer")
         XCTAssertNotEqual(L10n.Snippets.Variable.n, "snippets.variable.n")
         XCTAssertNotEqual(L10n.Snippets.Variable.ask, "snippets.variable.ask")
         XCTAssertNotEqual(L10n.Snippets.Variable.askNamed, "snippets.variable.ask_named")

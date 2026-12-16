@@ -49,6 +49,16 @@ struct OutputPanelTheme: Equatable {
     let historyRunButtonBorder: OutputPanelRGB
     let scrollerKnob: OutputPanelRGB
     let scrollerTrack: OutputPanelRGB
+    /// 标签栏底色（未选中区域）。
+    let tabBarBackground: OutputPanelRGB
+    /// 当前选中标签背景（满高矩形）。
+    let selectedTabBackground: OutputPanelRGB
+    /// 未选中标签背景。
+    let unselectedTabBackground: OutputPanelRGB
+    let selectedTabText: OutputPanelRGB
+    let unselectedTabText: OutputPanelRGB
+    let tabSeparator: OutputPanelRGB
+    let tabBarIcon: OutputPanelRGB
 }
 
 enum OutputPanelColorScheme: String, CaseIterable, Identifiable, Codable {
@@ -100,7 +110,14 @@ private extension OutputPanelTheme {
         historyRunButtonIcon: OutputPanelRGB(0.14, 0.11, 0.05),
         historyRunButtonBorder: OutputPanelRGB(1.0, 0.85, 0.35),
         scrollerKnob: OutputPanelRGB(0.82, 0.74, 0.48, alpha: 0.95),
-        scrollerTrack: OutputPanelRGB(white: 0.45, alpha: 0.35)
+        scrollerTrack: OutputPanelRGB(white: 0.45, alpha: 0.35),
+        tabBarBackground: OutputPanelRGB(0.08, 0.08, 0.08),
+        selectedTabBackground: OutputPanelRGB(0.118, 0.118, 0.118),
+        unselectedTabBackground: OutputPanelRGB(0.08, 0.08, 0.08),
+        selectedTabText: OutputPanelRGB(0.95, 0.95, 0.95),
+        unselectedTabText: OutputPanelRGB(white: 0.62),
+        tabSeparator: OutputPanelRGB(1, 1, 1, alpha: 0.08),
+        tabBarIcon: OutputPanelRGB(white: 0.72)
     )
 
     /// 浅色纸面：高对比正文 + 暖色命令条。
@@ -127,7 +144,14 @@ private extension OutputPanelTheme {
         historyRunButtonIcon: OutputPanelRGB(0.14, 0.11, 0.05),
         historyRunButtonBorder: OutputPanelRGB(0.78, 0.58, 0.12),
         scrollerKnob: OutputPanelRGB(0.65, 0.65, 0.68, alpha: 0.9),
-        scrollerTrack: OutputPanelRGB(0.75, 0.75, 0.78, alpha: 0.35)
+        scrollerTrack: OutputPanelRGB(0.75, 0.75, 0.78, alpha: 0.35),
+        tabBarBackground: OutputPanelRGB(0.88, 0.88, 0.90),
+        selectedTabBackground: OutputPanelRGB(0.965, 0.965, 0.975),
+        unselectedTabBackground: OutputPanelRGB(0.88, 0.88, 0.90),
+        selectedTabText: OutputPanelRGB(0.12, 0.12, 0.14),
+        unselectedTabText: OutputPanelRGB(0.42, 0.42, 0.46),
+        tabSeparator: OutputPanelRGB(0, 0, 0, alpha: 0.10),
+        tabBarIcon: OutputPanelRGB(0.35, 0.35, 0.38)
     )
 
     /// 中性灰：低饱和控制台风格。
@@ -154,6 +178,13 @@ private extension OutputPanelTheme {
         historyRunButtonIcon: OutputPanelRGB(0.95, 0.95, 0.97),
         historyRunButtonBorder: OutputPanelRGB(0.68, 0.68, 0.70),
         scrollerKnob: OutputPanelRGB(0.60, 0.60, 0.62, alpha: 0.95),
-        scrollerTrack: OutputPanelRGB(0.40, 0.40, 0.42, alpha: 0.35)
+        scrollerTrack: OutputPanelRGB(0.40, 0.40, 0.42, alpha: 0.35),
+        tabBarBackground: OutputPanelRGB(0.16, 0.16, 0.18),
+        selectedTabBackground: OutputPanelRGB(0.22, 0.22, 0.24),
+        unselectedTabBackground: OutputPanelRGB(0.16, 0.16, 0.18),
+        selectedTabText: OutputPanelRGB(0.94, 0.94, 0.96),
+        unselectedTabText: OutputPanelRGB(0.62, 0.62, 0.66),
+        tabSeparator: OutputPanelRGB(1, 1, 1, alpha: 0.08),
+        tabBarIcon: OutputPanelRGB(0.72, 0.72, 0.76)
     )
 }

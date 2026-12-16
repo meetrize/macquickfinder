@@ -67,14 +67,23 @@ private struct SnippetsSettingsTab: View {
         ScrollView {
             Form {
                 Section {
-                    Picker(L10n.Settings.Snippets.displayMode, selection: $settings.displayMode) {
-                        ForEach(SnippetsDisplayMode.allCases) { mode in
-                            Text(mode.displayName).tag(mode)
-                        }
-                    }
                     Picker(L10n.Settings.Snippets.outputColorScheme, selection: $settings.outputColorScheme) {
                         ForEach(OutputPanelColorScheme.allCases) { scheme in
                             Text(scheme.displayName).tag(scheme)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text(L10n.Settings.Snippets.outputAppearanceSection)
+                } footer: {
+                    Text(L10n.Settings.Snippets.outputAppearanceFooter)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Section {
+                    Picker(L10n.Settings.Snippets.displayMode, selection: $settings.displayMode) {
+                        ForEach(SnippetsDisplayMode.allCases) { mode in
+                            Text(mode.displayName).tag(mode)
                         }
                     }
                     Toggle(L10n.Settings.Snippets.pinRecent, isOn: $settings.pinRecentlyExecutedSnippets)

@@ -955,10 +955,12 @@
 "settings.snippets.display.minimal" = "Minimal";
 "settings.snippets.display.standard" = "Standard";
 "settings.snippets.display_mode" = "Panel display mode";
+"settings.snippets.output_appearance_footer" = "Applies to the output console, command bar, and job tabs. Choose Light for a bright paper-like theme.";
+"settings.snippets.output_appearance_section" = "Output Panel Appearance";
 "settings.snippets.output_color.dark" = "Dark";
 "settings.snippets.output_color.gray" = "Gray";
 "settings.snippets.output_color.light" = "Light";
-"settings.snippets.output_color_scheme" = "Output panel color scheme";
+"settings.snippets.output_color_scheme" = "Color scheme";
 "settings.snippets.recording_generalize_paths" = "Generalize paths by default";
 "settings.snippets.recording_section" = "Operation Recording";
 "settings.snippets.recording_section_footer" = "Defaults for the review sheet and recording banner. Snippet execution during recording is not captured.";

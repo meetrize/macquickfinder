@@ -52,6 +52,14 @@ enum OutputPanelStyle {
     static var commandFieldInactiveBorderColor: Color { theme.commandFieldInactiveBorder.color }
     static var commandBarBackgroundColor: Color { theme.commandFieldBackground.color }
 
+    static var tabBarBackgroundColor: Color { theme.tabBarBackground.color }
+    static var selectedTabBackgroundColor: Color { theme.selectedTabBackground.color }
+    static var unselectedTabBackgroundColor: Color { theme.unselectedTabBackground.color }
+    static var selectedTabTextColor: Color { theme.selectedTabText.color }
+    static var unselectedTabTextColor: Color { theme.unselectedTabText.color }
+    static var tabSeparatorColor: Color { theme.tabSeparator.color }
+    static var tabBarIconColor: Color { theme.tabBarIcon.color }
+
     static func preferredAppearance(for scheme: OutputPanelColorScheme) -> NSAppearance? {
         switch scheme {
         case .light:

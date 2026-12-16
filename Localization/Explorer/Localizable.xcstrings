@@ -9793,19 +9793,53 @@
         }
       }
     },
+    "settings.snippets.output_appearance_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output Panel Appearance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输出面板外观"
+          }
+        }
+      }
+    },
+    "settings.snippets.output_appearance_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to the output console, command bar, and job tabs. Choose Light for a bright paper-like theme."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作用于输出区、命令栏与任务标签页。选择「浅色」可使用明亮纸面风格。"
+          }
+        }
+      }
+    },
     "settings.snippets.output_color_scheme": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Output panel color scheme"
+            "value": "Color scheme"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输出面板配色"
+            "value": "配色方案"
           }
         }
       }

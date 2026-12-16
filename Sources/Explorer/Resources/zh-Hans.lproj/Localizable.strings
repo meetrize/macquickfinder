@@ -955,10 +955,12 @@
 "settings.snippets.display.minimal" = "极简";
 "settings.snippets.display.standard" = "标准";
 "settings.snippets.display_mode" = "面板显示模式";
+"settings.snippets.output_appearance_footer" = "作用于输出区、命令栏与任务标签页。选择「浅色」可使用明亮纸面风格。";
+"settings.snippets.output_appearance_section" = "输出面板外观";
 "settings.snippets.output_color.dark" = "深色";
 "settings.snippets.output_color.gray" = "灰色";
 "settings.snippets.output_color.light" = "浅色";
-"settings.snippets.output_color_scheme" = "输出面板配色";
+"settings.snippets.output_color_scheme" = "配色方案";
 "settings.snippets.recording_generalize_paths" = "默认开启路径泛化";
 "settings.snippets.recording_section" = "操作录制";
 "settings.snippets.recording_section_footer" = "审阅面板与录制指示条的默认行为。录制期间执行 Snippet 不会被记录。";

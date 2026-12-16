@@ -254,6 +254,7 @@ enum PanelTopBarMetrics {
 
 enum OutputPanelMetrics {
     static let titleBarHeight: CGFloat = 26
-    static let titleBarChipHeight: CGFloat = 18
+    /// 满高矩形标签：与标题栏同高。
+    static let titleBarChipHeight: CGFloat = titleBarHeight
     static let titleBarIconWidth: CGFloat = 22
 }
