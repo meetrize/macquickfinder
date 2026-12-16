@@ -267,12 +267,23 @@ final class ExplorerPaneChromeState: ObservableObject {
 }
 
 extension PanelKind {
+    /// 右侧停靠标签标题。Output 在右侧显示为「终端」。
     var trailingTabTitle: String {
         switch self {
         case .preview: return L10n.Preview.title
         case .snippets: return L10n.Snippets.title
         case .git: return L10n.Git.Panel.title
-        case .output: return L10n.Dock.Panel.output
+        case .output: return L10n.Dock.Panel.terminal
+        }
+    }
+
+    /// 底部停靠标签标题。Output 在底部也显示为「终端」。
+    var bottomTabTitle: String {
+        switch self {
+        case .preview: return L10n.Preview.title
+        case .snippets: return L10n.Snippets.title
+        case .git: return L10n.Git.Panel.title
+        case .output: return L10n.Dock.Panel.terminal
         }
     }
 }

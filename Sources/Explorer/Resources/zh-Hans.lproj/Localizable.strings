@@ -96,6 +96,7 @@
 "dock.move.to_trailing" = "移到右侧面板";
 "dock.output.new_bottom_panel" = "在底部新建输出面板";
 "dock.panel.output" = "输出";
+"dock.panel.terminal" = "终端";
 "dock.trailing.close_tab" = "关闭";
 "dock.trailing.layout_menu" = "右侧面板布局";
 "dock.trailing.layout_stack" = "堆叠显示";
@@ -504,7 +505,7 @@
 "menu.export_snippets" = "导出全部 Snippets…";
 "menu.go" = "前往";
 "menu.hide_git" = "关闭 Git 面板";
-"menu.hide_output" = "关闭输出面板";
+"menu.hide_output" = "关闭终端";
 "menu.hide_preview" = "关闭预览";
 "menu.hide_snippets" = "关闭 Snippets";
 "menu.import_snippets" = "导入 Snippets…";
@@ -513,7 +514,7 @@
 "menu.previous_preview" = "上一个预览";
 "menu.reattach_preview" = "收回预览到侧栏";
 "menu.show_git" = "显示 Git 面板";
-"menu.show_output" = "显示输出面板";
+"menu.show_output" = "显示终端";
 "menu.show_preview" = "显示预览";
 "menu.show_snippets" = "显示 Snippets";
 "menu.toggle_left_panel" = "切换左侧面板";

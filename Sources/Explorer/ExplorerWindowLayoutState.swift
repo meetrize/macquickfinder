@@ -508,6 +508,9 @@ final class ExplorerWindowLayoutState: ObservableObject {
 
     @discardableResult
     func focusOrCreatePanel(_ kind: PanelKind, defaultRegion: DockRegionID) -> DockFocusResult {
+        if kind == .output {
+            dockStore.ensureSingleOutputInstance()
+        }
         let result = dockStore.focusOrCreate(kind, defaultRegion: defaultRegion)
         syncOutputVisibilityFromDockStore()
         if kind == .output {

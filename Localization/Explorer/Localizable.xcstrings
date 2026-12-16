@@ -2948,13 +2948,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Output Panel"
+            "value": "Hide Terminal"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭输出面板"
+            "value": "关闭终端"
           }
         }
       }
@@ -3084,13 +3084,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Output Panel"
+            "value": "Show Terminal"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示输出面板"
+            "value": "显示终端"
           }
         }
       }
@@ -10537,6 +10537,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "输出"
+          }
+        }
+      }
+    },
+    "dock.panel.terminal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端"
           }
         }
       }

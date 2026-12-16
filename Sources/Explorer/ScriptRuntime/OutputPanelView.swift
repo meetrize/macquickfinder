@@ -22,6 +22,8 @@ struct OutputPanelView: View {
     let executionContext: OutputExecutionContext
     var onNavigateToDirectory: (String) -> Void = { _ in }
     var showsDockMoveActions: Bool = true
+    /// 右侧「终端」标签内不再嵌套 Job/Shell 标签栏；底部「输出」仍保留。
+    var showsJobTabBar: Bool = true
     @ObservedObject private var jobStore = JobStore.shared
     @ObservedObject private var settings = SnippetsSettings.shared
     @State private var findText = ""
@@ -137,7 +139,7 @@ struct OutputPanelView: View {
         VStack(spacing: 0) {
             if !layout.isOutputPanelContentCollapsed, let job = jobStore.selectedJob {
                 VStack(spacing: 0) {
-                    jobTabBar
+                    terminalTopChrome
                         .layoutPriority(2)
                     outputArea(job: job)
                         .frame(minWidth: 0, minHeight: 0, maxHeight: .infinity)
@@ -171,7 +173,7 @@ struct OutputPanelView: View {
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .clipped()
             } else {
-                jobTabBar
+                terminalTopChrome
                 if !layout.isOutputPanelContentCollapsed {
                     Text(L10n.Snippets.Output.emptyHint)
                         .foregroundStyle(tabTheme.placeholder.color)
@@ -212,6 +214,48 @@ struct OutputPanelView: View {
         1 + jobTabBarTrailingIconCount * OutputPanelMetrics.titleBarIconWidth
     }
 
+    /// 顶部 chrome：多 Job 时用标签栏；否则只保留单个「终端」标题 + 操作，避免套娃标签。
+    @ViewBuilder
+    private var terminalTopChrome: some View {
+        if showsJobTabBar {
+            jobTabBar
+        } else if embedStyle == .windowBottom {
+            terminalSoloChrome
+        }
+        // fillContainer 且无 Job 栏：由右侧/底部宿主标签提供标题与关闭。
+    }
+
+    private var terminalSoloChrome: some View {
+        let theme = tabTheme
+        return HStack(spacing: 0) {
+            Text(L10n.Dock.Panel.terminal)
+                .lineLimit(1)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(theme.selectedTabText.color)
+                .padding(.horizontal, 10)
+                .frame(height: OutputPanelMetrics.titleBarHeight)
+                .background(theme.selectedTabBackground.color)
+                .contentShape(Rectangle())
+                .contextMenu {
+                    Button(L10n.Dock.Move.toTrailing) {
+                        layout.movePanel(.output, to: .trailing)
+                    }
+                    Divider()
+                    Button(L10n.Dock.Trailing.closeTab) {
+                        jobStore.closeOutputPanel()
+                    }
+                }
+
+            Spacer(minLength: 0)
+
+            terminalChromeTrailingActions(theme: theme)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: OutputPanelMetrics.titleBarHeight)
+        .background(theme.tabBarBackground.color)
+        .id(settings.outputColorScheme)
+    }
+
     private var jobTabBar: some View {
         let theme = tabTheme
         let trailingWidth = jobTabBarTrailingWidth
@@ -234,51 +278,9 @@ struct OutputPanelView: View {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: OutputPanelMetrics.titleBarHeight)
         .overlay(alignment: .trailing) {
-            HStack(spacing: 0) {
-                Rectangle()
-                    .fill(theme.tabSeparator.color)
-                    .frame(width: 1)
-                    .frame(maxHeight: .infinity)
-
-                if showsDockMoveActions {
-                    OutputPanelDockMenuButton(
-                        iconColor: theme.tabBarIcon.nsColor,
-                        showsMoveToTrailing: embedStyle == .windowBottom,
-                        onMoveToTrailing: { layout.movePanel(.output, to: .trailing) },
-                        onMoveToBottom: { layout.movePanel(.output, to: .bottom) },
-                        onNewBottomPanel: { layout.addOutputPanel(in: .bottom) }
-                    )
-                    .frame(
-                        width: OutputPanelMetrics.titleBarIconWidth,
-                        height: OutputPanelMetrics.titleBarHeight
-                    )
-                    .help(L10n.Dock.Move.menu)
-                }
-
-                if embedStyle == .windowBottom {
-                    titleBarIconButton(
-                        systemName: layout.isOutputPanelContentCollapsed ? "chevron.up" : "chevron.down",
-                        tooltip: layout.isOutputPanelContentCollapsed ? L10n.Snippets.Output.expand : L10n.Snippets.Output.collapse,
-                        theme: theme
-                    ) {
-                        layout.isOutputPanelContentCollapsed.toggle()
-                    }
-                }
-
-                titleBarIconButton(
-                    systemName: "xmark",
-                    tooltip: L10n.Snippets.Output.closePanel,
-                    theme: theme
-                ) {
-                    if embedStyle == .fillContainer {
-                        layout.dockStore.closeKind(.output)
-                    } else {
-                        jobStore.closeOutputPanel()
-                    }
-                }
-            }
-            .frame(width: trailingWidth, height: OutputPanelMetrics.titleBarHeight)
-            .background(theme.tabBarBackground.color)
+            terminalChromeTrailingActions(theme: theme)
+                .frame(width: trailingWidth, height: OutputPanelMetrics.titleBarHeight)
+                .background(theme.tabBarBackground.color)
         }
         .frame(minWidth: trailingWidth, maxWidth: .infinity)
         .frame(height: OutputPanelMetrics.titleBarHeight)
@@ -287,10 +289,69 @@ struct OutputPanelView: View {
         .id(settings.outputColorScheme)
     }
 
+    @ViewBuilder
+    private func terminalChromeTrailingActions(theme: OutputPanelTheme) -> some View {
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(theme.tabSeparator.color)
+                .frame(width: 1)
+                .frame(maxHeight: .infinity)
+
+            if showsDockMoveActions {
+                OutputPanelDockMenuButton(
+                    iconColor: theme.tabBarIcon.nsColor,
+                    showsMoveToTrailing: embedStyle == .windowBottom,
+                    onMoveToTrailing: { layout.movePanel(.output, to: .trailing) },
+                    onMoveToBottom: { layout.movePanel(.output, to: .bottom) },
+                    onNewBottomPanel: { layout.addOutputPanel(in: .bottom) }
+                )
+                .frame(
+                    width: OutputPanelMetrics.titleBarIconWidth,
+                    height: OutputPanelMetrics.titleBarHeight
+                )
+                .help(L10n.Dock.Move.menu)
+            }
+
+            if embedStyle == .windowBottom {
+                titleBarIconButton(
+                    systemName: layout.isOutputPanelContentCollapsed ? "chevron.up" : "chevron.down",
+                    tooltip: layout.isOutputPanelContentCollapsed ? L10n.Snippets.Output.expand : L10n.Snippets.Output.collapse,
+                    theme: theme
+                ) {
+                    layout.isOutputPanelContentCollapsed.toggle()
+                }
+            }
+
+            titleBarIconButton(
+                systemName: "xmark",
+                tooltip: L10n.Snippets.Output.closePanel,
+                theme: theme
+            ) {
+                if embedStyle == .fillContainer {
+                    layout.dockStore.closeKind(.output)
+                } else {
+                    jobStore.closeOutputPanel()
+                }
+            }
+        }
+    }
+
+    private func jobTabTitle(for job: JobRecord) -> String {
+        // 交互式 Shell 会话在标签上统一显示「终端」，避免硬编码 Shell。
+        if case .shellSession = job.source {
+            return L10n.Dock.Panel.terminal
+        }
+        // 旧会话可能仍存 "Shell" 字面名。
+        if job.snippetName.compare("Shell", options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame {
+            return L10n.Dock.Panel.terminal
+        }
+        return job.snippetName
+    }
+
     private func jobTabChip(job: JobRecord, theme: OutputPanelTheme) -> some View {
         let isSelected = jobStore.selectedJobID == job.id
         return HStack(alignment: .center, spacing: 4) {
-            Text(job.snippetName)
+            Text(jobTabTitle(for: job))
                 .lineLimit(1)
                 .font(.system(size: 11, weight: isSelected ? .medium : .regular))
                 .foregroundStyle(isSelected ? theme.selectedTabText.color : theme.unselectedTabText.color)

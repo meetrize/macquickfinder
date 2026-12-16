@@ -24,7 +24,8 @@ struct BottomDockHostView: View {
         Group {
             if !layout.isOutputPanelVisible || kinds.isEmpty {
                 EmptyView()
-            } else if !isColumns, kinds.count == 1, kinds.first == .output {
+            } else if !isColumns, !kinds.isEmpty, kinds.allSatisfy({ $0 == .output }) {
+                // 底部仅有终端时：单一 chrome，不再套宿主标签 + Job 标签。
                 OutputPanelView(
                     layout: layout,
                     containerHeight: containerHeight,
@@ -32,7 +33,9 @@ struct BottomDockHostView: View {
                     embedStyle: .windowBottom,
                     executionContext: executionContext,
                     onNavigateToDirectory: onNavigateToDirectory,
-                    showsDockMoveActions: true
+                    // 搬家走标签右键「移到右侧」，不再显示 ⋯ 按钮。
+                    showsDockMoveActions: false,
+                    showsJobTabBar: false
                 )
                 .dockDropHighlight(isHostRegionTargeted)
                 .onDrop(
@@ -43,6 +46,9 @@ struct BottomDockHostView: View {
                         isTargeted: $isHostRegionTargeted
                     )
                 )
+                .onAppear {
+                    store.ensureSingleOutputInstance()
+                }
             } else {
                 GeometryReader { geo in
                     VStack(spacing: 0) {
@@ -254,7 +260,7 @@ struct BottomDockHostView: View {
         let isTargeted = targetedInstanceID == instanceID
 
         return HStack(spacing: 4) {
-            Text(kind.trailingTabTitle)
+            Text(kind.bottomTabTitle)
                 .lineLimit(1)
                 .font(.system(size: 11, weight: isSelected ? .medium : .regular))
                 .foregroundStyle(isSelected ? Color.primary : Color.secondary)
@@ -315,13 +321,14 @@ struct BottomDockHostView: View {
                 embedStyle: .fillContainer,
                 executionContext: executionContext,
                 onNavigateToDirectory: onNavigateToDirectory,
-                showsDockMoveActions: false
+                showsDockMoveActions: false,
+                showsJobTabBar: false
             )
         case .some(let kind):
             if let accessoryContent {
                 accessoryContent(kind)
             } else {
-                Text(kind.trailingTabTitle)
+                Text(kind.bottomTabTitle)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

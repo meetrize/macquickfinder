@@ -121,8 +121,25 @@ extension WindowDockLayoutStore {
         return true
     }
 
+    /// 菜单「显示终端」等入口：只保留一个 Output 实例，避免底部出现多个「终端」标签。
+    func ensureSingleOutputInstance() {
+        let outputIDs = document.instances.values
+            .filter { $0.kind == .output }
+            .map(\.id)
+        guard outputIDs.count > 1 else { return }
+        let keep = outputIDs.contains(DockStableInstanceID.output)
+            ? DockStableInstanceID.output
+            : outputIDs[0]
+        for id in outputIDs where id != keep {
+            closeInstance(id)
+        }
+    }
+
     @discardableResult
     func focusOrCreate(_ kind: PanelKind, defaultRegion: DockRegionID) -> DockFocusResult {
+        if kind == .output {
+            ensureSingleOutputInstance()
+        }
         if let existingRegion = region(of: kind) {
             focusKind(kind, in: existingRegion)
             return .focused

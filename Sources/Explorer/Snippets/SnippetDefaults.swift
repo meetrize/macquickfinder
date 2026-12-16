@@ -26,7 +26,7 @@ enum SnippetDefaults {
     /// 输出面板底部续跑命令时使用的默认 zsh Snippet（无绑定 Snippet 的 Job 亦可执行）。
     static var inPlaceShellSnippet: Snippet {
         Snippet(
-            name: "Shell",
+            name: L10n.Dock.Panel.terminal,
             scriptType: .shell,
             scope: .anytime,
             content: "",

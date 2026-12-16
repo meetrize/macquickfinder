@@ -96,6 +96,7 @@
 "dock.move.to_trailing" = "Move to Right Panel";
 "dock.output.new_bottom_panel" = "New Output Panel at Bottom";
 "dock.panel.output" = "Output";
+"dock.panel.terminal" = "Terminal";
 "dock.trailing.close_tab" = "Close";
 "dock.trailing.layout_menu" = "Right panel layout";
 "dock.trailing.layout_stack" = "Stack panels";
@@ -504,7 +505,7 @@
 "menu.export_snippets" = "Export All Snippets…";
 "menu.go" = "Go";
 "menu.hide_git" = "Hide Git Panel";
-"menu.hide_output" = "Hide Output Panel";
+"menu.hide_output" = "Hide Terminal";
 "menu.hide_preview" = "Hide Preview";
 "menu.hide_snippets" = "Hide Snippets";
 "menu.import_snippets" = "Import Snippets…";
@@ -513,7 +514,7 @@
 "menu.previous_preview" = "Previous Preview";
 "menu.reattach_preview" = "Move Preview Back to Sidebar";
 "menu.show_git" = "Show Git Panel";
-"menu.show_output" = "Show Output Panel";
+"menu.show_output" = "Show Terminal";
 "menu.show_preview" = "Show Preview";
 "menu.show_snippets" = "Show Snippets";
 "menu.toggle_left_panel" = "Toggle Left Panel";

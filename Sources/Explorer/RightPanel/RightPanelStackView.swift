@@ -308,6 +308,7 @@ struct RightPanelStackView: View {
                 onRevealPath: onRevealGitPath
             )
         case .output:
+            // 右侧标签显示「终端」，内容直接铺满，不再套一层 Job/Shell 标签栏。
             OutputPanelView(
                 layout: layout,
                 containerHeight: 800,
@@ -319,7 +320,8 @@ struct RightPanelStackView: View {
                     showHiddenFiles: showHiddenFiles
                 ),
                 onNavigateToDirectory: onNavigate,
-                showsDockMoveActions: true
+                showsDockMoveActions: false,
+                showsJobTabBar: false
             )
         }
     }

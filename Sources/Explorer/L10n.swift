@@ -565,6 +565,8 @@ enum L10n {
     enum Dock {
         enum Panel {
             static var output: String { ModuleLocalization.localized("dock.panel.output", bundle: .module) }
+            /// 右侧标签栏标题：停靠到 trailing 时显示为「终端」，不再套一层「输出」。
+            static var terminal: String { ModuleLocalization.localized("dock.panel.terminal", bundle: .module) }
         }
 
         enum Trailing {
