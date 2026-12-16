@@ -65,4 +65,30 @@ final class PreviewCodeTextView: NSTextView {
         guard allowsEditing else { return }
         super.paste(sender)
     }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event) ?? NSMenu(title: "")
+        let range = selectedRange()
+        guard range.length > 0 else { return menu }
+        let selected = (string as NSString).substring(with: range)
+        guard !selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return menu }
+
+        menu.addItem(NSMenuItem.separator())
+        let item = NSMenuItem(
+            title: L10n.AI.Preview.sendToAI,
+            action: #selector(sendSelectionToAI(_:)),
+            keyEquivalent: ""
+        )
+        item.target = self
+        item.representedObject = selected
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func sendSelectionToAI(_ sender: NSMenuItem) {
+        guard let text = sender.representedObject as? String else { return }
+        Task { @MainActor in
+            AIBridge.sendPreviewSelection(text, filePath: nil)
+        }
+    }
 }

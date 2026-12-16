@@ -61,6 +61,7 @@ enum L10n {
         static var manageStorage: String { ModuleLocalization.localized("action.manage_storage", bundle: .module) }
         static var services: String { ModuleLocalization.localized("action.services", bundle: .module) }
         static var openTerminalHere: String { ModuleLocalization.localized("action.open_terminal_here", bundle: .module) }
+        static var addToAIChat: String { ModuleLocalization.localized("action.add_to_ai_chat", bundle: .module) }
         static var openClipboardPath: String { ModuleLocalization.localized("action.open_clipboard_path", bundle: .module) }
         static var revealInFinder: String { ModuleLocalization.localized("action.reveal_in_finder", bundle: .module) }
         static var extract: String { ModuleLocalization.localized("action.extract", bundle: .module) }
@@ -95,6 +96,8 @@ enum L10n {
         static var showGit: String { ModuleLocalization.localized("menu.show_git", bundle: .module) }
         static var hideOutputPanel: String { ModuleLocalization.localized("menu.hide_output", bundle: .module) }
         static var showOutputPanel: String { ModuleLocalization.localized("menu.show_output", bundle: .module) }
+        static var hideAI: String { ModuleLocalization.localized("menu.hide_ai", bundle: .module) }
+        static var showAI: String { ModuleLocalization.localized("menu.show_ai", bundle: .module) }
         static var importSnippets: String { ModuleLocalization.localized("menu.import_snippets", bundle: .module) }
         static var exportSnippets: String { ModuleLocalization.localized("menu.export_snippets", bundle: .module) }
         static var openPreviewDetached: String { ModuleLocalization.localized("menu.open_preview_detached", bundle: .module) }
@@ -287,6 +290,100 @@ enum L10n {
             static var snippets: String { ModuleLocalization.localized("settings.tab.snippets", bundle: .module) }
             static var preview: String { ModuleLocalization.localized("settings.tab.preview", bundle: .module) }
             static var shortcuts: String { ModuleLocalization.localized("settings.tab.shortcuts", bundle: .module) }
+            static var ai: String { ModuleLocalization.localized("settings.tab.ai", bundle: .module) }
+        }
+
+        enum AI {
+            static var providersSection: String { ModuleLocalization.localized("settings.ai.providers_section", bundle: .module) }
+            static var providersFooter: String { ModuleLocalization.localized("settings.ai.providers_footer", bundle: .module) }
+            static var emptyProviders: String { ModuleLocalization.localized("settings.ai.empty_providers", bundle: .module) }
+            static var addProvider: String { ModuleLocalization.localized("settings.ai.add_provider", bundle: .module) }
+            static var removeProvider: String { ModuleLocalization.localized("settings.ai.remove_provider", bundle: .module) }
+            static var disabledBadge: String { ModuleLocalization.localized("settings.ai.disabled_badge", bundle: .module) }
+            static var providerDetailSection: String { ModuleLocalization.localized("settings.ai.provider_detail_section", bundle: .module) }
+            static var displayName: String { ModuleLocalization.localized("settings.ai.display_name", bundle: .module) }
+            static var baseURL: String { ModuleLocalization.localized("settings.ai.base_url", bundle: .module) }
+            static var apiKey: String { ModuleLocalization.localized("settings.ai.api_key", bundle: .module) }
+            static var saveAPIKey: String { ModuleLocalization.localized("settings.ai.save_api_key", bundle: .module) }
+            static var apiKeySaved: String { ModuleLocalization.localized("settings.ai.api_key_saved", bundle: .module) }
+            static var noAPIKeyNeeded: String { ModuleLocalization.localized("settings.ai.no_api_key_needed", bundle: .module) }
+            static var testConnection: String { ModuleLocalization.localized("settings.ai.test_connection", bundle: .module) }
+            static var modelsSection: String { ModuleLocalization.localized("settings.ai.models_section", bundle: .module) }
+            static var customModelID: String { ModuleLocalization.localized("settings.ai.custom_model_id", bundle: .module) }
+            static var customModelName: String { ModuleLocalization.localized("settings.ai.custom_model_name", bundle: .module) }
+            static var addModel: String { ModuleLocalization.localized("settings.ai.add_model", bundle: .module) }
+            static var defaultsSection: String { ModuleLocalization.localized("settings.ai.defaults_section", bundle: .module) }
+            static var defaultsFooter: String { ModuleLocalization.localized("settings.ai.defaults_footer", bundle: .module) }
+            static var defaultGlobal: String { ModuleLocalization.localized("settings.ai.default_global", bundle: .module) }
+            static var defaultVision: String { ModuleLocalization.localized("settings.ai.default_vision", bundle: .module) }
+            static var defaultCode: String { ModuleLocalization.localized("settings.ai.default_code", bundle: .module) }
+            static var defaultLongContext: String { ModuleLocalization.localized("settings.ai.default_long_context", bundle: .module) }
+            static var defaultNone: String { ModuleLocalization.localized("settings.ai.default_none", bundle: .module) }
+            static var toolsSection: String { ModuleLocalization.localized("settings.ai.tools_section", bundle: .module) }
+            static var installCLI: String { ModuleLocalization.localized("settings.ai.install_cli", bundle: .module) }
+            static var installCLIFooter: String { ModuleLocalization.localized("settings.ai.install_cli_footer", bundle: .module) }
+            static var usageSection: String { ModuleLocalization.localized("settings.ai.usage_section", bundle: .module) }
+            static var usageEmpty: String { ModuleLocalization.localized("settings.ai.usage_empty", bundle: .module) }
+            static var usageReset: String { ModuleLocalization.localized("settings.ai.usage_reset", bundle: .module) }
+            static var usageFooter: String { ModuleLocalization.localized("settings.ai.usage_footer", bundle: .module) }
+
+            static func usageSummary(_ requests: Int, _ tokens: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.usage_summary %lld %lld",
+                        bundle: .module
+                    ),
+                    Int64(requests),
+                    Int64(tokens)
+                )
+            }
+
+            static func usageRow(_ requests: Int, _ tokens: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.usage_row %lld %lld",
+                        bundle: .module
+                    ),
+                    Int64(requests),
+                    Int64(tokens)
+                )
+            }
+            static var installCLIMissingBinary: String {
+                ModuleLocalization.localized("settings.ai.install_cli_missing_binary", bundle: .module)
+            }
+            static var installCLISuccess: String {
+                ModuleLocalization.localized("settings.ai.install_cli_success", bundle: .module)
+            }
+            static func installCLIFailed(_ path: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("settings.ai.install_cli_failed %@", bundle: .module),
+                    path
+                )
+            }
+            static var testInvalidURL: String { ModuleLocalization.localized("settings.ai.test_invalid_url", bundle: .module) }
+            static var testMissingKey: String { ModuleLocalization.localized("settings.ai.test_missing_key", bundle: .module) }
+            static var testNoHTTPResponse: String { ModuleLocalization.localized("settings.ai.test_no_http_response", bundle: .module) }
+
+            static func testSuccess(_ status: Int, _ bytes: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.test_success %lld %lld",
+                        bundle: .module
+                    ),
+                    Int64(status),
+                    Int64(bytes)
+                )
+            }
+
+            static func testHTTPError(_ status: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.test_http_error %lld",
+                        bundle: .module
+                    ),
+                    Int64(status)
+                )
+            }
         }
 
         enum Shortcuts {
@@ -567,6 +664,7 @@ enum L10n {
             static var output: String { ModuleLocalization.localized("dock.panel.output", bundle: .module) }
             /// 右侧标签栏标题：停靠到 trailing 时显示为「终端」，不再套一层「输出」。
             static var terminal: String { ModuleLocalization.localized("dock.panel.terminal", bundle: .module) }
+            static var ai: String { ModuleLocalization.localized("dock.panel.ai", bundle: .module) }
         }
 
         enum Trailing {
@@ -597,6 +695,325 @@ enum L10n {
             static var mergeTabs: String { ModuleLocalization.localized("dock.bottom.merge_tabs", bundle: .module) }
             static var moveToNewColumn: String { ModuleLocalization.localized("dock.bottom.move_to_new_column", bundle: .module) }
             static var splitNeedTwoTabs: String { ModuleLocalization.localized("dock.bottom.split_need_two_tabs", bundle: .module) }
+        }
+    }
+
+    enum AI {
+        enum Panel {
+            static var placeholderTitle: String {
+                ModuleLocalization.localized("ai.panel.placeholder_title", bundle: .module)
+            }
+            static var placeholderSubtitle: String {
+                ModuleLocalization.localized("ai.panel.placeholder_subtitle", bundle: .module)
+            }
+        }
+
+        enum Chat {
+            static var newSession: String { ModuleLocalization.localized("ai.chat.new_session", bundle: .module) }
+            static var deleteSession: String { ModuleLocalization.localized("ai.chat.delete_session", bundle: .module) }
+            static var send: String { ModuleLocalization.localized("ai.chat.send", bundle: .module) }
+            static var stop: String { ModuleLocalization.localized("ai.chat.stop", bundle: .module) }
+            static var inputPlaceholder: String { ModuleLocalization.localized("ai.chat.input_placeholder", bundle: .module) }
+            static var inputHint: String { ModuleLocalization.localized("ai.chat.input_hint", bundle: .module) }
+            static var emptyHint: String { ModuleLocalization.localized("ai.chat.empty_hint", bundle: .module) }
+            static var roleUser: String { ModuleLocalization.localized("ai.chat.role_user", bundle: .module) }
+            static var roleAssistant: String { ModuleLocalization.localized("ai.chat.role_assistant", bundle: .module) }
+            static var noModel: String { ModuleLocalization.localized("ai.chat.no_model", bundle: .module) }
+            static var defaultAttachmentPrompt: String {
+                ModuleLocalization.localized("ai.chat.default_attachment_prompt", bundle: .module)
+            }
+            static var errorNoProvider: String { ModuleLocalization.localized("ai.chat.error_no_provider", bundle: .module) }
+            static var errorMissingKey: String { ModuleLocalization.localized("ai.chat.error_missing_key", bundle: .module) }
+            static var errorInvalidURL: String { ModuleLocalization.localized("ai.chat.error_invalid_url", bundle: .module) }
+            static var errorEmptyResponse: String { ModuleLocalization.localized("ai.chat.error_empty_response", bundle: .module) }
+            static var errorCancelled: String { ModuleLocalization.localized("ai.chat.error_cancelled", bundle: .module) }
+
+            static func errorHTTP(_ status: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.error_http %lld", bundle: .module),
+                    Int64(status)
+                )
+            }
+
+            static func errorDecoding(_ detail: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.error_decoding %@", bundle: .module),
+                    detail
+                )
+            }
+        }
+
+        enum History {
+            static var title: String { ModuleLocalization.localized("ai.history.title", bundle: .module) }
+            static var open: String { ModuleLocalization.localized("ai.history.open", bundle: .module) }
+            static var searchPlaceholder: String {
+                ModuleLocalization.localized("ai.history.search_placeholder", bundle: .module)
+            }
+            static var empty: String { ModuleLocalization.localized("ai.history.empty", bundle: .module) }
+            static var rename: String { ModuleLocalization.localized("ai.history.rename", bundle: .module) }
+            static var renamePrompt: String {
+                ModuleLocalization.localized("ai.history.rename_prompt", bundle: .module)
+            }
+            static var pin: String { ModuleLocalization.localized("ai.history.pin", bundle: .module) }
+            static var unpin: String { ModuleLocalization.localized("ai.history.unpin", bundle: .module) }
+            static var delete: String { ModuleLocalization.localized("ai.history.delete", bundle: .module) }
+            static var sourceInteractive: String {
+                ModuleLocalization.localized("ai.history.source_interactive", bundle: .module)
+            }
+            static var sourceCLI: String { ModuleLocalization.localized("ai.history.source_cli", bundle: .module) }
+            static var sourceCLIFallback: String {
+                ModuleLocalization.localized("ai.history.source_cli_fallback", bundle: .module)
+            }
+            static var sourceSnippetGeneric: String {
+                ModuleLocalization.localized("ai.history.source_snippet_generic", bundle: .module)
+            }
+
+            static func sourceSnippet(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.history.source_snippet %@", bundle: .module),
+                    name
+                )
+            }
+        }
+
+        enum Actions {
+            static var title: String { ModuleLocalization.localized("ai.actions.title", bundle: .module) }
+            static var applySelected: String {
+                ModuleLocalization.localized("ai.actions.apply_selected", bundle: .module)
+            }
+            static var appliedHint: String {
+                ModuleLocalization.localized("ai.actions.applied_hint", bundle: .module)
+            }
+            static var confirmTitle: String {
+                ModuleLocalization.localized("ai.actions.confirm_title", bundle: .module)
+            }
+            static var invalidPaths: String {
+                ModuleLocalization.localized("ai.actions.invalid_paths", bundle: .module)
+            }
+            static var unsupportedOp: String {
+                ModuleLocalization.localized("ai.actions.unsupported_op", bundle: .module)
+            }
+            static var statusApplied: String {
+                ModuleLocalization.localized("ai.actions.status_applied", bundle: .module)
+            }
+            static var statusSkipped: String {
+                ModuleLocalization.localized("ai.actions.status_skipped", bundle: .module)
+            }
+
+            static func confirmMessage(_ count: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.actions.confirm_message %lld", bundle: .module),
+                    Int64(count)
+                )
+            }
+
+            static func statusFailed(_ detail: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.actions.status_failed %@", bundle: .module),
+                    detail
+                )
+            }
+        }
+
+        enum Slash {
+            static var summarize: String { ModuleLocalization.localized("ai.slash.summarize", bundle: .module) }
+            static var rename: String { ModuleLocalization.localized("ai.slash.rename", bundle: .module) }
+            static var translate: String { ModuleLocalization.localized("ai.slash.translate", bundle: .module) }
+            static var findDuplicates: String {
+                ModuleLocalization.localized("ai.slash.find_duplicates", bundle: .module)
+            }
+            static var readme: String { ModuleLocalization.localized("ai.slash.readme", bundle: .module) }
+
+            static func noSelectionHint(_ cwd: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.slash.no_selection %@", bundle: .module),
+                    cwd
+                )
+            }
+
+            static func promptSummarize(_ files: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.slash.prompt_summarize %@", bundle: .module),
+                    files
+                )
+            }
+
+            static func promptRename(_ files: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.slash.prompt_rename %@", bundle: .module),
+                    files
+                )
+            }
+
+            static func promptTranslate(_ files: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.slash.prompt_translate %@", bundle: .module),
+                    files
+                )
+            }
+
+            static func promptFindDuplicates(_ files: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.slash.prompt_find_duplicates %@",
+                        bundle: .module
+                    ),
+                    files
+                )
+            }
+
+            static func promptReadme(_ cwd: String, _ files: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.slash.prompt_readme %@ %@",
+                        bundle: .module
+                    ),
+                    cwd,
+                    files
+                )
+            }
+        }
+
+        enum Preview {
+            static var sendToAI: String { ModuleLocalization.localized("ai.preview.send_to_ai", bundle: .module) }
+
+            static func sendPrompt(_ text: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.preview.send_prompt %@", bundle: .module),
+                    text
+                )
+            }
+
+            static func sendPromptWithPath(_ path: String, _ text: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.preview.send_prompt_path %@ %@",
+                        bundle: .module
+                    ),
+                    path,
+                    text
+                )
+            }
+        }
+
+        enum Snippet {
+            static func saveBlock(_ index: Int, _ language: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.snippet.save_block %lld %@",
+                        bundle: .module
+                    ),
+                    Int64(index),
+                    language
+                )
+            }
+
+            static func defaultName(_ index: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.snippet.default_name %lld", bundle: .module),
+                    Int64(index)
+                )
+            }
+        }
+
+        enum Privacy {
+            static var title: String { ModuleLocalization.localized("ai.privacy.title", bundle: .module) }
+            static var message: String { ModuleLocalization.localized("ai.privacy.message", bundle: .module) }
+            static var continueAnyway: String {
+                ModuleLocalization.localized("ai.privacy.continue", bundle: .module)
+            }
+        }
+
+        enum Compare {
+            static var menu: String { ModuleLocalization.localized("ai.compare.menu", bundle: .module) }
+
+            static func prompt(_ a: String, _ b: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.compare.prompt %@ %@", bundle: .module),
+                    a,
+                    b
+                )
+            }
+        }
+
+        enum Organize {
+            static var menu: String { ModuleLocalization.localized("ai.organize.menu", bundle: .module) }
+
+            static func prompt(_ path: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.organize.prompt %@", bundle: .module),
+                    path
+                )
+            }
+        }
+
+        enum Directory {
+            static var askMenu: String { ModuleLocalization.localized("ai.directory.ask_menu", bundle: .module) }
+
+            static func askPrompt(_ path: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.directory.ask_prompt %@", bundle: .module),
+                    path
+                )
+            }
+        }
+
+        enum Recording {
+            static var optimize: String { ModuleLocalization.localized("ai.recording.optimize", bundle: .module) }
+
+            static func optimizePrompt(_ script: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.recording.optimize_prompt %@", bundle: .module),
+                    script
+                )
+            }
+        }
+
+        enum Explain {
+            static var button: String { ModuleLocalization.localized("ai.explain.button", bundle: .module) }
+
+            static func prompt(
+                cwd: String,
+                command: String,
+                exitCode: Int,
+                stderr: String,
+                stdout: String
+            ) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.explain.prompt %@ %@ %lld %@ %@",
+                        bundle: .module
+                    ),
+                    cwd,
+                    command,
+                    Int64(exitCode),
+                    stderr,
+                    stdout
+                )
+            }
+        }
+
+        enum Attachment {
+            static var binaryOnly: String { ModuleLocalization.localized("ai.attachment.binary_only", bundle: .module) }
+            static var visionUnavailable: String {
+                ModuleLocalization.localized("ai.attachment.vision_unavailable", bundle: .module)
+            }
+            static var imageTooLarge: String { ModuleLocalization.localized("ai.attachment.image_too_large", bundle: .module) }
+            static var fileTooLarge: String { ModuleLocalization.localized("ai.attachment.file_too_large", bundle: .module) }
+            static var readFailed: String { ModuleLocalization.localized("ai.attachment.read_failed", bundle: .module) }
+            static var pdfNoText: String { ModuleLocalization.localized("ai.attachment.pdf_no_text", bundle: .module) }
+            static var emptyDirectory: String { ModuleLocalization.localized("ai.attachment.empty_directory", bundle: .module) }
+            static var directoryTruncated: String {
+                ModuleLocalization.localized("ai.attachment.directory_truncated", bundle: .module)
+            }
+            static var truncated: String { ModuleLocalization.localized("ai.attachment.truncated", bundle: .module) }
+
+            static func attachedList(_ names: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.attachment.attached_list %@", bundle: .module),
+                    names
+                )
+            }
         }
     }
 

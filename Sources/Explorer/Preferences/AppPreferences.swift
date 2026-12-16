@@ -164,6 +164,14 @@ enum AppPreferences {
     enum Git {
         static let customExecutablePath = "git.customExecutablePath"
     }
+
+    /// AI 助手（供应商列表存 Application Support JSON；Key 在 Keychain）。
+    enum AI {
+        /// 默认模型选择 JSON（`AIDefaultModelSelection`）。
+        static let defaultModels = "ai.defaultModels"
+        /// 兼容提示：providers 文件名（实际路径见 `AIProviderStore`）。
+        static let providersFileName = "ai-providers.json"
+    }
 }
 
 /// 兼容旧调用方；新代码请使用 `AppPreferences`。

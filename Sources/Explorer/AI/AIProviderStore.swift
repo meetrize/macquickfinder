@@ -1,0 +1,212 @@
+import Combine
+import Foundation
+
+/// 供应商配置权威源：JSON 无明文 Key；API Key 仅在 Keychain。
+@MainActor
+final class AIProviderStore: ObservableObject {
+    static let shared = AIProviderStore()
+
+    @Published private(set) var providers: [AIProviderConfig] = []
+    @Published var defaults: AIDefaultModelSelection = .empty
+
+    private let fileManager: FileManager
+    private let defaultsStore: UserDefaults
+    private let storageURL: URL
+
+    init(
+        fileManager: FileManager = .default,
+        defaultsStore: UserDefaults = .standard,
+        storageURL: URL? = nil
+    ) {
+        self.fileManager = fileManager
+        self.defaultsStore = defaultsStore
+        if let storageURL {
+            self.storageURL = storageURL
+        } else {
+            let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+                ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            let dir = support.appendingPathComponent("Explorer", isDirectory: true)
+            self.storageURL = dir.appendingPathComponent(AppPreferences.AI.providersFileName)
+        }
+        load()
+    }
+
+    // MARK: - CRUD
+
+    func addProvider(kind: AIProviderKind) {
+        var provider = AIProviderPresets.makeProvider(kind: kind)
+        if kind.requiresAPIKey {
+            provider.apiKeyRef = provider.id.uuidString
+        }
+        providers.append(provider)
+        persistProviders()
+        ensureDefaultIfNeeded()
+    }
+
+    func updateProvider(_ provider: AIProviderConfig) {
+        guard let index = providers.firstIndex(where: { $0.id == provider.id }) else { return }
+        providers[index] = provider
+        persistProviders()
+        pruneInvalidDefaults()
+    }
+
+    func removeProvider(id: UUID) {
+        guard let provider = providers.first(where: { $0.id == id }) else { return }
+        if let ref = provider.apiKeyRef {
+            try? AIKeychain.deleteAPIKey(account: ref)
+        }
+        providers.removeAll { $0.id == id }
+        persistProviders()
+        pruneInvalidDefaults()
+    }
+
+    func setEnabled(id: UUID, enabled: Bool) {
+        guard let index = providers.firstIndex(where: { $0.id == id }) else { return }
+        providers[index].enabled = enabled
+        persistProviders()
+    }
+
+    func setAPIKey(_ key: String, for providerID: UUID) throws {
+        guard let index = providers.firstIndex(where: { $0.id == providerID }) else { return }
+        let account = providers[index].apiKeyRef ?? providerID.uuidString
+        providers[index].apiKeyRef = account
+        try AIKeychain.saveAPIKey(key, account: account)
+        persistProviders()
+    }
+
+    func apiKey(for providerID: UUID) -> String? {
+        guard let provider = providers.first(where: { $0.id == providerID }),
+              let account = provider.apiKeyRef
+        else { return nil }
+        return try? AIKeychain.loadAPIKey(account: account)
+    }
+
+    func hasAPIKey(for providerID: UUID) -> Bool {
+        guard let key = apiKey(for: providerID) else { return false }
+        return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    // MARK: - Defaults
+
+    func setDefault(_ slot: AIDefaultSlot, to ref: AIModelRef?) {
+        switch slot {
+        case .global: defaults.global = ref
+        case .vision: defaults.vision = ref
+        case .code: defaults.code = ref
+        case .longContext: defaults.longContext = ref
+        }
+        persistDefaults()
+    }
+
+    func resolvedModel(for slot: AIDefaultSlot) -> (AIProviderConfig, AIModelConfig)? {
+        let preferred: AIModelRef?
+        switch slot {
+        case .global: preferred = defaults.global
+        case .vision: preferred = defaults.vision
+        case .code: preferred = defaults.code
+        case .longContext: preferred = defaults.longContext
+        }
+        if let preferred, let pair = lookup(preferred) {
+            return pair
+        }
+        if slot != .global, let global = defaults.global, let pair = lookup(global) {
+            return pair
+        }
+        return firstEnabledModel()
+    }
+
+    func lookup(_ ref: AIModelRef) -> (AIProviderConfig, AIModelConfig)? {
+        guard let provider = providers.first(where: { $0.id == ref.providerID && $0.enabled }),
+              let model = provider.models.first(where: { $0.id == ref.modelConfigID })
+        else { return nil }
+        return (provider, model)
+    }
+
+    func allModelOptions() -> [(provider: AIProviderConfig, model: AIModelConfig)] {
+        providers
+            .filter(\.enabled)
+            .flatMap { provider in provider.models.map { (provider, $0) } }
+    }
+
+    // MARK: - Persistence
+
+    private struct FilePayload: Codable {
+        var providers: [AIProviderConfig]
+    }
+
+    func load() {
+        ensureDirectory()
+        if let data = try? Data(contentsOf: storageURL),
+           let payload = try? JSONDecoder().decode(FilePayload.self, from: data) {
+            providers = payload.providers
+        } else {
+            providers = []
+        }
+
+        if let data = defaultsStore.data(forKey: AppPreferences.AI.defaultModels),
+           let decoded = try? JSONDecoder().decode(AIDefaultModelSelection.self, from: data) {
+            defaults = decoded
+        } else {
+            defaults = .empty
+        }
+        pruneInvalidDefaults()
+        ensureDefaultIfNeeded()
+    }
+
+    private func persistProviders() {
+        ensureDirectory()
+        let payload = FilePayload(providers: providers)
+        guard let data = try? JSONEncoder().encode(payload) else { return }
+        try? data.write(to: storageURL, options: [.atomic])
+        objectWillChange.send()
+    }
+
+    private func persistDefaults() {
+        guard let data = try? JSONEncoder().encode(defaults) else { return }
+        defaultsStore.set(data, forKey: AppPreferences.AI.defaultModels)
+        objectWillChange.send()
+    }
+
+    private func ensureDirectory() {
+        let dir = storageURL.deletingLastPathComponent()
+        if !fileManager.fileExists(atPath: dir.path) {
+            try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+    }
+
+    private func pruneInvalidDefaults() {
+        var next = defaults
+        if let global = next.global, lookup(global) == nil { next.global = nil }
+        if let vision = next.vision, lookup(vision) == nil { next.vision = nil }
+        if let code = next.code, lookup(code) == nil { next.code = nil }
+        if let longContext = next.longContext, lookup(longContext) == nil { next.longContext = nil }
+        if next != defaults {
+            defaults = next
+            persistDefaults()
+        }
+    }
+
+    private func ensureDefaultIfNeeded() {
+        guard defaults.global == nil, let first = firstEnabledModel() else { return }
+        defaults.global = AIModelRef(providerID: first.0.id, modelConfigID: first.1.id)
+        persistDefaults()
+    }
+
+    private func firstEnabledModel() -> (AIProviderConfig, AIModelConfig)? {
+        for provider in providers where provider.enabled {
+            if let model = provider.models.first {
+                return (provider, model)
+            }
+        }
+        return nil
+    }
+}
+
+enum AIDefaultSlot: String, CaseIterable, Identifiable {
+    case global
+    case vision
+    case code
+    case longContext
+
+    var id: String { rawValue }
+}

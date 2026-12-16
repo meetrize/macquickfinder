@@ -36,6 +36,12 @@ struct SettingsView: View {
                     Label(L10n.Settings.Tab.shortcuts, systemImage: "keyboard")
                 }
                 .tag(SettingsTab.shortcuts)
+
+            AISettingsTab()
+                .tabItem {
+                    Label(L10n.Settings.Tab.ai, systemImage: "sparkles")
+                }
+                .tag(SettingsTab.ai)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {

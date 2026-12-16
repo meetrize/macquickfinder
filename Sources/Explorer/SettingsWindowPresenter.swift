@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 
 enum SettingsWindowMetrics {
-    static let defaultWidth: CGFloat = 520
-    static let defaultHeight: CGFloat = 500
-    static let minWidth: CGFloat = 480
-    static let minHeight: CGFloat = 400
+    static let defaultWidth: CGFloat = 560
+    static let defaultHeight: CGFloat = 560
+    static let minWidth: CGFloat = 520
+    static let minHeight: CGFloat = 420
 }
 
 @MainActor

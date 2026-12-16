@@ -345,7 +345,7 @@ final class WindowDockLayoutStore: ObservableObject {
         case .preview: cache.previewCollapsed = collapsed
         case .snippets: cache.snippetsCollapsed = collapsed
         case .git: cache.gitCollapsed = collapsed
-        case .output: break
+        case .output, .ai: break
         }
         doc.trailingSizeCache = cache
         if let id = doc.instanceID(for: kind), var instance = doc.instance(for: id) {
@@ -409,7 +409,7 @@ final class WindowDockLayoutStore: ObservableObject {
         case .preview: preview = visible
         case .snippets: snippets = visible
         case .git: git = visible
-        case .output: break
+        case .output, .ai: break
         }
         syncTrailingKinds(in: &doc, preview: preview, snippets: snippets, git: git)
         replaceDocument(doc)

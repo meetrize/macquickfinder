@@ -186,6 +186,18 @@ enum CommandPaletteRegistry {
             perform: { ToolbarBuiltinDispatcher.perform(.outputPanel, environment: $0.toolbarEnvironment) }
         ),
         CommandPaletteDefinition(
+            id: "toggle_ai",
+            title: { context in
+                context.layout.hasVisibleAI ? L10n.Menu.hideAI : L10n.Menu.showAI
+            },
+            category: L10n.Help.sectionTitle("output"),
+            keywords: ["ai", "assistant", "智能", "助手"],
+            shortcutDisplay: "⌘⇧I",
+            priority: 74,
+            isEnabled: { _ in true },
+            perform: { ToolbarBuiltinDispatcher.perform(.aiPanel, environment: $0.toolbarEnvironment) }
+        ),
+        CommandPaletteDefinition(
             id: "detach_preview",
             title: { _ in L10n.Menu.openPreviewDetached },
             category: L10n.Help.sectionTitle("preview"),

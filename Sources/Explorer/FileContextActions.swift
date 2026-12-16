@@ -34,6 +34,12 @@ struct FileContextActions {
     var extractToDownloads: ([FileItem]) -> Void = { _ in }
     /// 按需计算选中目录大小，并写入大小列覆盖层。
     var calculateFolderSizes: ([FileItem]) -> Void = { _ in }
+    /// 将选中项加入 AI 对话引用（打开/聚焦 AI 面板）。
+    var addToAIChat: ([FileItem]) -> Void = { _ in }
+    /// 恰好 2 项时：AI 对比差异。
+    var aiCompare: ([FileItem]) -> Void = { _ in }
+    /// 单目录 / 当前目录：智能整理建议。
+    var aiOrganize: (FileItem) -> Void = { _ in }
 }
 
 

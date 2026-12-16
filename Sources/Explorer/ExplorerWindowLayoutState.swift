@@ -507,6 +507,26 @@ final class ExplorerWindowLayoutState: ObservableObject {
         }
     }
 
+    func toggleAIPanel() {
+        if dockStore.hasVisibleAI {
+            if dockStore.isInTrailing(.ai) {
+                dockStore.closeKind(.ai)
+            }
+            if dockStore.isBottomDockVisible && dockStore.bottomOrderedKinds.contains(.ai) {
+                if dockStore.bottomOrderedKinds.allSatisfy({ $0 == .ai }) {
+                    isBottomDockVisible = false
+                } else {
+                    dockStore.closeKind(.ai)
+                }
+            }
+            syncOutputVisibilityFromDockStore()
+        } else {
+            _ = focusOrCreatePanel(.ai, defaultRegion: .bottom)
+        }
+    }
+
+    var hasVisibleAI: Bool { dockStore.hasVisibleAI }
+
     @discardableResult
     func focusOrCreatePanel(_ kind: PanelKind, defaultRegion: DockRegionID) -> DockFocusResult {
         if kind == .output {
@@ -695,12 +715,14 @@ struct WindowLayoutCommands {
     var showSnippets: Bool
     var showGit: Bool
     var isBottomDockVisible: Bool
+    var hasVisibleAI: Bool
     var toggleLeftPanel: () -> Void
     var toggleRightPanel: () -> Void
     var togglePreview: () -> Void
     var toggleSnippets: () -> Void
     var toggleGit: () -> Void
     var toggleOutputPanel: () -> Void
+    var toggleAIPanel: () -> Void
 }
 
 struct WindowLayoutCommandsKey: FocusedValueKey {

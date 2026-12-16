@@ -110,6 +110,7 @@ enum ToolbarBuiltinID: String, Codable, CaseIterable, Identifiable {
     case git
     case recordOperations
     case outputPanel
+    case aiPanel
     case newFolder
     case newFile
     case delete
@@ -259,6 +260,7 @@ struct ToolbarLayoutConfig: Codable, Equatable {
             (.snippets, .main),
             (.git, .main),
             (.outputPanel, .main),
+            (.aiPanel, .main),
             (.listView, .main),
             (.thumbnailView, .main),
             (.dualPane, .main),

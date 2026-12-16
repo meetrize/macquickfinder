@@ -123,6 +123,10 @@ struct OperationRecordingReviewSheet: View {
             HStack {
                 Button(L10n.Action.cancel) { dismiss() }
                 Spacer()
+                Button(L10n.AI.Recording.optimize) {
+                    AIBridge.optimizeScript(trimmedScript)
+                }
+                .disabled(trimmedScript.isEmpty)
                 Button(L10n.OperationRecording.copyScript) {
                     copyScriptToPasteboard()
                 }

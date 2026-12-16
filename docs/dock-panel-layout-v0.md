@@ -1,8 +1,9 @@
-# 可停靠面板布局 — v0.1 规范
+# 可停靠面板布局 — v0.2 规范
 
-> **状态**：v0.1（2026-03-16）— 在 v0 冻结基础上修订 Output 单实例与宿主 chrome  
+> **状态**：v0.2（2026-03-16）— 在 v0.1 基础上纳入 `PanelKind.ai`（AI 助手为独立可停靠面板）  
 > **范围**：数据模型 + 区域规则 + 分阶段落地；本文件不包含实现代码。  
-> **原则**：外壳统一，内容特化（Output / Preview / Git / Snippets 业务 UI 各自保留）。
+> **原则**：外壳统一，内容特化（Output / Preview / Git / Snippets / **AI** 业务 UI 各自保留；**AI 不嵌入 Output**）。  
+> **关联**：[ai-assistant-design.md](./ai-assistant-design.md)（AI 面板内容与入口）；布局「放哪」一律走本 Dock 规范。
 
 ---
 
@@ -17,7 +18,9 @@
 | 5 | Stack 全折叠 | **保留区域 chrome 细条**；不等于隐藏/关闭 |
 | 6 | 右 / 底能力不对称 | 右：`tabs` \| `stack`，**禁止 columns**；底：`tabs` \| `columns`，**禁止 stack** |
 
-变更以上任一条须显式修订本文件版本号（v0.2+）。
+变更以上任一条须显式修订本文件版本号（v0.3+）。
+
+> **v0.2 说明**：新增 `PanelKind.ai` **不修改**上表六条决策；AI 为单例可停靠面板，默认 bottom，与 Output 并列而非嵌入（见 §4.5）。
 
 ---
 
@@ -25,11 +28,12 @@
 
 ### 目标
 
-- Preview / Snippets / Git / Output 可置于 **右侧** 或 **底部**
+- Preview / Snippets / Git / Output / **AI** 可置于 **右侧** 或 **底部**
 - 右侧：Stack（上下）或 Tabs；不可左右分栏
 - 底部：Tabs 或 Columns（每列内 Tabs）；默认可 2 列，最高 4 列
 - 跨区域移动实例；区域内排序 / 并入标签
 - 持久化为统一「布局文档」，替代散落显隐 Bool 作为权威源
+- **AI 只负责面板内容**；显示区域、标签/分栏/搬家复用本 Dock，不另做一套布局状态机
 
 ### 非目标
 
@@ -37,6 +41,7 @@
 - 浏览器区变成可停靠面板
 - 浮动窗通用化（现有 Preview 分离继续特化）
 - P0 即做完整拖放落点 UI（菜单搬家可先于拖放）
+- 在 Output 内做 Shell⇄AI 模式切换，或把 AI 会话做成 Output Job 标签（见 [ai-assistant-design.md](./ai-assistant-design.md)）
 
 ---
 
@@ -68,7 +73,7 @@ DockRegion
 |------|------|
 | `DockRegionID` | `trailing` \| `bottom` |
 | `PanelHostMode` | `tabs` \| `stack` \| `columns` |
-| `PanelKind` | `preview` \| `snippets` \| `git` \| `output` |
+| `PanelKind` | `preview` \| `snippets` \| `git` \| `output` \| **`ai`**（v0.2） |
 | `PanelInstanceID` | UUID |
 | `ColumnID` | UUID |
 
@@ -81,7 +86,7 @@ DockRegion
 | `title` | 可选；默认由 kind 推导；Output 可用会话/摘要 |
 | `isContentCollapsed` | 主要用于 `stack`；全折时仍占 chrome |
 | `preferredSize` | 见 SizeHint |
-| `kindPayload` | 特化状态（如 Output ↔ job/session）；布局引擎不解释 |
+| `kindPayload` | 特化状态（如 Output ↔ job/session、AI ↔ active session id）；布局引擎不解释 |
 
 ### 3.3 SizeHint
 
@@ -121,9 +126,10 @@ DockRegion
 3. `bottom.hostMode ∈ {tabs, columns}`。  
 4. `columns.count ∈ [1, maxBottomColumns]`；`maxBottomColumns` 默认 2，设置 ∈ [2,4]。  
 5. Tab 组非空时 `selectedID` 合法。  
-6. `preview` / `snippets` / `git`：**全局至多 1 实例**。  
-7. `output`：**全局至多 2 实例**。  
-8. 空宿主 ⇒ 区域 `isVisible = false` 且不占布局空间。
+6. `preview` / `snippets` / `git` / **`ai`**：**全局至多 1 实例**（单例）。  
+7. `output`：**全局至多 1 实例**（v0.1 起；Job 仍可多开，见决策 #4）。  
+8. 空宿主 ⇒ 区域 `isVisible = false` 且不占布局空间。  
+9. **旧 layout JSON**（无 `ai`）：合法；首次 `focusOrCreate(.ai)` 才写入 AI 实例（schema 仍可读 v1 文档；新增 kind 向后兼容）。
 
 ---
 
@@ -161,6 +167,7 @@ DockRegion
 - 源区空则隐藏；目标区自动显示。  
 - 单例 kind 已存在于目标：聚焦已有实例，不新建。  
 - Output 已达 1 实例：拒绝再新建，改为聚焦已有「终端」（菜单「显示终端」）。
+- AI 已存在：拒绝再新建，改为聚焦已有「AI」面板（菜单「显示 AI」/ 工具栏 ✨）。
 
 ### 4.4 默认落点
 
@@ -168,8 +175,22 @@ DockRegion
 |------|---------------------------|
 | preview / snippets / git | trailing |
 | output | bottom |
+| **ai** | **bottom**（对话需要高度；常与终端并列；可显式移到右侧） |
 
-Preview 进底部仅通过「移到底部」等显式操作。
+Preview / AI 进非默认区仅通过「移到右侧/底部」或拖放等显式操作。
+
+### 4.5 AI 与 Output 的边界（v0.2）
+
+| | Output（终端） | AI |
+|--|----------------|-----|
+| `PanelKind` | `output` | `ai` |
+| 实例数 | 至多 1 | 至多 1（单例） |
+| 默认区 | bottom | bottom |
+| 进 trailing | 强制 `hostMode = tabs`（避免 stack 高度公式） | **同样建议强制 tabs**（或给 `preferredSize.heightPoints` 后再允许 stack；P5 实现时二选一写死） |
+| 内容 | Shell / Job / 命令框 | 对话、引用 chip、会话历史、变更计划（业务在 `AI/`） |
+| 禁止 | 在 Output 内切换「AI 模式」 | 另起一套右/底显隐 Bool |
+
+入口统一：`focusOrCreate(.ai, defaultRegion: .bottom)`；搬家：`moveKind(.ai, to:)` / 拖放。
 
 ---
 
@@ -293,12 +314,29 @@ Preview 进底部仅通过「移到底部」等显式操作。
 
 - 保留 selection lane / 延迟挂载重面板；Host 切换不得无条件重建 FileList。  
 - 拖拽中尺寸只写内存，松手再持久化（沿用现 Output/分割条策略）。  
-- 统一复用：Host chrome、分割条、校验器；**禁止**为四 kind 再复制四套布局状态机。  
-- Dock 不替代 Output 内 Job 模型，避免双层「多标签」语义混乱。
+- 统一复用：Host chrome、分割条、校验器；**禁止**为每个 kind 再复制一套布局状态机（含即将加入的 `ai`）。  
+- Dock 不替代 Output 内 Job 模型，也不替代 AI 内会话历史；避免「Dock 标签 / Job 标签 / AI 会话」三层语义混乱。
 
 ---
 
-## 9. 修订记录
+## 9. P5 — 接入 `PanelKind.ai`（待实现）
+
+> 布局外壳已在 P0–P4 完成；本阶段只把 AI **注册为第五种可停靠面板**。对话 UI 细节见 [ai-assistant-design.md](./ai-assistant-design.md) / [ai-assistant-plan.md](./ai-assistant-plan.md)。
+
+- [x] `PanelKind.ai` + `isSingleton == true`；`DockStableInstanceID.ai` 稳定 UUID
+- [x] `DockLayoutValidator`：单例校验覆盖 `ai`（`isSingleton` 含 ai）
+- [x] `focusOrCreate` / `moveKind` / 默认落点 `.bottom`；进 trailing 时 tabs（`forcesTrailingTabs`）
+- [x] `DockEmbeddedPanel`：`case .ai` → `AIPanelView`（占位文案）
+- [x] 工具栏 / 菜单「显示 AI」、快捷键 `⌘⇧I` → `toggleAIPanel` / `focusOrCreate(.ai)`
+- [x] 标签文案 i18n（`dock.panel.ai` / `menu.show_ai` 等）+ `compile_localizations.sh`
+- [x] 回归：无 ai 的旧 layout 可加载；`DockLayoutAITests`
+
+**完成标准**：用户可把 AI 面板放到右或底、与终端/预览并列标签或分栏；**无需**理解「AI 模式」；搬家手势与 Preview/Git 一致。  
+**对话 / 模型 / 引用**：见 [ai-assistant-plan.md](./ai-assistant-plan.md) P0–P2 / P4+（本 P5 仅空壳）。
+
+---
+
+## 10. 修订记录
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
@@ -309,3 +347,4 @@ Preview 进底部仅通过「移到底部」等显式操作。
 | v0 + P3 | 2026-03-16 | P3：底部分栏 columns、列宽拖拽、maxBottomColumns 设置 |
 | v0 + P4 | 2026-03-16 | P4：跨区拖放、落点高亮、Output→右侧吸附 tabs |
 | v0.1 | 2026-03-16 | 决策 #4→Dock 最多 1 Output；hostEmbedded chrome；`isBottomDockVisible`；`DockTabChip`；空列塌缩 |
+| **v0.2** | 2026-03-16 | 纳入 `PanelKind.ai`；§4.5 与 Output 边界；新增 §9 P5 接入清单；AI 不嵌入 Output |

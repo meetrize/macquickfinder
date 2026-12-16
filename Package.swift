@@ -7,7 +7,8 @@ let package = Package(
     platforms: [.macOS(.v13)],
     products: [
         .executable(name: "Explorer", targets: ["Explorer"]),
-        .executable(name: "DocumentOpener", targets: ["DocumentOpener"])
+        .executable(name: "DocumentOpener", targets: ["DocumentOpener"]),
+        .executable(name: "meofind", targets: ["MeoFindCLI"]),
     ],
     dependencies: [],
     targets: [
@@ -33,6 +34,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "DocumentOpener",
+            dependencies: []
+        ),
+        .executableTarget(
+            name: "MeoFindCLI",
             dependencies: []
         ),
         .testTarget(

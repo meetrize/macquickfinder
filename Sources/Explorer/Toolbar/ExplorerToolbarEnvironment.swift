@@ -66,6 +66,8 @@ enum ToolbarBuiltinDispatcher {
             environment.toggleOperationRecording()
         case .outputPanel:
             environment.layout.toggleOutputPanel()
+        case .aiPanel:
+            environment.layout.toggleAIPanel()
         case .newFolder:
             environment.createNewFolder()
         case .newFile:

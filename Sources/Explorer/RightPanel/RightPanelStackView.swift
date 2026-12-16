@@ -81,7 +81,7 @@ struct RightPanelStackView: View {
             case .preview: return effective.showPreview
             case .snippets: return effective.showSnippets
             case .git: return effective.showGit
-            case .output: return true
+            case .output, .ai: return true
             }
         }
         let selected = chrome.selectedTrailingKind.flatMap { kind in
@@ -245,7 +245,12 @@ struct RightPanelStackView: View {
                         .clipShape(Rectangle())
                 }
 
-                // Stack 模式若含 Output：底部固定条（高度算法不含 output）。
+                // Stack 模式若含 Output / AI：底部固定条（高度算法不含此类面板）。
+                if chrome.trailingOrderedKinds.contains(.ai) {
+                    panelContent(for: .ai, fillsHeight: false)
+                        .frame(height: min(220, max(140, totalHeight * 0.35)))
+                        .clipShape(Rectangle())
+                }
                 if chrome.trailingOrderedKinds.contains(.output) {
                     panelContent(for: .output, fillsHeight: false)
                         .frame(height: min(220, max(140, totalHeight * 0.35)))
@@ -289,6 +294,12 @@ struct RightPanelStackView: View {
             showPreview: $chrome.showPreview,
             showSnippets: $chrome.showSnippets,
             showGit: $chrome.showGit,
+            showAI: Binding(
+                get: { chrome.dockStore.document.hasKind(.ai) },
+                set: { visible in
+                    if !visible { chrome.dockStore.closeKind(.ai) }
+                }
+            ),
             chromeDensity: showsPanelCollapseAndClose ? .full : .hostEmbedded,
             showsGitTopSeparator: fillsHeight
                 ? false

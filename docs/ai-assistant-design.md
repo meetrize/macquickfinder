@@ -1,7 +1,8 @@
 # AI 助手能力 — 设计方案（草案）
 
 > 目标：把 MeoFind（Bundle ID `com.explorer.app`）从「文件管理器」升级为「AI 原生的文件管理与处理工具」。  
-> 本文档基于用户提出的 5 点原始需求展开架构设计，并补充更多可落地的使用场景与交互方式；分阶段 checklist 见 [ai-assistant-plan.md](./ai-assistant-plan.md)。首版不追求一次做全，见「十、分阶段实施计划」。
+> 本文档基于用户提出的 5 点原始需求展开架构设计，并补充更多可落地的使用场景与交互方式；分阶段 checklist 见 [ai-assistant-plan.md](./ai-assistant-plan.md)。首版不追求一次做全，见「十、分阶段实施计划」。  
+> **布局（2026-03 修订）**：AI 为 Dock 单例面板 `PanelKind.ai`，与 Preview / Snippets / Git / Output 同级；**放右侧还是底部、标签/分栏/搬家**一律复用 [dock-panel-layout-v0.md](./dock-panel-layout-v0.md)，本文只规定 **打开面板 + 面板内 UI**。不再做「输出面板 Shell⇄AI 模式」。
 
 ---
 
@@ -21,16 +22,18 @@
 | # | 需求 | 补充说明 |
 |---|------|----------|
 | 1 | 设置中新增大模型配置：供应商 + 模型 + 默认项 | 需支持多供应商同时配置、按用途（文本/视觉/代码）分别指定默认模型 |
-| 2 | 安装应用时内置一个 CLI 命令，供 Snippet 用 shell 调用 | 需明确「内置」与「加入 PATH」是两个不同阶段（见 §5.2） |
-| 3 | 输出面板命令输入框增加 AI 对话模式 | 需要支持多行输入、流式回复、Markdown 渲染 |
+| 2 | 安装应用时内置一个 CLI 命令，供 Snippet 用 shell 调用 | 需明确「内置」与「加入 PATH」是两个不同阶段（见 §4.1） |
+| 3 | **可停靠 AI 面板**（对话 UI） | 多行输入、流式回复、Markdown；**显示位置走 Dock**（见 §5、[dock-panel-layout-v0.md](./dock-panel-layout-v0.md)） |
 | 4 | Snippet 里 CLI 调用的 prompt 也要能在 AI 对话历史中看到 | 意味着 CLI 和 GUI 必须共享同一个「历史存储」，而不是各写各的 |
-| 5 | 文件列表右键「加入对话」，支持多文件/文件夹引用 | 需要设计「引用」在不同模型能力下究竟意味着什么（见 §5.4） |
+| 5 | 文件列表右键「加入对话」，支持多文件/文件夹引用 | 需要设计「引用」在不同模型能力下究竟意味着什么（见 §5.4）；入口先 `focusOrCreate(.ai)` |
 
 ### 1.3 非目标（首版不做）
 
 - 完整的 Agent 工具编排（模型自主调用 `mv`/`rm` 等系统工具并自动执行）——首版只做「AI 建议 → 用户点按钮确认 → App 执行」，不做无人值守的自动执行。
 - 全盘向量索引 / RAG 语义搜索——作为路线图后期方向在 §7.10 提出，不纳入首版范围。
 - 多人协作 / 云同步 AI 历史——首版历史只落本机。
+- **在 Output（终端）面板内做 Shell⇄AI 模式切换**，或把 AI 会话做成 Output 的 Job 标签。
+- **为 AI 单独实现一套右/底布局状态机**（显隐、搬家、分栏一律用现有 Dock）。
 
 ---
 
@@ -41,10 +44,12 @@ flowchart TB
     subgraph GUI[MeoFind.app 主进程]
         Settings[设置 · AI 供应商配置]
         FileList[文件列表右键 加入对话]
-        OutputPanel[输出面板 · AI 对话 Tab]
+        Dock[WindowDockLayout · PanelKind.ai]
+        AIPanel[AI 面板 · 对话 / 引用 / 历史]
         ChatService[AIChatService 统一调用层]
         SessionStore[AISessionStore 会话与历史持久化]
         Socket[本地 IPC 监听 Unix Domain Socket]
+        OutputPanel[Output 面板 · 仅 Shell/Job]
     end
 
     subgraph CLI[内置 CLI 可执行文件]
@@ -55,16 +60,24 @@ flowchart TB
     CLIBin -- 优先走本地 Socket --> Socket
     Socket --> ChatService
     Settings --> ChatService
-    FileList -- 文件/文件夹引用 --> ChatService
+    FileList -- focusOrCreate.ai + 引用 --> AIPanel
+    Dock --> AIPanel
+    AIPanel --> ChatService
     ChatService --> SessionStore
-    SessionStore --> OutputPanel
+    SessionStore --> AIPanel
+    OutputPanel -. 失败时「让 AI 解释」 .-> AIPanel
     ChatService -- HTTPS --> Provider[(各大模型供应商 API)]
     CLIBin -. App 未运行时兜底直连 .-> Provider
     CLIBin -. 兜底写入 .-> SessionStore
 ```
 
-**关键设计决策：AI 调用统一收口到 `AIChatService`。**
-无论调用方是「设置里测试连接」「输出面板里手打 prompt」「右键加入对话后发送」还是「Snippet 通过 CLI 调用」，最终都走同一份 Provider 调用逻辑、同一份历史存储。这是保证需求 4（CLI 调用要能出现在历史里）能够自然成立的根本前提，而不是靠事后同步两份数据。
+**关键设计决策：**
+
+1. **AI 调用统一收口到 `AIChatService`。**  
+   无论调用方是「设置里测试连接」「AI 面板里手打 prompt」「右键加入对话后发送」还是「Snippet 通过 CLI 调用」，最终都走同一份 Provider 调用逻辑、同一份历史存储。这是保证需求 4（CLI 调用要能出现在历史里）能够自然成立的根本前提。
+
+2. **AI 的「壳」是 Dock，`PanelKind.ai` 单例。**  
+   打开 = `focusOrCreate(.ai, defaultRegion: .bottom)`；用户可用现有菜单/拖放把 AI 移到右侧或底部、与终端分栏并列。Output 继续只做终端，二者是两个 Dock 标签，不是同面板内两种模式。
 
 ---
 
@@ -179,39 +192,49 @@ meofind ai "..." --model gpt-4.1 --json
 
 ---
 
-## 五、模块三：输出面板 AI 对话模式
+## 五、模块三：可停靠 AI 面板（`PanelKind.ai`）
 
-### 5.1 Tab 类型扩展
+> 布局权威：[dock-panel-layout-v0.md](./dock-panel-layout-v0.md) §4.4–§4.5、§9 P5。  
+> **原则**：产品只提供「显示 / 聚焦 AI 面板」；用户把面板放在右或底、用标签还是分栏，全部用现有 Dock，不再为 AI 设计第二套外壳。
 
-现有 `JobSource` 只有 `.snippet` / `.shellSession` / `.archiveOperation`，建议新增：
+### 5.1 与 Output 的分工
 
-```swift
-enum JobSource: Equatable {
-    case snippet(id: UUID, name: String)
-    case shellSession
-    case archiveOperation
-    case aiChat(sessionID: UUID)   // 新增
-}
-```
+| | Output（`PanelKind.output`） | AI（`PanelKind.ai`） |
+|--|------------------------------|----------------------|
+| 职责 | Shell / Snippet Job / 命令输出 | 多轮对话、文件引用、变更计划 |
+| Dock 实例 | 全局至多 1 | 全局至多 1（单例） |
+| 默认落点 | bottom | bottom |
+| 打开 API | `focusOrCreate(.output, …)`「显示终端」 | `focusOrCreate(.ai, …)`「显示 AI」/ 工具栏 ✨ |
+| 历史模型 | `JobStore`（进程内、可丢） | `AISessionStore`（SQLite，长期） |
 
-输出面板的 Tab 栏上，AI 类型的 Tab 用不同图标/配色区分（比如沿用命令框既有的琥珀色系，AI Tab 用另一套强调色，避免和终端型 Tab 混淆）。
+**明确不做：**
 
-### 5.2 命令输入框的模式切换
+- Output 命令框上的 Shell ⇄ AI 模式切换  
+- `JobSource.aiChat` 把对话塞进 Output Job 标签栏  
+- 为 AI 再写一套 `showAI` 散落 Bool 作为布局权威（布局只认 `WindowDockLayout`）
 
-命令框左侧或右侧增加一个模式切换按钮（图标：`terminal` ⇄ `sparkles`），或者用快捷键（如 `⌘⇧A`）切换当前 Tab 的「Shell 模式」/「AI 模式」：
+### 5.2 打开与搬家（只调用 Dock）
 
-- **Shell 模式**：沿用现状（`OutputCommandField` → `SnippetExpander` → `ShellRunner`）
-- **AI 模式**：
-  - 输入框允许多行（`⌥Enter` 换行、`Enter` 发送，贴近 ChatGPT/Slack 习惯）
-  - 发送后走 `AIChatService`，回复走**流式**追加渲染，而不是等全部生成完再显示
-  - 回复内容按 Markdown 渲染（代码块高亮、可一键复制），复用/扩展现有预览模块里已有的 Markdown 渲染能力
-  - 输入框上方常驻一个「已引用文件」chip 区（见 §5.4）
+| 入口 | 行为 |
+|------|------|
+| 工具栏 ✨ / 菜单「显示 AI」/ 快捷键（建议 `⌘⇧I`） | `focusOrCreate(.ai, defaultRegion: .bottom)`；已存在则聚焦其所在区域的标签 |
+| 面板菜单「移到右侧」「移到底部」/ 标签拖放 | 现有 `moveKind(.ai, to:)` / Dock 拖放；AI 无特殊落点逻辑 |
+| 右键「加入对话」等业务入口 | **先** `focusOrCreate(.ai)`，**再**把引用写入当前会话 |
 
-### 5.3 会话与历史 UI
+进右侧时：与 Output 一致，建议强制 trailing `hostMode = tabs`（避免 stack 高度公式未含 AI）；细节以 dock 文档 §4.5 为准。
 
-- 建议在输出面板旁增加一个「AI 历史」入口（可以是 Snippets 面板旁边新加一个 Tab，或输出面板 Tab 栏最左侧一个下拉），列出所有历史会话：标题（自动摘要或手动重命名）、最后一条消息预览、时间、来源标签（`交互创建` / `来自 Snippet: XXX` / `CLI 兜底直连`）。
-- 支持：置顶、重命名、删除、搜索（按内容全文搜索，复用 §6 存储层）。
-- 点击历史里的某个会话 = 在输出面板打开一个新的 AI Tab 并加载完整上下文，可以直接继续追问。
+### 5.3 面板内 UI（`AIPanelView`）
+
+`DockEmbeddedPanel` 增加 `case .ai`，内容建议分区：
+
+1. **顶栏 / 会话切换**：当前会话标题；历史列表入口（下拉或侧栏）：置顶、重命名、删除、搜索；来源徽标（`交互创建` / `来自 Snippet: XXX` / `CLI 兜底直连`）。  
+   - 切换会话 = 在 **同一 AI Dock 面板内** 换会话，**不**新开 Dock 标签。  
+2. **对话流**：用户/助手气泡；流式追加；Markdown（代码块高亮、可复制）。  
+3. **引用 chip 区**（输入框上方）：见 §5.4。  
+4. **输入框**：多行；`Enter` 发送、`⌥Enter` 换行；`@` 提及、`/` Slash Commands（§7.5）。  
+5. **变更计划 / 应用建议**（§7.3）：识别结构化 action 后在气泡下渲染可勾选列表 + 执行（走 `FileOperations` + 二次确认）。
+
+宿主为 tabs/columns 时使用 `chromeDensity: .hostEmbedded`（与 Preview/Snippets/Git/Output 一致），关闭按钮在 Dock 标签上。
 
 ### 5.4 文件引用系统（「加入对话」）
 
@@ -227,9 +250,9 @@ enum JobSource: Equatable {
 
 **三种引用入口**（用户已提出「右键加入对话」，建议再补两种，降低操作成本）：
 
-1. **右键菜单「加入对话」**（用户原始需求）：`FileListRowContextMenuBuilder` 新增菜单项，选中项转换成引用后追加到「当前活跃的 AI 会话」；若当前没有打开的 AI Tab，则自动新建一个并打开输出面板。
-2. **拖拽引用**：直接把文件列表里选中的项拖到输出面板的 AI 输入区，效果等同「加入对话」，符合 Finder 用户的肌肉记忆。
-3. **`@` 提及语法**：AI 输入框里敲 `@` 弹出当前目录的文件选择浮层（类似 Cursor/Slack），无需先在文件列表多选，聊到一半临时想加一个文件也很顺手。
+1. **右键菜单「加入对话」**：`FileListRowContextMenuBuilder` 新增菜单项 → `focusOrCreate(.ai)` → 引用追加到当前 AI 会话 chip 区。  
+2. **拖拽引用**：把文件列表选中项拖到 **AI 面板输入区**（不是拖到 Output），效果等同「加入对话」。  
+3. **`@` 提及语法**：AI 输入框里敲 `@` 弹出当前目录的文件选择浮层（类似 Cursor/Slack）。
 
 引用的文件在输入框上方以 chip 形式展示（文件图标 + 文件名 + 移除按钮），发送前可以增删；发送后在气泡里保留一份「引用了哪些文件」的只读标记，方便回看历史时知道当时问的是哪几个文件。
 
@@ -253,7 +276,7 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 
 ### 6.2 一致性保证
 
-- **App 运行中**：CLI 请求经 Socket 转发给 `AIChatService`，由 GUI 进程唯一写入 SQLite，天然无并发冲突，且新消息可以直接用 Combine/Notification 推给正在显示的 AI Tab 做实时刷新。
+- **App 运行中**：CLI 请求经 Socket 转发给 `AIChatService`，由 GUI 进程唯一写入 SQLite，天然无并发冲突，且新消息可以直接用 Combine/Notification 推给正在显示的 **AI 面板**做实时刷新。
 - **App 未运行（CLI 兜底直连）**：CLI 自己写 SQLite（同一份文件），下次 App 启动时正常读到；只需注意 CLI 侧用最简单的 `INSERT`，不做复杂的内存态同步。
 
 ---
@@ -273,7 +296,7 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 现在 Snippet 示例的做法是「AI 输出文本 → 脚本自己用 `sed`/`mv` 解析」，比较脆弱。更好的方式：
 
 - 约定 AI 回复中如果包含结构化的操作建议（如重命名方案），用一种可识别的格式返回（例如一个 fenced code block 标注 `meofind-actions`，内容是 JSON：`[{"op":"rename","from":"a.jpg","to":"海边日落.jpg"}]`）；
-- 输出面板在渲染回复时识别到这种代码块，自动在气泡下方渲染一个「应用建议」按钮列表（每条建议可勾选/取消），点击后调用应用现有的重命名/移动 API 真正执行，并复用已有的 `DestructiveActionConfirmer` 二次确认破坏性操作；
+- **AI 面板**在渲染回复时识别到这种代码块，自动在气泡下方渲染一个「应用建议」按钮列表（每条建议可勾选/取消），点击后调用应用现有的重命名/移动 API 真正执行，并复用已有的 `DestructiveActionConfirmer` 二次确认破坏性操作；
 - 这比每个 Snippet 各自写 shell 解析文本要稳固得多，也是把「AI 文件管理」从「玩具 demo」升级为「可信赖生产力工具」的关键一步。
 
 ### 7.4 流式响应
@@ -306,7 +329,10 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 
 ### 7.11 批量任务的结构化进度展示
 
-对「批量重命名 / 批量摘要」这类循环调用 AI 的 Snippet，输出面板除了打印文本日志，还可以约定一种「进度」协议（脚本按约定输出形如 `##PROGRESS 3/10##` 的标记行），面板识别后在 Job 顶部渲染一个轻量进度条，衔接现有的 `JobOutputSanitizer` 输出处理管线即可实现，不需要新的传输通道。
+对「批量重命名 / 批量摘要」这类循环调用 AI 的任务：
+
+- **走 AI 面板 / `AIChatService` 队列时**：在 **AI 面板内**显示「3/10」进度与当前文件名（§7.22）。  
+- **仍走 Snippet → Output Job 的脚本**：可约定 `##PROGRESS 3/10##` 标记行，由 Output Job 顶栏渲染进度（现有管线），与 AI Dock 面板无关。
 
 ### 7.12 分行业应用场景补充
 
@@ -324,7 +350,7 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 
 ### 7.13 Shell Job 失败 →「让 AI 解释」
 
-输出面板里某次 Shell/Snippet 执行失败（非零退出码）时，在 Job 输出区底部增加 **「让 AI 解释此错误」** 按钮：自动把 `stderr`、执行的命令、cwd、最近几条 stdout 打包成一条用户消息，切换到 AI 模式并发送。用户不必手动复制粘贴报错，尤其适合 `tar`、`git`、`ffmpeg` 等输出冗长的工具。
+Output 面板里某次 Shell/Snippet 执行失败（非零退出码）时，在 Job 输出区底部增加 **「让 AI 解释此错误」** 按钮：自动 `focusOrCreate(.ai)`，把 `stderr`、执行的命令、cwd、最近几条 stdout 打包成一条用户消息并发送。用户不必手动复制粘贴报错，尤其适合 `tar`、`git`、`ffmpeg` 等输出冗长的工具。**不是**在 Output 内切换模式。
 
 ### 7.14 双文件 / 双文件夹对比
 
@@ -366,15 +392,18 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 
 | 入口 | 行为 |
 |------|------|
-| 工具栏 AI 按钮（或搜索框旁 `✨`） | 打开/聚焦输出面板 AI 模式，自动带上当前选区引用 |
-| `⌘⇧I`（建议） | 同上，全局快捷键 |
+| 工具栏 AI 按钮（或搜索框旁 `✨`） | `focusOrCreate(.ai)`，自动带上当前选区引用 |
+| `⌘⇧I`（建议） | 同上 |
 | 空白区右键 | 在现有「在此打开终端」旁增加 **「在此向 AI 提问」**（引用当前目录，不含具体文件） |
+| 菜单「显示 AI」 | 与 ✨ 相同；「隐藏/关闭」走 Dock `closeKind(.ai)` |
 
-多窗口场景下，每个 Explorer 窗口的 AI 上下文 **默认绑定该窗口的 `path` + `selection`**，避免 A 窗口的文件引用误进 B 窗口的对话。
+多窗口场景下，每个 Explorer 窗口的 AI 上下文 **默认绑定该窗口的 `path` + `selection`**，避免 A 窗口的文件引用误进 B 窗口的对话。  
+**显示在右还是底**：不由本入口决定，以该窗口当前 `WindowDockLayout` 为准（用户可随时搬家）。
 
-### 7.19 预览区并排：文件 + AI
+### 7.19 预览与 AI 并排（不再单独做特殊布局）
 
-右侧面板除「预览 | Snippets」外，远期可增加第三块 **「AI 助手」** 或允许预览与 AI 横向分屏：左侧看 PDF/代码，右侧多轮追问，无需来回切输出面板。首版可只做输出面板 AI Tab；若右侧面板高度紧张，此布局作为 P8 增强项。
+用户若希望「左边看文件、右边问 AI」：用现有 Dock 把 **AI 移到右侧**，与 Preview 同处 trailing tabs（或底部分栏一列终端一列 AI）。  
+**首版不**再实现「预览旁永久 AI 分栏」或「右侧第三块专用 AI chrome」；那是 Dock 已覆盖的能力。
 
 ### 7.20 剪贴板与「粘贴为上下文」
 
@@ -386,7 +415,7 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 
 ### 7.22 批量任务队列与限速
 
-当 Snippet 或用户操作触发 **对 N 个文件逐一调用 AI** 时，不应 N 路并发打爆 API 限流。`AIChatService` 内置 **可配置并发上限 + 令牌桶限速**（类似现有 `SnippetsSettings.maxConcurrentJobs`），并在输出面板显示「队列中 7/20」。与 §7.11 进度条配合，给用户可预期的批量体验。
+当 Snippet 或用户操作触发 **对 N 个文件逐一调用 AI** 时，不应 N 路并发打爆 API 限流。`AIChatService` 内置 **可配置并发上限 + 令牌桶限速**（类似现有 `SnippetsSettings.maxConcurrentJobs`），并在 **AI 面板**显示「队列中 7/20」。与 §7.11 进度条配合，给用户可预期的批量体验。
 
 ### 7.23 开发者向：项目目录一键 README / 变更摘要
 
@@ -401,7 +430,7 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 | AI 测试 · 预设提示 | `meofind ai "..."` 或 Slash `/summarize` |
 | AI · 总结选中文件 | `meofind ai "..." --file %f` |
 | AI · 分析当前目录 | `meofind ai "..." --file %d`（目录走树状策略） |
-| AI · 交互会话（终端） | 改为 App 内 AI Tab 多轮对话；系统终端场景保留可选 |
+| AI · 交互会话（终端） | 改为 App 内 **AI Dock 面板**多轮对话；系统终端 / Output 场景保留可选 |
 | AI · 带文件上下文提问 | 右键「加入对话」+ 发送，或 CLI `--file` 多次 |
 | AI · 批量理解并重命名 | Phase P7「应用建议」+ 结构化 `meofind-actions` JSON |
 
@@ -436,25 +465,26 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 | P0 | 数据模型与存储：`AIProviderConfig`/`AIModelConfig` + Keychain 存取 + `AISessionStore`（SQLite）雏形 |
 | P1 | 设置页「AI」Tab：供应商/模型增删改查、默认模型选择、连接测试 |
 | P2 | `AIChatService` 统一调用层：先支持 OpenAI 兼容协议（覆盖 OpenAI/DeepSeek/Qwen/Kimi/GLM/Ollama 大多数），Anthropic 原生协议单独适配 |
-| P3 | 输出面板 AI 对话模式：Tab 类型扩展、模式切换、流式渲染、Markdown 渲染 |
+| P3 | **Dock 接入 `PanelKind.ai` + `AIPanelView`**：`focusOrCreate`、默认 bottom、流式 Markdown 对话 UI（布局见 dock 文档 §9） |
 | P4 | 文件引用系统：右键「加入对话」+ chip UI + 文本/图片/目录三类处理策略 |
 | P5 | 内置 CLI：打包二进制 + 「安装命令行工具」按钮 + Unix Socket 通信 + `--file`/`--session`/`--json` 参数 |
-| P6 | 历史贯通验收：Snippet → CLI → Socket → AISessionStore → 输出面板历史，全链路打通 |
+| P6 | 历史贯通验收：Snippet → CLI → Socket → AISessionStore → **AI 面板历史**，全链路打通 |
 | P7（增强） | 「应用建议」结构化 Action、Slash Commands、用量可视化、隐私模式提示等 §7 增强项按优先级排期 |
 
 ---
 
 ## 十一、验收清单（摘要）
 
-- [ ] 设置页可新增/编辑/删除供应商，Key 存 Keychain 不落盘明文
-- [ ] 可分别指定「默认模型」「视觉默认」「代码默认」，且用得上时能生效
-- [ ] `meofind ai "prompt"` 在终端里直接可用（PATH 已配置的前提下）
-- [ ] Snippet 里通过 CLI 调用的一轮对话，能在 App 的 AI 历史里看到，且带有「来自 Snippet：XXX」标签
-- [ ] 输出面板命令框可切换 Shell/AI 两种模式，AI 模式下支持多行输入、流式回复、Markdown 渲染
-- [ ] 文件列表右键「加入对话」对单选/多选/含目录的选择都能正确生成引用 chip
-- [ ] 引用图片时，若当前模型不支持视觉能力，有明确提示而不是静默发送失败
-- [ ] App 未运行时，CLI 调用仍可完成（兜底直连），且历史在下次打开 App 时能看到
-- [ ] AI 历史支持搜索、重命名、置顶、删除
+- [x] 设置页可新增/编辑/删除供应商，Key 存 Keychain 不落盘明文
+- [x] 可分别指定「默认模型」「视觉默认」「代码默认」，且用得上时能生效
+- [x] `meofind ai "prompt"` 在终端里直接可用（PATH 已配置的前提下）
+- [x] Snippet 里通过 CLI 调用的一轮对话，能在 App 的 AI 历史里看到，且带有「来自 Snippet：XXX」标签
+- [x] 工具栏/菜单可打开 AI Dock 面板；可移到右侧或底部；与终端可为两个标签或底部分栏并列
+- [x] AI 面板支持多行输入、流式回复、Markdown 渲染；**Output 仍为纯 Shell，无模式切换**
+- [x] 文件列表右键「加入对话」对单选/多选/含目录的选择都能正确生成引用 chip，并自动 `focusOrCreate(.ai)`
+- [x] 引用图片时，若当前模型不支持视觉能力，有明确提示而不是静默发送失败
+- [x] App 未运行时，CLI 调用仍可完成（兜底直连），且历史在下次打开 App 时能看到
+- [x] AI 历史支持搜索、重命名、置顶、删除（均在 AI 面板内，不占用 Output Job 标签）
 
 ---
 
@@ -464,21 +494,23 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 |------|----------|-----------------|
 | 设置 Tab | `Sources/Explorer/Settings/SettingsView.swift` | 新增 `AISettingsTab`，注册 `AppPreferences` 键 |
 | 偏好键注册 | `Sources/Explorer/Preferences/AppPreferences.swift` | 增加 `aiProvidersConfigKey`、`aiDefaultModelKey` 等 |
-| 输出面板 | `Sources/Explorer/ScriptRuntime/OutputPanelView.swift` | 模式切换、AI Tab 渲染、引用 chip 区 |
-| 命令输入 | `OutputCommandField.swift` / `OutputCommandMultilineField.swift` | AI 多行、`Enter` 发送、`⌥Enter` 换行 |
-| Job 模型 | `Sources/Explorer/ScriptRuntime/JobModels.swift` | `JobSource.aiChat(sessionID:)` |
-| Job 调度 | `JobStore.swift` | AI 请求不走 `ShellRunner`，走 `AIChatService` |
-| 执行上下文 | `OutputExecutionContext.swift`、`SnippetExpander.swift` | 引用路径展开、`%P`/`%f` 与 AI attachment 对齐 |
-| 文件右键 | `Sources/Explorer/FileListRowContextMenuBuilder.swift` | 「加入对话」「AI 对比差异」 |
-| 菜单桥接 | `Sources/Explorer/ContentView.swift` | 注入 AI 相关 `FileContextActions` |
+| **Dock 模型** | `Sources/Explorer/DockLayout/DockLayoutModels.swift` | `PanelKind.ai` 单例；`DockStableInstanceID.ai` |
+| **Dock 搬家/显示** | `WindowDockLayoutStore+Docking.swift` 等 | `focusOrCreate(.ai)` / `moveKind(.ai)`；默认 bottom |
+| **面板内容工厂** | `Sources/Explorer/RightPanel/DockEmbeddedPanel.swift` | `case .ai` → `AIPanelView` |
+| **AI 面板 UI** | 新建 `Sources/Explorer/AI/AIPanelView.swift` 等 | 对话流、chip、历史、输入框、变更计划 |
+| Output 面板 | `Sources/Explorer/ScriptRuntime/OutputPanelView.swift` | **保持 Shell**；仅增加「让 AI 解释」→ 打开 AI 面板 |
+| Job 模型 / JobStore | `JobModels.swift` / `JobStore.swift` | **不**增加 `JobSource.aiChat`；AI 不走 Job 队列 |
+| 执行上下文 | `OutputExecutionContext.swift`、`SnippetExpander.swift` | Snippet/`%f` 与 CLI `--file`、AI attachment 对齐 |
+| 文件右键 | `Sources/Explorer/FileListRowContextMenuBuilder.swift` | 「加入对话」「AI 对比差异」→ `focusOrCreate(.ai)` |
+| 工具栏/菜单 | `ExplorerToolbar*`、`AppModule.swift` | 「显示 AI」、✨、`⌘⇧I` |
 | 预览选区 | `Sources/Explorer/Preview/` | 「发送到 AI」选中文本 |
 | 危险操作确认 | `DestructiveActionConfirmer`（现有） | §7.3 应用建议前复用 |
 | 文本/Markdown 渲染 | Preview 模块已有能力 | AI 回复气泡复用或抽公共组件 |
 | Snippet 执行 | `SnippetExecutor.swift` | 无需改执行链；Snippet 内容改为调 `meofind` CLI |
-| i18n | `Localizable.xcstrings` + `L10n.swift` | 见附录 B |
+| i18n | `Localization/Explorer/Localizable.xcstrings` + `L10n.swift` | 见附录 B；须跑 `compile_localizations.sh` |
 | SPM 打包 | `Package.swift` | 可选第二 executable target `meofind-cli`，或 Resources 内嵌二进制 |
 
-建议新建目录 `Sources/Explorer/AI/`：`AIChatService`、`AISessionStore`、`AIProviderStore`、`AIAttachmentResolver`、`MeoFindAISocketServer`、`CLI/` 等，与 `ScriptRuntime/`、`Snippets/` 平级，避免 ScriptRuntime 膨胀。
+建议新建目录 `Sources/Explorer/AI/`：`AIPanelView`、`AIChatService`、`AISessionStore`、`AIProviderStore`、`AIAttachmentResolver`、`MeoFindAISocketServer`、`CLI/` 等，与 `ScriptRuntime/`、`Snippets/`、`DockLayout/` 平级；**禁止**把对话 UI 塞进 `OutputPanelView`。
 
 ### A.1 持久化路径汇总
 
@@ -497,11 +529,12 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 
 新增 UI 文案须遵循 [i18n-design.md](./i18n-design.md)：
 
-- 键写入 `Sources/Explorer/Resources/Localizable.xcstrings`（`en` + `zh-Hans`）
-- 在 `L10n.swift` 暴露，如 `L10n.AI.Settings.providers`、`L10n.AI.ContextMenu.addToChat`
+- 键写入 `Localization/Explorer/Localizable.xcstrings`（`en` + `zh-Hans`），并执行 `bash Scripts/compile_localizations.sh`
+- 在 `L10n.swift` 暴露，如 `L10n.AI.Settings.providers`、`L10n.AI.ContextMenu.addToChat`、`L10n.Panel.ai`
 - `Tests/ExplorerTests/L10nTests.swift` 对关键键做 `XCTAssertNotEqual` 断言
 
-首版预计新增键域：`settings.ai.*`、`output.ai.*`、`contextMenu.ai.*`、`ai.history.*`、`ai.attachment.*`、`ai.error.*`。
+首版预计新增键域：`settings.ai.*`、`panel.ai.*`（Dock 标签/菜单）、`contextMenu.ai.*`、`ai.history.*`、`ai.attachment.*`、`ai.error.*`。  
+（不再使用 `output.ai.*` 作为对话主文案域。）
 
 ---
 
@@ -514,8 +547,9 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 | 单元 | `AISessionStore`：插入消息、按 session 查询、CLI 与 GUI 交替写入 |
 | 集成 | Mock HTTP：`AIChatService` 流式 SSE 解析 |
 | 集成 | Socket：CLI 发请求 → App 内历史 +1 条 |
-| UI | 输出面板 Shell/AI 模式切换不丢引用 chip |
-| UI | 右键加入对话 → 自动打开 AI Tab |
+| UI | `focusOrCreate(.ai)` 后 chip 区保留；移到右侧/底部不丢会话 |
+| UI | 右键加入对话 → 自动打开/聚焦 AI Dock 面板 |
+| UI | Output 无 Shell/AI 模式切换；「让 AI 解释」跳到 AI 面板 |
 | 手工 | 中英文界面无键名泄露；连接测试成功/失败提示 |
 | 手工 | App 未启动时 CLI 兜底直连，重启 App 后历史可见 |
 | 安全 | 导出设置不含 API Key；应用建议删除类操作必弹确认 |
@@ -527,8 +561,9 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 | 文档 | 关系 |
 |------|------|
 | [ai-assistant-plan.md](./ai-assistant-plan.md) | 分阶段实施 checklist |
+| [dock-panel-layout-v0.md](./dock-panel-layout-v0.md) | **AI 面板停靠 / 搬家权威**；`PanelKind.ai`、§9 P5 |
 | [snippets-panel-design.md](./snippets-panel-design.md) | Snippet 变量、Job 队列、输出面板 |
-| [output-panel-shell-session.md](./output-panel-shell-session.md) | Shell 模式边界（AI 模式与之并列） |
+| [output-panel-shell-session.md](./output-panel-shell-session.md) | Output **仅 Shell**；与 AI Dock 面板分离 |
 | [operation-recording-design.md](./operation-recording-design.md) | §7.16 录制 → AI 优化脚本 |
 | [snippets-claude-ai.json](./snippets-claude-ai.json) | 待迁移的手工 AI Snippet 示例 |
 | [i18n-design.md](./i18n-design.md) | 文案规范 |

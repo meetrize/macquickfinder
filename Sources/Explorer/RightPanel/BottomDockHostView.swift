@@ -426,6 +426,7 @@ struct BottomDockHostView: View {
             showPreview: kindVisibilityBinding(.preview),
             showSnippets: kindVisibilityBinding(.snippets),
             showGit: kindVisibilityBinding(.git),
+            showAI: kindVisibilityBinding(.ai),
             chromeDensity: .hostEmbedded,
             showsGitTopSeparator: false,
             outputExecutionContext: executionContext,

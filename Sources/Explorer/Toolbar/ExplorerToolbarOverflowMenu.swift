@@ -207,6 +207,10 @@ struct ExplorerToolbarOverflowMenu: View {
             return environment.layout.hasVisibleOutput
                 ? L10n.Menu.hideOutputPanel
                 : L10n.Menu.showOutputPanel
+        case .aiPanel:
+            return environment.layout.hasVisibleAI
+                ? L10n.Menu.hideAI
+                : L10n.Menu.showAI
         case .newFolder:
             return L10n.Toolbar.newFolder
         case .newFile:

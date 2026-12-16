@@ -23,6 +23,7 @@ struct DockEmbeddedPanel: View {
     @Binding var showPreview: Bool
     @Binding var showSnippets: Bool
     @Binding var showGit: Bool
+    @Binding var showAI: Bool
 
     /// 标签/分栏宿主用 `.hostEmbedded`；右侧 stack 用 `.full`。
     var chromeDensity: DockPanelChromeDensity = .full
@@ -89,6 +90,15 @@ struct DockEmbeddedPanel: View {
                 onNavigateToDirectory: onNavigate,
                 showsDockMoveActions: false,
                 showsJobTabBar: false
+            )
+        case .ai:
+            AIPanelView(
+                showAI: $showAI,
+                chromeDensity: chromeDensity,
+                cwd: cwd,
+                selectedPaths: items
+                    .filter { selection.contains($0.id) && !$0.isParentDirectoryEntry }
+                    .map(\.id)
             )
         }
     }

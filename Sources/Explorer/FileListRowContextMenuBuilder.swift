@@ -138,6 +138,20 @@ enum FileListRowContextMenuBuilder {
             menu.addItem(menuItem(title: L10n.Action.openTerminalHere) { actions.openTerminal(item) })
         }
 
+        menu.addItem(menuItem(title: L10n.Action.addToAIChat) {
+            actions.addToAIChat(fileSelection)
+        })
+        if fileSelection.count == 2 {
+            menu.addItem(menuItem(title: L10n.AI.Compare.menu) {
+                actions.aiCompare(fileSelection)
+            })
+        }
+        if fileSelection.count == 1, let only = fileSelection.first, only.isDirectory {
+            menu.addItem(menuItem(title: L10n.AI.Organize.menu) {
+                actions.aiOrganize(only)
+            })
+        }
+
         SnippetsContextMenuBuilder.appendSnippetsMenu(
             to: menu,
             cwd: currentDirectoryPath,

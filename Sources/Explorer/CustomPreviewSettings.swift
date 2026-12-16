@@ -11,6 +11,7 @@ enum SettingsTab: Hashable {
     case snippets
     case preview
     case shortcuts
+    case ai
 }
 
 struct PreviewSettingsTab: View {

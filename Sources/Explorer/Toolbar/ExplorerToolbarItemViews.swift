@@ -168,6 +168,22 @@ struct ExplorerToolbarItemView: View {
                 } else {
                     outputPanelButton
                 }
+            case .aiPanel:
+                let aiPanelButton = Button {
+                    ToolbarBuiltinDispatcher.perform(.aiPanel, environment: environment)
+                } label: {
+                    SFSymbolToolbarIcon(
+                        systemName: "sparkles",
+                        isActive: environment.layout.hasVisibleAI
+                    )
+                }
+                .buttonStyle(ExplorerToolbarPlainButtonStyle())
+                .disabled(isBuiltinDisabled(.aiPanel))
+                if let tooltip = tooltipForBuiltin(.aiPanel) {
+                    aiPanelButton.instantHoverTooltip(tooltip)
+                } else {
+                    aiPanelButton
+                }
             case .newFolder:
                 let newFolderButton = Button {
                     ToolbarBuiltinDispatcher.perform(.newFolder, environment: environment)
@@ -422,6 +438,10 @@ struct ExplorerToolbarItemView: View {
             return environment.layout.hasVisibleOutput
                 ? L10n.Menu.hideOutputPanel
                 : L10n.Menu.showOutputPanel
+        case .aiPanel:
+            return environment.layout.hasVisibleAI
+                ? L10n.Menu.hideAI
+                : L10n.Menu.showAI
         case .newFolder:
             return L10n.Toolbar.newFolder
         case .newFile:
@@ -499,6 +519,8 @@ extension ToolbarBuiltinID {
             return .record(isRecording: environment.isOperationRecording)
         case .outputPanel:
             return .terminal(isActive: environment.layout.hasVisibleOutput)
+        case .aiPanel:
+            return .settings
         case .newFolder:
             return .folderPlus
         case .newFile:
@@ -535,6 +557,11 @@ extension ToolbarBuiltinID {
             SFSymbolToolbarIcon(
                 systemName: "greaterthan.square",
                 isActive: environment.layout.hasVisibleOutput
+            )
+        case .aiPanel:
+            SFSymbolToolbarIcon(
+                systemName: "sparkles",
+                isActive: environment.layout.hasVisibleAI
             )
         case .newFolder:
             SFSymbolToolbarIcon(systemName: "folder.badge.plus")

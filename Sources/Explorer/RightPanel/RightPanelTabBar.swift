@@ -109,7 +109,7 @@ struct RightPanelTabBar: View {
         case .preview: chrome.showPreview = false
         case .snippets: chrome.showSnippets = false
         case .git: chrome.showGit = false
-        case .output:
+        case .output, .ai:
             chrome.dockStore.closeInstance(id)
         }
     }

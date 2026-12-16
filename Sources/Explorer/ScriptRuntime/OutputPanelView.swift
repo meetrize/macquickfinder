@@ -873,12 +873,34 @@ struct OutputPanelView: View {
     }
 
     private func failureBanner(job: JobRecord) -> some View {
-        Text(L10n.Snippets.Output.commandFailed(Int(job.exitCode ?? -1)))
-            .font(.caption)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(6)
-            .background(Color.red.opacity(0.85))
+        HStack(spacing: 8) {
+            Text(L10n.Snippets.Output.commandFailed(Int(job.exitCode ?? -1)))
+                .font(.caption)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(L10n.AI.Explain.button) {
+                explainFailureWithAI(job)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+            .tint(.white)
+        }
+        .padding(6)
+        .background(Color.red.opacity(0.85))
+    }
+
+    private func explainFailureWithAI(_ job: JobRecord) {
+        _ = layout.focusOrCreatePanel(.ai, defaultRegion: .bottom)
+        let stdoutTail = String(job.stdout.suffix(2500))
+        let stderrTail = String(job.stderr.suffix(4000))
+        let prompt = L10n.AI.Explain.prompt(
+            cwd: job.workingDirectory ?? executionContext.cwd,
+            command: job.displayCommand.isEmpty ? job.expandedContent : job.displayCommand,
+            exitCode: Int(job.exitCode ?? -1),
+            stderr: stderrTail,
+            stdout: stdoutTail
+        )
+        AIChatController.shared.sendExternalPrompt(prompt)
     }
 
     private func outputText(job: JobRecord) -> some View {

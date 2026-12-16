@@ -43,6 +43,13 @@ extension WindowDockLayoutStore {
         return false
     }
 
+    /// 任一区域存在可见的 AI 面板。
+    var hasVisibleAI: Bool {
+        if isInTrailing(.ai) { return true }
+        if isBottomDockVisible && bottomOrderedKinds.contains(.ai) { return true }
+        return false
+    }
+
     func region(of kind: PanelKind) -> DockRegionID? {
         if isInTrailing(kind) { return .trailing }
         if isInBottom(kind) { return .bottom }
@@ -104,9 +111,9 @@ extension WindowDockLayoutStore {
 
         switch region {
         case .trailing:
-            appendToTrailing(id, in: &doc, preferTabs: instance.kind == .output)
-            if instance.kind == .output {
-                // Output 进右侧时强制 tabs，避免 stack 高度算法不含 output。
+            appendToTrailing(id, in: &doc, preferTabs: instance.kind.forcesTrailingTabs)
+            if instance.kind.forcesTrailingTabs {
+                // Output / AI 进右侧时强制 tabs，避免 stack 高度算法不含此类面板。
                 let ids = trailingOrderedIDs(in: doc)
                 doc.trailing.hostMode = .tabs
                 doc.trailing.tabs = PanelTabGroup(orderedIDs: ids, selectedID: id)
@@ -176,13 +183,25 @@ extension WindowDockLayoutStore {
                     preferredSize: PanelSizeHint(heightPoints: cache.gitPanelHeight)
                 )
             )
+        case .ai:
+            doc.upsertInstance(PanelInstance(id: id, kind: .ai))
         case .output:
             break
         }
 
         switch defaultRegion {
         case .trailing:
-            appendToTrailing(id, in: &doc, preferTabs: doc.trailing.hostMode == .tabs)
+            appendToTrailing(
+                id,
+                in: &doc,
+                preferTabs: kind.forcesTrailingTabs || doc.trailing.hostMode == .tabs
+            )
+            if kind.forcesTrailingTabs {
+                let ids = trailingOrderedIDs(in: doc)
+                doc.trailing.hostMode = .tabs
+                doc.trailing.tabs = PanelTabGroup(orderedIDs: ids, selectedID: id)
+                doc.trailing.stack = nil
+            }
         case .bottom:
             // Preview 默认不落底；调用方应传 trailing。若显式要求 bottom 则允许。
             appendToBottom(id, in: &doc, select: true)
@@ -298,6 +317,11 @@ extension WindowDockLayoutStore {
         case .preview: setShowPreview(false)
         case .snippets: setShowSnippets(false)
         case .git: setShowGit(false)
+        case .ai:
+            if let id = document.instanceID(for: .ai) {
+                closeInstance(id)
+            }
+            return
         case .output: break
         }
         // 若在 bottom

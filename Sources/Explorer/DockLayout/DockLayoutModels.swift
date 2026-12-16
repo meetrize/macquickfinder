@@ -21,19 +21,28 @@ enum PanelKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case snippets
     case git
     case output
+    case ai
 
     var id: String { rawValue }
 
     /// 单例 kind：全局至多一个实例。
     var isSingleton: Bool {
         switch self {
-        case .preview, .snippets, .git: return true
+        case .preview, .snippets, .git, .ai: return true
         case .output: return false
         }
     }
 
     /// Output 全局实例上限（v0.1：Dock 单实例；Job 仍可多开）。
     static let maxOutputInstances = 1
+
+    /// 进入右侧时强制 tabs（stack 高度算法不含此类面板）。
+    var forcesTrailingTabs: Bool {
+        switch self {
+        case .output, .ai: return true
+        case .preview, .snippets, .git: return false
+        }
+    }
 }
 
 /// 嵌入宿主时的面板顶栏密度：tabs/columns 宿主已有标签关闭时用 `.hostEmbedded`。
@@ -65,12 +74,14 @@ enum DockStableInstanceID {
     static let snippets = UUID(uuidString: "A1000000-0000-4000-8000-000000000002")!
     static let git = UUID(uuidString: "A1000000-0000-4000-8000-000000000003")!
     static let output = UUID(uuidString: "A1000000-0000-4000-8000-000000000004")!
+    static let ai = UUID(uuidString: "A1000000-0000-4000-8000-000000000006")!
 
     static func singleton(for kind: PanelKind) -> PanelInstanceID? {
         switch kind {
         case .preview: return preview
         case .snippets: return snippets
         case .git: return git
+        case .ai: return ai
         case .output: return nil
         }
     }

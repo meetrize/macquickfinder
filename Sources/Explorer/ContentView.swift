@@ -1609,12 +1609,14 @@ struct ContentView: View {
                 showSnippets: activePaneChrome.showSnippets,
                 showGit: activePaneChrome.showGit,
                 isBottomDockVisible: layout.isBottomDockVisible,
+                hasVisibleAI: layout.hasVisibleAI,
                 toggleLeftPanel: { layout.toggleLeftPanelVisibility() },
                 toggleRightPanel: { layout.toggleRightPanel(for: activePaneID) },
                 togglePreview: { togglePreviewPanel() },
                 toggleSnippets: { toggleSnippetsPanel() },
                 toggleGit: { layout.toggleGitPanel(for: activePaneID) },
-                toggleOutputPanel: { layout.toggleOutputPanel() }
+                toggleOutputPanel: { layout.toggleOutputPanel() },
+                toggleAIPanel: { layout.toggleAIPanel() }
             )
         )
         .background(BarTextFieldFocusSync(activeField: $activeBarField))
@@ -3108,6 +3110,26 @@ struct ContentView: View {
             },
             appendToMenu: { menu in
                 let selectedItems = FileItem.resolveSelection(ids: selection, from: items)
+                menu.addItem(NSMenuItem.separator())
+                let ask = NSMenuItem(
+                    title: L10n.AI.Directory.askMenu,
+                    action: nil,
+                    keyEquivalent: ""
+                )
+                ask.target = nil
+                // NSMenuItem 用闭包：与现有 builder 一致，走临时 target。
+                ask.representedObject = path
+                ask.action = #selector(BlankMenuAITarget.askAboutDirectory(_:))
+                ask.target = BlankMenuAITarget.shared
+                menu.addItem(ask)
+                let organize = NSMenuItem(
+                    title: L10n.AI.Organize.menu,
+                    action: #selector(BlankMenuAITarget.organizeDirectory(_:)),
+                    keyEquivalent: ""
+                )
+                organize.representedObject = path
+                organize.target = BlankMenuAITarget.shared
+                menu.addItem(organize)
                 SnippetsContextMenuBuilder.appendSnippetsMenu(
                     to: menu,
                     cwd: path,
@@ -3217,6 +3239,16 @@ struct ContentView: View {
             },
             calculateFolderSizes: { items in
                 calculateFolderSizesOnDemand(items)
+            },
+            addToAIChat: { items in
+                _ = layout.focusOrCreatePanel(.ai, defaultRegion: .bottom)
+                AIChatController.shared.addAttachments(from: items)
+            },
+            aiCompare: { items in
+                AIBridge.compareItems(items)
+            },
+            aiOrganize: { item in
+                AIBridge.suggestOrganize(directoryPath: item.id)
             }
         )
     }

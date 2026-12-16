@@ -95,7 +95,8 @@ extension WindowDockLayoutStore {
         switch region {
         case .trailing:
             insertIntoTrailing(id, before: beforeID, in: &doc)
-            if document.instance(for: id)?.kind == .output || doc.instance(for: id)?.kind == .output {
+            let kind = document.instance(for: id)?.kind ?? doc.instance(for: id)?.kind
+            if kind?.forcesTrailingTabs == true {
                 let ids = trailingOrderedIDs(in: doc)
                 doc.trailing.hostMode = .tabs
                 doc.trailing.tabs = PanelTabGroup(orderedIDs: ids, selectedID: id)
@@ -182,7 +183,8 @@ extension WindowDockLayoutStore {
         before beforeID: PanelInstanceID?,
         in doc: inout WindowDockLayout
     ) {
-        let preferTabs = doc.trailing.hostMode == .tabs || doc.instance(for: id)?.kind == .output
+        let preferTabs = doc.trailing.hostMode == .tabs
+            || doc.instance(for: id)?.kind.forcesTrailingTabs == true
         let existing = trailingOrderedIDs(in: doc).filter { $0 != id }
         let ordered = Self.insert(id, into: existing, before: beforeID)
         if preferTabs || doc.trailing.hostMode == .tabs {

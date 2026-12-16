@@ -117,7 +117,7 @@ enum DockDropResolver {
                 return .accept(.reorderTrailing(orderedIDs: next))
             }
             let action = DockDropAction.moveToTrailing(id: id, before: before)
-            if dragging.kind == .output, trailingHostMode != .tabs {
+            if dragging.kind.forcesTrailingTabs, trailingHostMode != .tabs {
                 return .snap(action, .outputForcesTrailingTabs)
             }
             return .accept(action)
@@ -127,7 +127,7 @@ enum DockDropResolver {
                 return .reject(.sameSlot)
             }
             let action = DockDropAction.moveToTrailing(id: id, before: nil)
-            if dragging.kind == .output, trailingHostMode != .tabs {
+            if dragging.kind.forcesTrailingTabs, trailingHostMode != .tabs {
                 return .snap(action, .outputForcesTrailingTabs)
             }
             return .accept(action)

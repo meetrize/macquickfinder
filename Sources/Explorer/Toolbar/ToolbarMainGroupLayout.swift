@@ -24,7 +24,7 @@ enum ToolbarMainGroup: Int, CaseIterable {
             return ToolbarMainGroup.fileActions.rawValue
         case .newWindow:
             return ToolbarMainGroup.windows.rawValue
-        case .preview, .snippets, .git, .outputPanel:
+        case .preview, .snippets, .git, .outputPanel, .aiPanel:
             return ToolbarMainGroup.panels.rawValue
         case .listView, .thumbnailView, .dualPane:
             return ToolbarMainGroup.viewModes.rawValue
@@ -63,6 +63,7 @@ enum ToolbarMainGroup: Int, CaseIterable {
         .snippets,
         .git,
         .outputPanel,
+        .aiPanel,
         .listView,
         .thumbnailView,
         .dualPane,

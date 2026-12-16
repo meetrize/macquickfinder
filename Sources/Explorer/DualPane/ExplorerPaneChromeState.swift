@@ -170,8 +170,9 @@ final class ExplorerPaneChromeState: ObservableObject {
         if effective.showPreview || effective.showSnippets || effective.showGit {
             return true
         }
-        // Output 在 trailing 时右栏也应显示（不依赖选中 / Preview 显隐）。
+        // Output / AI 在 trailing 时右栏也应显示（不依赖选中 / Preview 显隐）。
         return trailingOrderedKinds.contains(.output)
+            || trailingOrderedKinds.contains(.ai)
     }
 
     func toggleRightPanel() {
@@ -274,6 +275,7 @@ extension PanelKind {
         case .snippets: return L10n.Snippets.title
         case .git: return L10n.Git.Panel.title
         case .output: return L10n.Dock.Panel.terminal
+        case .ai: return L10n.Dock.Panel.ai
         }
     }
 

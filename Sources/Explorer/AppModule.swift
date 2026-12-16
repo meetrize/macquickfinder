@@ -869,6 +869,13 @@ struct ExplorerApp: App {
                 )
             }
             .keyboardShortcut(ExplorerKeyboardShortcuts.toggleOutputPanel)
+            Button((keyLayout?.hasVisibleAI ?? false) ? L10n.Menu.hideAI : L10n.Menu.showAI) {
+                performWindowLayoutAction(
+                    onKeyLayout: { $0.toggleAIPanel() },
+                    fallback: { windowLayoutCommands?.toggleAIPanel() }
+                )
+            }
+            .keyboardShortcut(ExplorerKeyboardShortcuts.toggleAIPanel)
             Divider()
             Button(L10n.Menu.importSnippets) {
                 NotificationCenter.default.post(name: .snippetsImportRequested, object: nil)
@@ -1443,6 +1450,7 @@ private final class ExplorerAppDelegate: NSObject, NSApplicationDelegate {
         AppIdleMemoryReclaimer.installIfNeeded()
         PasteboardPasteAvailability.shared.install()
         GlobalHotkeyService.shared.start()
+        MeoFindAISocketServer.shared.start()
     }
 
     func applicationDidResignActive(_ notification: Notification) {
@@ -1451,6 +1459,7 @@ private final class ExplorerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        MeoFindAISocketServer.shared.stop()
         ExplorerSessionRecovery.markCleanExit()
     }
 
