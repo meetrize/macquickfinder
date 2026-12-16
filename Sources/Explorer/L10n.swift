@@ -591,8 +591,11 @@ enum L10n {
         }
 
         enum Bottom {
+            static var layoutMenu: String { ModuleLocalization.localized("dock.bottom.layout_menu", bundle: .module) }
             static var splitColumns: String { ModuleLocalization.localized("dock.bottom.split_columns", bundle: .module) }
             static var mergeTabs: String { ModuleLocalization.localized("dock.bottom.merge_tabs", bundle: .module) }
+            static var moveToNewColumn: String { ModuleLocalization.localized("dock.bottom.move_to_new_column", bundle: .module) }
+            static var splitNeedTwoTabs: String { ModuleLocalization.localized("dock.bottom.split_need_two_tabs", bundle: .module) }
         }
     }
 

@@ -123,6 +123,7 @@ struct ExplorerToolbarOverflowMenu: View {
                     Button(L10n.Dock.Output.newBottomPanel) {
                         environment.layout.addOutputPanel(in: .bottom)
                     }
+                    bottomDockLayoutMenuItems
                     let kinds = environment.activeChrome.trailingOrderedKinds
                     if kinds.count > 1 {
                         Divider()
@@ -148,6 +149,27 @@ struct ExplorerToolbarOverflowMenu: View {
                 ToolbarBuiltinDispatcher.perform(builtin, environment: environment)
             }
             .disabled(isBuiltinDisabled(builtin))
+        }
+    }
+
+    @ViewBuilder
+    private var bottomDockLayoutMenuItems: some View {
+        let dock = environment.layout.dockStore
+        let bottomSplitWidth: CGFloat = 2400
+        let canSplitBottom = dock.canSplitBottom(availableWidth: bottomSplitWidth)
+        if dock.bottomHostMode == .columns {
+            Button(L10n.Dock.Bottom.mergeTabs) {
+                _ = dock.mergeBottomColumnsToTabs()
+            }
+            Button(L10n.Dock.Bottom.moveToNewColumn) {
+                _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth)
+            }
+            .disabled(!canSplitBottom)
+        } else if environment.layout.isOutputPanelVisible {
+            Button(L10n.Dock.Bottom.splitColumns) {
+                _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth)
+            }
+            .disabled(!canSplitBottom)
         }
     }
 

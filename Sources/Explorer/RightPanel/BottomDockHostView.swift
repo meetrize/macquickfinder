@@ -211,7 +211,13 @@ struct BottomDockHostView: View {
         availableWidth: CGFloat,
         instanceIDs: [PanelInstanceID]
     ) -> some View {
-        HStack(spacing: 0) {
+        let canSplit = store.canSplitBottom(availableWidth: availableWidth)
+        let showsHostControls =
+            columnID == nil
+            || columnID == store.focusedBottomColumn()?.id
+            || store.focusedBottomColumnID == nil
+
+        return HStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
                     ForEach(Array(zip(instanceIDs, kinds).enumerated()), id: \.element.0) { index, pair in
@@ -224,16 +230,19 @@ struct BottomDockHostView: View {
                         bottomTabChip(
                             pair.1,
                             instanceID: pair.0,
-                            columnID: columnID
+                            columnID: columnID,
+                            availableWidth: availableWidth
                         )
                     }
                 }
             }
 
-            // 分栏时只在焦点列显示宿主菜单，避免多列重复 ⋯
-            if columnID == nil || columnID == store.focusedBottomColumn()?.id || store.focusedBottomColumnID == nil {
+            // 分栏时只在焦点列显示布局控件，避免多列重复。
+            if showsHostControls {
+                bottomLayoutToggleButton(canSplit: canSplit, availableWidth: availableWidth)
+
                 BottomDockHostMenuButton(
-                    canSplit: store.canSplitBottom(availableWidth: availableWidth),
+                    canSplit: canSplit,
                     isColumns: isColumns,
                     onMoveToTrailing: {
                         if let selectedID = selectedInstanceID(inColumn: columnID) {
@@ -249,11 +258,48 @@ struct BottomDockHostView: View {
                     height: OutputPanelMetrics.titleBarHeight
                 )
                 .fixedSize()
-                .help(L10n.Dock.Move.menu)
+                .help(L10n.Dock.Bottom.layoutMenu)
             }
         }
         .frame(height: OutputPanelMetrics.titleBarHeight)
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    /// 标题栏直接露出双栏入口，不藏在 ⋯ 里。
+    private func bottomLayoutToggleButton(
+        canSplit: Bool,
+        availableWidth: CGFloat
+    ) -> some View {
+        let enabled = isColumns || canSplit
+        return Button {
+            if isColumns {
+                _ = store.mergeBottomColumnsToTabs()
+            } else {
+                _ = store.splitBottomColumn(availableWidth: availableWidth)
+            }
+        } label: {
+            // 2x1 = 左右分栏；1x2 是上下，勿混用。
+            Image(systemName: isColumns ? "rectangle" : "rectangle.split.2x1")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(enabled ? Color.primary : Color.secondary.opacity(0.45))
+                .frame(
+                    width: OutputPanelMetrics.titleBarIconWidth,
+                    height: OutputPanelMetrics.titleBarHeight
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(!enabled)
+        .help(
+            isColumns
+                ? L10n.Dock.Bottom.mergeTabs
+                : (canSplit ? L10n.Dock.Bottom.splitColumns : L10n.Dock.Bottom.splitNeedTwoTabs)
+        )
+        .instantHoverTooltip(
+            isColumns
+                ? L10n.Dock.Bottom.mergeTabs
+                : (canSplit ? L10n.Dock.Bottom.splitColumns : L10n.Dock.Bottom.splitNeedTwoTabs)
+        )
     }
 
     private func selectedInstanceID(inColumn columnID: DockColumnID?) -> PanelInstanceID? {
@@ -266,7 +312,8 @@ struct BottomDockHostView: View {
     private func bottomTabChip(
         _ kind: PanelKind,
         instanceID: PanelInstanceID,
-        columnID: DockColumnID?
+        columnID: DockColumnID?,
+        availableWidth: CGFloat
     ) -> some View {
         let selectedID: PanelInstanceID? = {
             if let columnID, let column = store.bottomColumns.first(where: { $0.id == columnID }) {
@@ -276,6 +323,7 @@ struct BottomDockHostView: View {
         }()
         let isSelected = instanceID == selectedID
         let isTargeted = targetedInstanceID == instanceID
+        let canSplit = store.canSplitBottom(availableWidth: availableWidth)
 
         return HStack(spacing: 4) {
             Text(kind.bottomTabTitle)
@@ -321,6 +369,25 @@ struct BottomDockHostView: View {
             Button(L10n.Dock.Move.toTrailing) {
                 _ = store.moveInstance(instanceID, to: .trailing, before: nil)
             }
+            Divider()
+            if isColumns {
+                Button(L10n.Dock.Bottom.moveToNewColumn) {
+                    store.selectBottomInstance(instanceID, inColumn: columnID)
+                    _ = store.splitBottomColumn(availableWidth: availableWidth)
+                }
+                .disabled(!canSplit)
+                Button(L10n.Dock.Bottom.mergeTabs) {
+                    _ = store.mergeBottomColumnsToTabs()
+                }
+            } else {
+                Button(L10n.Dock.Bottom.splitColumns) {
+                    // 先选中该标签，拆分后它会进入右栏。
+                    store.selectBottomInstance(instanceID, inColumn: columnID)
+                    _ = store.splitBottomColumn(availableWidth: availableWidth)
+                }
+                .disabled(!canSplit)
+            }
+            Divider()
             Button(L10n.Dock.Trailing.closeTab) {
                 store.closeInstance(instanceID)
             }

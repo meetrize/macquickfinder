@@ -332,6 +332,34 @@ struct ExplorerToolbarItemView: View {
             ),
         ]
 
+        // 工具栏无法拿到底部实际宽度；用宽松上限，仍由「至少两面板」约束能否拆分。
+        let dock = environment.layout.dockStore
+        let bottomSplitWidth: CGFloat = 2400
+        let canSplitBottom = dock.canSplitBottom(availableWidth: bottomSplitWidth)
+        if dock.bottomHostMode == .columns {
+            actions.append(
+                ExplorerToolbarMenuAction(
+                    title: L10n.Dock.Bottom.mergeTabs,
+                    handler: { _ = dock.mergeBottomColumnsToTabs() }
+                )
+            )
+            actions.append(
+                ExplorerToolbarMenuAction(
+                    title: L10n.Dock.Bottom.moveToNewColumn,
+                    isEnabled: canSplitBottom,
+                    handler: { _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth) }
+                )
+            )
+        } else if environment.layout.isOutputPanelVisible {
+            actions.append(
+                ExplorerToolbarMenuAction(
+                    title: L10n.Dock.Bottom.splitColumns,
+                    isEnabled: canSplitBottom,
+                    handler: { _ = dock.splitBottomColumn(availableWidth: bottomSplitWidth) }
+                )
+            )
+        }
+
         let kinds = chrome.trailingOrderedKinds
         if kinds.count > 1 {
             actions.append(.separator())

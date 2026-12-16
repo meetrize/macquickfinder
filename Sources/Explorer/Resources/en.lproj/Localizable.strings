@@ -89,8 +89,11 @@
 "dialog.new_file_title" = "New File";
 "dialog.new_folder_message" = "Enter a name for the new folder:";
 "dialog.new_folder_title" = "New Folder";
-"dock.bottom.merge_tabs" = "Merge Columns into Tabs";
-"dock.bottom.split_columns" = "Split into Columns";
+"dock.bottom.layout_menu" = "Bottom layout";
+"dock.bottom.merge_tabs" = "Merge into Tabs";
+"dock.bottom.move_to_new_column" = "Move to New Column";
+"dock.bottom.split_columns" = "Show Side by Side";
+"dock.bottom.split_need_two_tabs" = "Need at least two bottom panels to split";
 "dock.move.menu" = "Move panel";
 "dock.move.to_bottom" = "Move to Bottom";
 "dock.move.to_trailing" = "Move to Right Panel";

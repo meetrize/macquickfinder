@@ -89,8 +89,11 @@
 "dialog.new_file_title" = "新建文件";
 "dialog.new_folder_message" = "输入新文件夹名称：";
 "dialog.new_folder_title" = "新建文件夹";
+"dock.bottom.layout_menu" = "底部布局";
 "dock.bottom.merge_tabs" = "合并为标签";
-"dock.bottom.split_columns" = "拆分为多列";
+"dock.bottom.move_to_new_column" = "移到新栏显示";
+"dock.bottom.split_columns" = "左右双栏显示";
+"dock.bottom.split_need_two_tabs" = "至少两个底部面板才能左右双栏";
 "dock.move.menu" = "移动面板";
 "dock.move.to_bottom" = "移到底部";
 "dock.move.to_trailing" = "移到右侧面板";

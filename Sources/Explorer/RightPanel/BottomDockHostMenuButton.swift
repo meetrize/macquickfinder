@@ -98,15 +98,20 @@ final class BottomDockHostMenuNSView: NSView {
 
     @objc private func handleClick() {
         let menu = NSMenu()
-        menu.addItem(item(L10n.Dock.Move.toTrailing, #selector(moveToTrailing)))
-        menu.addItem(item(L10n.Dock.Output.newBottomPanel, #selector(newBottomPanel)))
-        menu.addItem(.separator())
-        let split = item(L10n.Dock.Bottom.splitColumns, #selector(splitColumns))
-        split.isEnabled = canSplit
-        menu.addItem(split)
+        // 布局操作放最前，避免「左右双栏」被埋在搬家项后面。
         if isColumns {
             menu.addItem(item(L10n.Dock.Bottom.mergeTabs, #selector(mergeTabs)))
+            let splitMore = item(L10n.Dock.Bottom.moveToNewColumn, #selector(splitColumns))
+            splitMore.isEnabled = canSplit
+            menu.addItem(splitMore)
+        } else {
+            let split = item(L10n.Dock.Bottom.splitColumns, #selector(splitColumns))
+            split.isEnabled = canSplit
+            menu.addItem(split)
         }
+        menu.addItem(.separator())
+        menu.addItem(item(L10n.Dock.Move.toTrailing, #selector(moveToTrailing)))
+        menu.addItem(item(L10n.Dock.Output.newBottomPanel, #selector(newBottomPanel)))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height + 2), in: self)
     }
 

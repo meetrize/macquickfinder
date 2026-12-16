@@ -10762,19 +10762,36 @@
         }
       }
     },
+    "dock.bottom.layout_menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom layout"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "底部布局"
+          }
+        }
+      }
+    },
     "dock.bottom.split_columns": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Split into Columns"
+            "value": "Show Side by Side"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拆分为多列"
+            "value": "左右双栏显示"
           }
         }
       }
@@ -10785,13 +10802,47 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merge Columns into Tabs"
+            "value": "Merge into Tabs"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "合并为标签"
+          }
+        }
+      }
+    },
+    "dock.bottom.move_to_new_column": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to New Column"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到新栏显示"
+          }
+        }
+      }
+    },
+    "dock.bottom.split_need_two_tabs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Need at least two bottom panels to split"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少两个底部面板才能左右双栏"
           }
         }
       }
