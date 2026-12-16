@@ -201,6 +201,7 @@ public final class FileListThumbnailController: FileListContentController {
             return
         }
         
+        let directoryChanged = noteDirectoryPathForListingUpdate()
         let plan = prepareListingUpdate(
             rows: rows,
             metadataProviders: .init(
@@ -218,7 +219,8 @@ public final class FileListThumbnailController: FileListContentController {
         if plan.orderChanged || plan.searchChanged || plan.listingChanged || cellSizeChanged {
             pendingDisplayRows = plan.sortedDisplayRows
             pendingCollectionReloadFull = plan.listingChanged || cellSizeChanged
-            if plan.listingChanged {
+            // 同目录改名/增删保留滚动；仅换目录或搜索过滤变化时滚到顶部。
+            if plan.listingChanged && (directoryChanged || plan.searchChanged) {
                 pendingScrollToTop = true
             }
             scheduleCollectionReload()
@@ -401,6 +403,10 @@ public final class FileListThumbnailController: FileListContentController {
             self.pendingDisplayRows = nil
         }
 
+        let clipView = scrollView?.contentView
+        let savedScrollOrigin = clipView?.bounds.origin
+        let shouldRestoreScroll = !pendingScrollToTop
+
         if pendingCollectionReloadFull {
             collectionView.reloadData()
         } else {
@@ -420,6 +426,10 @@ public final class FileListThumbnailController: FileListContentController {
             if !scrollSelectionIntoViewIfNeeded() {
                 scrollToTop()
             }
+        } else if shouldRestoreScroll, let scrollView, let clipView, let savedScrollOrigin {
+            // 同目录刷新（改名等）保持纵向滚动位置。
+            clipView.bounds.origin = savedScrollOrigin
+            scrollView.reflectScrolledClipView(clipView)
         }
         // 普通 reload 不再强制滚回选中项，否则用户滚动后会被后续刷新拉回去。
         // 快速搜索跳转走 applyQuickSearchMatchFocus。

@@ -19,16 +19,30 @@ for bundle_name in Explorer_Explorer Explorer_FileList; do
         echo "FAIL: 未找到 ${bundle_name}.bundle"
         exit 1
     fi
-    if [ ! -f "$bundle_path/Localizable.xcstrings" ]; then
-        echo "FAIL: $bundle_path 缺少 Localizable.xcstrings"
-        exit 1
-    fi
+    # 运行时只依赖 .lproj；.xcstrings 留在源码树（模块根），不进 SPM bundle，
+    # 否则会与 .lproj 抢同一 Localizable.strings 产出路径。
     if [ ! -f "$bundle_path/en.lproj/Localizable.strings" ]; then
         echo "FAIL: $bundle_path 缺少 en.lproj/Localizable.strings（请先运行 Scripts/compile_localizations.sh）"
         exit 1
     fi
-    echo "OK: $bundle_path/Localizable.xcstrings"
+    if [ ! -f "$bundle_path/zh-Hans.lproj/Localizable.strings" ]; then
+        echo "FAIL: $bundle_path 缺少 zh-Hans.lproj/Localizable.strings"
+        exit 1
+    fi
     echo "OK: $bundle_path/en.lproj/Localizable.strings"
+    echo "OK: $bundle_path/zh-Hans.lproj/Localizable.strings"
+done
+
+echo "==> 检查 String Catalog（Sources 外，避免 SPM 打包冲突）"
+for catalog in \
+    Localization/Explorer/Localizable.xcstrings \
+    Localization/FileList/Localizable.xcstrings
+do
+    if [ ! -f "$catalog" ]; then
+        echo "FAIL: 缺少 $catalog"
+        exit 1
+    fi
+    echo "OK: $catalog"
 done
 
 echo "==> 检查 InfoPlist.strings"

@@ -2,10 +2,12 @@ import XCTest
 @testable import FileList
 
 final class FileListL10nTests: XCTestCase {
-    func testFileListResourceBundleContainsCatalog() throws {
+    func testFileListResourceBundleContainsCompiledStrings() throws {
         let bundle = Bundle.module
-        let catalogPath = bundle.path(forResource: "Localizable", ofType: "xcstrings")
-        XCTAssertNotNil(catalogPath, "FileList Localizable.xcstrings should exist in resource bundle")
+        // Catalog 在源码树；bundle 内应有编译后的 .lproj（SPM 不能同时打包 xcstrings + lproj）。
+        let enPath = bundle.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: "en")
+            ?? bundle.path(forResource: "Localizable", ofType: "strings")
+        XCTAssertNotNil(enPath, "FileList en Localizable.strings should exist in resource bundle")
     }
 
     func testFileListLocalizedStringsResolve() {

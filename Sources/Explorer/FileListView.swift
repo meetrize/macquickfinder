@@ -349,6 +349,8 @@ struct FileListView: View {
                 let oldPath = item.id
                 switch FileOperations.moveItem(item, toNewName: newName) {
                 case .success(let newURL):
+                    // 抑制 FSEvents 全量刷新回声，避免改名后选中/滚动被二次冲掉。
+                    DirectoryFSEventsMonitor.shared.noteUserInitiatedListingRefresh()
                     selectionSet([newURL.path])
                     resetTreeState(keepExpanded: true)
                     onItemsChanged([oldPath])
@@ -396,11 +398,12 @@ struct FileListView: View {
                 isCurrentDirectoryDropTargeted = isTargeted
             },
             onSpacePreview: {
+                // Space：显式打开预览（与 Finder 一致）；其它刷新不得擅自改用户关掉的侧栏偏好。
                 guard !selectionGet().isEmpty else { return }
                 showPreview = true
             },
             onQuickSearchMatchSelected: { _ in
-                showPreview = true
+                // 快速搜索命中只负责选中跳转，不强制打开已关闭的预览侧栏。
             },
             cutItemIDs: pasteboardAvailability.cutItemPaths
         )

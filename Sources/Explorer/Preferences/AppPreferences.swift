@@ -24,6 +24,10 @@ enum AppPreferences {
         static let showPreview = "showPreview"
         static let showSnippets = "showSnippets"
         static let showGit = "showGit"
+        /// 整栏隐藏前记住的各侧栏组合，再次打开右栏时恢复（避免总是强制开预览）。
+        static let lastRightPanelShowPreview = "rightPanel.lastShowPreview"
+        static let lastRightPanelShowSnippets = "rightPanel.lastShowSnippets"
+        static let lastRightPanelShowGit = "rightPanel.lastShowGit"
         /// 右侧面板模式：pinned 固定显示 / auto 自动隐藏（默认）。
         static let rightPanelMode = "rightPanel.mode"
         static let previewSnippetsSplitRatio = "previewSnippetsSplitRatio"

@@ -215,6 +215,7 @@ public final class FileListTableController: FileListContentController {
             return
         }
 
+        let directoryChanged = noteDirectoryPathForListingUpdate()
         let previousDisplayRows = displayRows
         let plan = prepareListingUpdate(
             rows: rows,
@@ -238,6 +239,8 @@ public final class FileListTableController: FileListContentController {
             && newDisplay.count == previousDisplayRows.count
             && zip(newDisplay, previousDisplayRows).allSatisfy { $0.hasSameStaticContent(as: $1) }
             && zip(newDisplay, previousDisplayRows).contains { $0.size != $1.size || $0.sizeDisplay != $1.sizeDisplay }
+        // 换目录或搜索过滤变化时滚到顶部；同目录改名/增删等刷新必须保留纵向滚动。
+        let shouldScrollListingToTop = plan.listingChanged && (directoryChanged || plan.searchChanged)
 
         if plan.displayUnchanged {
             if iconPreviewChanged {
@@ -271,11 +274,13 @@ public final class FileListTableController: FileListContentController {
             FileListTableAnimations.performWithoutAnimation {
                 if plan.orderChanged && !plan.searchChanged && !plan.listingChanged {
                     reloadDataPreservingVisibleRowAnchor(previousRows: previousDisplayRows)
+                } else if plan.listingChanged && !shouldScrollListingToTop {
+                    reloadDataPreservingScrollOffset()
                 } else {
                     tableView?.reloadData()
                 }
                 updateSortIndicators(for: sort)
-                if plan.listingChanged {
+                if shouldScrollListingToTop {
                     pendingScrollToTop = true
                     scrollToTop()
                 }
@@ -287,8 +292,8 @@ public final class FileListTableController: FileListContentController {
 
         schedulePaddingColumnLayout()
         if plan.orderChanged || plan.searchChanged || plan.listingChanged {
-            // listing/排序/搜索变化后可能刚 scrollToTop，需把选中行滚回可视区。
-            syncSelectionToTable(scrollIntoView: true)
+            // 换目录 / 搜索后把选中滚入可视区；同目录刷新（改名等）保持用户当前滚动位置。
+            syncSelectionToTable(scrollIntoView: shouldScrollListingToTop || plan.searchChanged)
         }
         if plan.quickSearchChanged {
             refreshVisibleNameLabels()
@@ -424,6 +429,19 @@ public final class FileListTableController: FileListContentController {
 
         guard let newRow = displayRows.firstIndex(where: { $0.id == anchorID }) else { return }
         tableView.scrollRowToVisible(newRow)
+    }
+
+    /// 同目录列举刷新：reload 后还原 clipView 偏移，避免改名等操作把列表弹回顶部。
+    func reloadDataPreservingScrollOffset() {
+        guard let tableView, let scrollView else {
+            tableView?.reloadData()
+            return
+        }
+        let clipView = scrollView.contentView
+        let savedOrigin = clipView.bounds.origin
+        tableView.reloadData()
+        clipView.bounds.origin = savedOrigin
+        scrollView.reflectScrolledClipView(clipView)
     }
 
     override func visibleDirectoryPaths() -> [String] {

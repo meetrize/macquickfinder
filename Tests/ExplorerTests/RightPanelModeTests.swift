@@ -78,4 +78,32 @@ struct RightPanelModeTests {
         #expect(layout.rightPanelMode == .auto)
         #expect(defaults.string(forKey: AppPreferences.Layout.rightPanelMode) == RightPanelMode.auto.rawValue)
     }
+
+    @Test func toggleRightPanelRestoresClosedPreviewPreference() {
+        let layout = makeLayout(mode: .pinned, preview: false, snippets: true, git: true)
+        layout.toggleRightPanel()
+        #expect(layout.showPreview == false)
+        #expect(layout.showSnippets == false)
+        #expect(layout.showGit == false)
+
+        layout.toggleRightPanel()
+        #expect(layout.showPreview == false)
+        #expect(layout.showSnippets == true)
+        #expect(layout.showGit == true)
+    }
+
+    @Test func closedPreviewPersistsAcrossNewLayoutInstance() {
+        let suiteName = "RightPanelModeTests.persist.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        let first = ExplorerWindowLayoutState(defaults: defaults)
+        first.showPreview = false
+        first.showSnippets = true
+        first.showGit = false
+
+        let second = ExplorerWindowLayoutState(defaults: defaults)
+        #expect(second.showPreview == false)
+        #expect(second.showSnippets == true)
+        #expect(second.showGit == false)
+    }
 }

@@ -4,8 +4,8 @@
 #
 # 使用 Scripts/xcstrings_to_strings.py 生成经典文本 .strings。
 # 说明：完整 Xcode 的 xcstringstool 会写出 XML/binary plist，本仓库校验与历史
-# 工作流按 `"key" = "value";` 文本格式；且 SPM 若同时处理 .xcstrings 与 .lproj
-# 会 Multiple commands produce。故统一用 Python 写 .lproj，构建时再暂存 .xcstrings。
+# 工作流按 `"key" = "value";` 文本格式。Catalog 在 Localization/（Sources 外），
+# Resources 只含 .lproj，避免 SPM 同时编译 catalog 与复制 .lproj 冲突。
 # 禁止「只改 .xcstrings 却不更新 .lproj」。
 set -euo pipefail
 
@@ -28,8 +28,10 @@ compile_catalog() {
     compile_with_python "$catalog" "$output_dir"
 }
 
-compile_catalog "Sources/Explorer/Resources/Localizable.xcstrings" "Sources/Explorer/Resources"
-compile_catalog "Sources/FileList/Resources/Localizable.xcstrings" "Sources/FileList/Resources"
+# Catalog 放在 Localization/（Sources 外），避免 SPM/Xcode 编译 String Catalog
+# 同时又复制 Resources/*.lproj，触发 Multiple commands produce。
+compile_catalog "Localization/Explorer/Localizable.xcstrings" "Sources/Explorer/Resources"
+compile_catalog "Localization/FileList/Localizable.xcstrings" "Sources/FileList/Resources"
 
 # 硬校验：catalog 中的键必须出现在 en.lproj（防止静默漏编）
 python3 - <<'PY'
@@ -67,11 +69,11 @@ def check(catalog: Path, strings_path: Path) -> list[str]:
 failures = []
 pairs = [
     (
-        Path("Sources/Explorer/Resources/Localizable.xcstrings"),
+        Path("Localization/Explorer/Localizable.xcstrings"),
         Path("Sources/Explorer/Resources/en.lproj/Localizable.strings"),
     ),
     (
-        Path("Sources/FileList/Resources/Localizable.xcstrings"),
+        Path("Localization/FileList/Localizable.xcstrings"),
         Path("Sources/FileList/Resources/en.lproj/Localizable.strings"),
     ),
 ]

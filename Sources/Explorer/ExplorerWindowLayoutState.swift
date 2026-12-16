@@ -368,13 +368,52 @@ final class ExplorerWindowLayoutState: ObservableObject {
 
     func toggleRightPanel() {
         if isRightPanelVisible {
+            // 整栏关闭前记住当前组合，再次打开时按原样恢复（含「预览已关」）。
+            persistLastRightPanelCombination(
+                preview: showPreview,
+                snippets: showSnippets,
+                git: showGit
+            )
             showPreview = false
             showSnippets = false
             showGit = false
         } else {
-            showPreview = true
-            showSnippets = true
+            let restored = loadLastRightPanelCombination()
+            showPreview = restored.preview
+            showSnippets = restored.snippets
+            showGit = restored.git
+            // 若历史上从未记过且全是关，给一个可用默认组合。
+            if !isRightPanelVisible {
+                showPreview = true
+                showSnippets = true
+            }
         }
+    }
+
+    private func persistLastRightPanelCombination(preview: Bool, snippets: Bool, git: Bool) {
+        UserDefaultsStorage.set(preview, forKey: AppPreferences.Layout.lastRightPanelShowPreview, in: defaults)
+        UserDefaultsStorage.set(snippets, forKey: AppPreferences.Layout.lastRightPanelShowSnippets, in: defaults)
+        UserDefaultsStorage.set(git, forKey: AppPreferences.Layout.lastRightPanelShowGit, in: defaults)
+    }
+
+    private func loadLastRightPanelCombination() -> (preview: Bool, snippets: Bool, git: Bool) {
+        (
+            UserDefaultsStorage.bool(
+                forKey: AppPreferences.Layout.lastRightPanelShowPreview,
+                default: true,
+                in: defaults
+            ),
+            UserDefaultsStorage.bool(
+                forKey: AppPreferences.Layout.lastRightPanelShowSnippets,
+                default: true,
+                in: defaults
+            ),
+            UserDefaultsStorage.bool(
+                forKey: AppPreferences.Layout.lastRightPanelShowGit,
+                default: false,
+                in: defaults
+            )
+        )
     }
 
     /// auto 且无选中时只改期望值（选中后生效），调用方可用返回值决定是否 toast 提示。

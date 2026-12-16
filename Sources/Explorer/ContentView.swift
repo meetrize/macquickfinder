@@ -2275,7 +2275,7 @@ struct ContentView: View {
             if pendingListingReloadAfterLoad {
                 pendingListingReloadAfterLoad = false
                 DispatchQueue.main.async {
-                    loadItems()
+                    self.loadItems(clearingSelection: false, showsLoadingIndicator: false)
                 }
             }
             return true
@@ -2309,7 +2309,7 @@ struct ContentView: View {
             pendingListingReloadAfterLoad = false
             // 延后一拍，避免与当前 apply 重入；补上 loading 窗口内被丢弃的 FSEvents。
             DispatchQueue.main.async {
-                loadItems()
+                self.loadItems(clearingSelection: false, showsLoadingIndicator: false)
             }
         }
         return false
@@ -2391,7 +2391,8 @@ struct ContentView: View {
                 if isLoading {
                     pendingListingReloadAfterLoad = true
                 } else {
-                    loadItems()
+                    // FSEvents 对账刷新：保留选中与滚动，勿清空选中触发 auto 右栏闪现。
+                    loadItems(clearingSelection: false, showsLoadingIndicator: false)
                 }
             }
         )
@@ -2510,8 +2511,12 @@ struct ContentView: View {
     }
     
     private func handleFileListItemsChanged(_ invalidatedPaths: [String]) {
-        selection = []
-        loadItems(invalidatingPaths: invalidatedPaths)
+        // 改名/拖放等就地刷新：保留选中与滚动，不闪 loading，也不清空选中以免 auto 右栏闪现。
+        loadItems(
+            invalidatingPaths: invalidatedPaths,
+            clearingSelection: false,
+            showsLoadingIndicator: false
+        )
     }
 
     private func handleDirectoryItemsInvalidatedFromDetachedPreview(_ event: DirectoryItemsInvalidatedEvent) {

@@ -18,6 +18,8 @@ public class FileListContentController: NSObject {
     var lastQuickSearchText = ""
     var lastListingSignatureHash = 0
     var lastAppliedSort: FileListSortState?
+    /// 用于区分「换目录」与「同目录列举刷新」（改名/增删）：仅换目录时滚到顶部。
+    var lastDirectoryPath: String?
 
     let renameCoordinator = FileListRenameCoordinator()
     let dragThreshold = FileListInteractionCoordinator.dragThreshold
@@ -163,6 +165,16 @@ public class FileListContentController: NSObject {
         if selectionGet?() != ids {
             selectionSet(ids)
         }
+    }
+
+    /// 当前列举相对上次是否换了目录（路径变化才应滚到列表顶部）。
+    func noteDirectoryPathForListingUpdate() -> Bool {
+        let path = interaction.currentDirectoryDropPath
+        let changed = path != lastDirectoryPath
+        if let path {
+            lastDirectoryPath = path
+        }
+        return changed
     }
 
     func prepareListingUpdate(

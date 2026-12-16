@@ -126,16 +126,18 @@
 ### 3.1 推荐方案：String Catalog + `L10n` 封装
 
 ```
+Localization/
+  Explorer/Localizable.xcstrings   ← 编辑权威（Sources 外，避免 SPM 冲突）
+  FileList/Localizable.xcstrings
 Sources/
   Explorer/
     Resources/
-      Localizable.xcstrings      ← Explorer 主应用文案
-      en.lproj/InfoPlist.strings
-      zh-Hans.lproj/InfoPlist.strings
-    L10n.swift                   ← 类型安全的键访问层
+      en.lproj/Localizable.strings ← 运行时（compile_localizations 生成）
+      zh-Hans.lproj/Localizable.strings
+    L10n.swift
   FileList/
     Resources/
-      Localizable.xcstrings      ← 文件列表模块文案（可复用）
+      en.lproj/ + zh-Hans.lproj/
     L10n.swift
 ```
 
@@ -640,7 +642,7 @@ Button(L10n.Menu.toggleLeftPanel) { ... }
 
 | 事实 | 说明 |
 |------|------|
-| 编辑权威 | `Sources/*/Resources/Localizable.xcstrings` |
+| 编辑权威 | `Localization/{Explorer,FileList}/Localizable.xcstrings`（Sources 外；避免 SPM 与 `.lproj` 冲突） |
 | 运行时读取 | `ModuleLocalization` → 对应语言的 `.lproj/Localizable.strings` |
 | SPM 默认行为 | **`swift build` 不会**把 String Catalog 编成可加载 `.strings` |
 | 必做命令 | `bash Scripts/compile_localizations.sh`（`build_and_run.sh` 开头也会调用） |

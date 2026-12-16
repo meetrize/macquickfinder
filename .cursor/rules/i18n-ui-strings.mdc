@@ -20,12 +20,12 @@ alwaysApply: true
 
 | 模块 | 权威文件（编辑） | 运行时产物（必须同步） |
 |------|------------------|------------------------|
-| Explorer | `Sources/Explorer/Resources/Localizable.xcstrings` | `…/en.lproj` + `…/zh-Hans.lproj` 的 `Localizable.strings` |
-| FileList | `Sources/FileList/Resources/Localizable.xcstrings` | 同上 |
+| Explorer | `Localization/Explorer/Localizable.xcstrings` | `Sources/Explorer/Resources/{en,zh-Hans}.lproj/Localizable.strings` |
+| FileList | `Localization/FileList/Localizable.xcstrings` | `Sources/FileList/Resources/{en,zh-Hans}.lproj/Localizable.strings` |
 
 ## 新增 UI 文案的标准流程（缺一步都不算完成）
 
-1. **在 `Localizable.xcstrings` 添加键**，补齐 `en` 与 `zh-Hans`（`state: translated`）。
+1. **在 `Localization/{Explorer|FileList}/Localizable.xcstrings` 添加键**，补齐 `en` 与 `zh-Hans`（`state: translated`）。
 2. **在 `L10n.swift` 增加类型安全访问**（`L10n.Section.key`）。
 3. **UI 只引用 `L10n`**，不要硬编码键名或 `ModuleLocalization.localized("…")` 散落在视图层。
 4. **立刻执行**（写入 xcstrings 后、声称完成前）：
