@@ -362,7 +362,31 @@ struct ExplorerToolbarMenuAction {
     let title: String
     var isSelected: Bool = false
     var isOn: Bool? = nil
+    var isEnabled: Bool = true
+    var isSeparator: Bool = false
+    var children: [ExplorerToolbarMenuAction]? = nil
+    var handler: (() -> Void)?
+
+    static func separator() -> ExplorerToolbarMenuAction {
+        ExplorerToolbarMenuAction(title: "", isSeparator: true)
+    }
+
+    static func submenu(title: String, children: [ExplorerToolbarMenuAction]) -> ExplorerToolbarMenuAction {
+        ExplorerToolbarMenuAction(title: title, children: children)
+    }
+}
+
+/// 保留 NSMenuItem 的 handler，避免 index 回调在嵌套菜单下错位。
+private final class ExplorerToolbarMenuActionTarget: NSObject {
     let handler: () -> Void
+
+    init(_ handler: @escaping () -> Void) {
+        self.handler = handler
+    }
+
+    @objc func invoke(_ sender: Any?) {
+        handler()
+    }
 }
 
 struct ExplorerToolbarPlainButtonStyle: ButtonStyle {
@@ -407,7 +431,7 @@ struct ExplorerToolbarLucideMenuButton: NSViewRepresentable {
         let view = ExplorerToolbarLucideMenuNSView()
         view.onMenuAction = { index in
             guard menuActions.indices.contains(index) else { return }
-            menuActions[index].handler()
+            menuActions[index].handler?()
         }
         updateMenuView(view, context: context)
         return view
@@ -417,7 +441,7 @@ struct ExplorerToolbarLucideMenuButton: NSViewRepresentable {
         context.coordinator.menuActions = menuActions
         nsView.onMenuAction = { index in
             guard menuActions.indices.contains(index) else { return }
-            menuActions[index].handler()
+            menuActions[index].handler?()
         }
         updateMenuView(nsView, context: context)
     }
@@ -450,7 +474,7 @@ struct ExplorerToolbarSFSymbolMenuButton: NSViewRepresentable {
         let view = ExplorerToolbarLucideMenuNSView()
         view.onMenuAction = { index in
             guard menuActions.indices.contains(index) else { return }
-            menuActions[index].handler()
+            menuActions[index].handler?()
         }
         updateMenuView(view, context: context)
         return view
@@ -460,7 +484,7 @@ struct ExplorerToolbarSFSymbolMenuButton: NSViewRepresentable {
         context.coordinator.menuActions = menuActions
         nsView.onMenuAction = { index in
             guard menuActions.indices.contains(index) else { return }
-            menuActions[index].handler()
+            menuActions[index].handler?()
         }
         updateMenuView(nsView, context: context)
     }
@@ -483,6 +507,8 @@ struct ExplorerToolbarSFSymbolMenuButton: NSViewRepresentable {
 final class ExplorerToolbarLucideMenuNSView: NSView {
     private let imageView = NSImageView()
     private var menuActions: [ExplorerToolbarMenuAction] = []
+    private var retainedMenuTargets: [ExplorerToolbarMenuActionTarget] = []
+    /// 兼容旧 flat 回调；嵌套菜单优先走 target.handler。
     var onMenuAction: ((Int) -> Void)?
 
     override init(frame frameRect: NSRect) {
@@ -553,11 +579,33 @@ final class ExplorerToolbarLucideMenuNSView: NSView {
 
     @objc private func handleClick() {
         guard !menuActions.isEmpty else { return }
+        retainedMenuTargets.removeAll(keepingCapacity: true)
+        let menu = buildMenu(from: menuActions)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height + 2), in: self)
+    }
+
+    private func buildMenu(from actions: [ExplorerToolbarMenuAction]) -> NSMenu {
         let menu = NSMenu()
-        for (index, action) in menuActions.enumerated() {
-            let item = NSMenuItem(title: action.title, action: #selector(menuItemSelected(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = index
+        for action in actions {
+            if action.isSeparator {
+                menu.addItem(.separator())
+                continue
+            }
+
+            if let children = action.children {
+                let item = NSMenuItem(title: action.title, action: nil, keyEquivalent: "")
+                item.submenu = buildMenu(from: children)
+                menu.addItem(item)
+                continue
+            }
+
+            let item = NSMenuItem(title: action.title, action: #selector(ExplorerToolbarMenuActionTarget.invoke(_:)), keyEquivalent: "")
+            let target = ExplorerToolbarMenuActionTarget {
+                action.handler?()
+            }
+            retainedMenuTargets.append(target)
+            item.target = target
+            item.isEnabled = action.isEnabled
             if let isOn = action.isOn {
                 item.state = isOn ? .on : .off
             } else if action.isSelected {
@@ -565,11 +613,7 @@ final class ExplorerToolbarLucideMenuNSView: NSView {
             }
             menu.addItem(item)
         }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height + 2), in: self)
-    }
-
-    @objc private func menuItemSelected(_ sender: NSMenuItem) {
-        onMenuAction?(sender.tag)
+        return menu
     }
 
     override var acceptsFirstResponder: Bool { false }

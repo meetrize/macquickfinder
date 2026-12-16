@@ -186,10 +186,8 @@ struct ExplorerOutputSelectionLane: View {
     @State private var resolvedItems: [FileItem] = []
 
     var body: some View {
-        OutputPanelView(
+        BottomDockHostView(
             layout: layout,
-            containerHeight: containerHeight,
-            maxPanelHeight: maxPanelHeight,
             executionContext: OutputExecutionContext(
                 cwd: cwd,
                 selectedItems: FileItem.resolveSelection(
@@ -198,6 +196,8 @@ struct ExplorerOutputSelectionLane: View {
                 ),
                 showHiddenFiles: showHiddenFiles
             ),
+            containerHeight: containerHeight,
+            maxPanelHeight: maxPanelHeight,
             onNavigateToDirectory: onNavigateToDirectory
         )
         .onAppear { refreshResolved() }

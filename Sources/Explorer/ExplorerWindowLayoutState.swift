@@ -19,9 +19,12 @@ extension Notification.Name {
 
 @MainActor
 final class ExplorerWindowLayoutState: ObservableObject {
-    /// 主栏右栏（单栏与双栏主列）；持久化键与历史窗口级偏好一致。
+    /// 窗口级停靠布局权威存储（P0）。
+    let dockStore: WindowDockLayoutStore
+
+    /// 主栏右栏；P0 起与 `secondaryChrome` 为同一实例（窗口级 trailing）。
     let primaryChrome: ExplorerPaneChromeState
-    /// 副栏右栏；独立持久化。
+    /// 副栏右栏；P0 与 primary 共享，双栏同步显隐/宽度。
     let secondaryChrome: ExplorerPaneChromeState
 
     /// 兼容旧调用：等同 `primaryChrome.showPreview`。
@@ -75,6 +78,7 @@ final class ExplorerWindowLayoutState: ObservableObject {
         didSet {
             guard !isApplyingExternalRightPanelMode else { return }
             UserDefaultsStorage.set(rightPanelModeRaw, forKey: AppPreferences.Layout.rightPanelMode, in: defaults)
+            dockStore.setRightPanelAutoHide((RightPanelMode(rawValue: rightPanelModeRaw) ?? .auto) == .auto)
         }
     }
 
@@ -103,20 +107,23 @@ final class ExplorerWindowLayoutState: ObservableObject {
     }
 
     @Published var isOutputPanelVisible: Bool {
-        didSet { UserDefaultsStorage.set(isOutputPanelVisible, forKey: AppPreferences.Panels.outputVisible, in: defaults) }
+        didSet {
+            guard !isApplyingOutputFromStore else { return }
+            dockStore.setOutputPanelVisible(isOutputPanelVisible)
+        }
     }
 
     @Published var outputPanelHeight: Double {
-        didSet { UserDefaultsStorage.set(outputPanelHeight, forKey: AppPreferences.Panels.outputHeight, in: defaults) }
+        didSet {
+            guard !isApplyingOutputFromStore else { return }
+            dockStore.setOutputPanelHeight(outputPanelHeight)
+        }
     }
 
     @Published var isOutputPanelContentCollapsed: Bool {
         didSet {
-            UserDefaultsStorage.set(
-                isOutputPanelContentCollapsed,
-                forKey: AppPreferences.Panels.outputContentCollapsed,
-                in: defaults
-            )
+            guard !isApplyingOutputFromStore else { return }
+            dockStore.setOutputPanelContentCollapsed(isOutputPanelContentCollapsed)
         }
     }
 
@@ -165,35 +172,42 @@ final class ExplorerWindowLayoutState: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     /// 从 UserDefaults / 其它窗同步模式时跳过回写，避免通知环。
     private var isApplyingExternalRightPanelMode = false
+    private var isApplyingOutputFromStore = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         // 崩溃恢复必须在读视图模式之前执行。
         ExplorerSessionRecovery.prepareLaunchIfNeeded(defaults: defaults)
-        primaryChrome = ExplorerPaneChromeState(paneID: .primary, defaults: defaults, seedFromPrimary: false)
-        secondaryChrome = ExplorerPaneChromeState(paneID: .secondary, defaults: defaults, seedFromPrimary: true)
-        let stored = Self.loadSnapshot(from: defaults)
+        let dockStore = WindowDockLayoutStore(defaults: defaults)
+        self.dockStore = dockStore
+        // P0：双栏共享同一窗口级 trailing chrome。
+        let sharedChrome = ExplorerPaneChromeState(store: dockStore, paneID: .primary)
+        primaryChrome = sharedChrome
+        secondaryChrome = sharedChrome
+        let stored = Self.loadSnapshot(from: defaults, dockStore: dockStore)
         rightPanelModeRaw = stored.rightPanelModeRaw
         leftPanelModeRaw = stored.leftPanelModeRaw
         leftPanelLastVisibleModeRaw = stored.leftPanelLastVisibleModeRaw
         leftPanelSidebarWidth = stored.leftPanelSidebarWidth
+        isApplyingOutputFromStore = true
         isOutputPanelVisible = stored.isOutputPanelVisible
         outputPanelHeight = stored.outputPanelHeight
         isOutputPanelContentCollapsed = stored.isOutputPanelContentCollapsed
+        isApplyingOutputFromStore = false
         fileListViewModeRaw = stored.fileListViewModeRaw
         thumbnailCellSize = stored.thumbnailCellSize
         isDualPaneEnabled = stored.isDualPaneEnabled
         dualPaneSplitRatio = stored.dualPaneSplitRatio
         dualPaneSecondaryPath = stored.dualPaneSecondaryPath
         observeChromeChanges()
+        observeDockStoreOutputChanges()
         observeRightPanelModeDefaultsChanges()
     }
 
     func chrome(for paneID: ExplorerPaneID) -> ExplorerPaneChromeState {
-        switch paneID {
-        case .primary: return primaryChrome
-        case .secondary: return secondaryChrome
-        }
+        // 窗口级 trailing：任意栏返回同一 chrome。
+        _ = paneID
+        return primaryChrome
     }
 
     var showPreviewBinding: Binding<Bool> {
@@ -213,9 +227,20 @@ final class ExplorerWindowLayoutState: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
-        secondaryChrome.objectWillChange
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+
+    private func observeDockStoreOutputChanges() {
+        dockStore.objectWillChange
+            .sink { [weak self] _ in
+                guard let self else { return }
+                MainActor.assumeIsolated {
+                    self.isApplyingOutputFromStore = true
+                    self.isOutputPanelVisible = self.dockStore.isOutputPanelVisible
+                    self.outputPanelHeight = self.dockStore.outputPanelHeight
+                    self.isOutputPanelContentCollapsed = self.dockStore.isOutputPanelContentCollapsed
+                    self.isApplyingOutputFromStore = false
+                }
+            }
             .store(in: &cancellables)
     }
 
@@ -463,11 +488,55 @@ final class ExplorerWindowLayoutState: ObservableObject {
     }
 
     func toggleOutputPanel() {
-        if isOutputPanelVisible {
-            isOutputPanelVisible = false
+        if dockStore.hasVisibleOutput {
+            if dockStore.isInTrailing(.output) {
+                dockStore.closeKind(.output)
+            }
+            if dockStore.isBottomDockVisible && dockStore.bottomOrderedKinds.contains(.output) {
+                // 底部还有其它面板时只关掉 Output；否则整区隐藏。
+                if dockStore.bottomOrderedKinds.allSatisfy({ $0 == .output }) {
+                    isOutputPanelVisible = false
+                } else {
+                    dockStore.closeKind(.output)
+                }
+            }
+            syncOutputVisibilityFromDockStore()
         } else {
-            ActiveWindowLayoutCenter.shared.showOutputPanel(on: self)
+            _ = focusOrCreatePanel(.output, defaultRegion: .bottom)
         }
+    }
+
+    @discardableResult
+    func focusOrCreatePanel(_ kind: PanelKind, defaultRegion: DockRegionID) -> DockFocusResult {
+        let result = dockStore.focusOrCreate(kind, defaultRegion: defaultRegion)
+        syncOutputVisibilityFromDockStore()
+        if kind == .output {
+            isOutputPanelContentCollapsed = false
+            JobStore.shared.ensureShellSessionIfNeeded()
+        }
+        return result
+    }
+
+    func movePanel(_ kind: PanelKind, to region: DockRegionID) {
+        _ = dockStore.moveKind(kind, to: region)
+        syncOutputVisibilityFromDockStore()
+        if kind == .output {
+            JobStore.shared.ensureShellSessionIfNeeded()
+        }
+    }
+
+    func addOutputPanel(in region: DockRegionID = .bottom) {
+        _ = dockStore.addOutputInstance(in: region)
+        syncOutputVisibilityFromDockStore()
+        JobStore.shared.ensureShellSessionIfNeeded()
+    }
+
+    func syncOutputVisibilityFromDockStore() {
+        isApplyingOutputFromStore = true
+        isOutputPanelVisible = dockStore.isBottomDockVisible
+        outputPanelHeight = dockStore.outputPanelHeight
+        isOutputPanelContentCollapsed = dockStore.isOutputPanelContentCollapsed
+        isApplyingOutputFromStore = false
     }
 
     func recordLastOpenedPath(_ path: String) {
@@ -508,7 +577,10 @@ final class ExplorerWindowLayoutState: ObservableObject {
         var dualPaneSecondaryPath: String
     }
 
-    private static func loadSnapshot(from defaults: UserDefaults) -> Snapshot {
+    private static func loadSnapshot(
+        from defaults: UserDefaults,
+        dockStore: WindowDockLayoutStore
+    ) -> Snapshot {
         Snapshot(
             rightPanelModeRaw: UserDefaultsStorage.string(
                 forKey: AppPreferences.Layout.rightPanelMode,
@@ -530,21 +602,9 @@ final class ExplorerWindowLayoutState: ObservableObject {
                 default: 240,
                 in: defaults
             ),
-            isOutputPanelVisible: UserDefaultsStorage.bool(
-                forKey: AppPreferences.Panels.outputVisible,
-                default: false,
-                in: defaults
-            ),
-            outputPanelHeight: UserDefaultsStorage.double(
-                forKey: AppPreferences.Panels.outputHeight,
-                default: 200,
-                in: defaults
-            ),
-            isOutputPanelContentCollapsed: UserDefaultsStorage.bool(
-                forKey: AppPreferences.Panels.outputContentCollapsed,
-                default: false,
-                in: defaults
-            ),
+            isOutputPanelVisible: dockStore.isOutputPanelVisible,
+            outputPanelHeight: dockStore.outputPanelHeight,
+            isOutputPanelContentCollapsed: dockStore.isOutputPanelContentCollapsed,
             fileListViewModeRaw: UserDefaultsStorage.string(
                 forKey: AppPreferences.FileList.viewMode,
                 default: FileListViewMode.list.rawValue,
@@ -611,9 +671,7 @@ final class ActiveWindowLayoutCenter: ObservableObject {
     }
 
     func showOutputPanel(on layout: ExplorerWindowLayoutState) {
-        layout.isOutputPanelVisible = true
-        layout.isOutputPanelContentCollapsed = false
-        JobStore.shared.ensureShellSessionIfNeeded()
+        _ = layout.focusOrCreatePanel(.output, defaultRegion: .bottom)
     }
 
     func hideOutputPanel(on layout: ExplorerWindowLayoutState) {

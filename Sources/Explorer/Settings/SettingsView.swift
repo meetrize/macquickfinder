@@ -112,6 +112,8 @@ private struct SnippetsSettingsTab: View {
 
 private struct GeneralSettingsTab: View {
     @ObservedObject private var languageSettings = InterfaceLanguageSettings.shared
+    @ObservedObject private var activeLayout = ActiveWindowLayoutCenter.shared
+    @StateObject private var dockLayoutFallback = DockLayoutSettingsModel()
     @AppStorage(AppPreferences.General.blankDoubleClickAction)
     private var blankDoubleClickAction = BlankDoubleClickAction.navigateToParent.rawValue
     @AppStorage(AppPreferences.General.windowSnapEnabled)
@@ -124,6 +126,38 @@ private struct GeneralSettingsTab: View {
     private var rightPanelModeRaw = RightPanelMode.auto.rawValue
     @StateObject private var defaultFileViewerSettings = DefaultFileViewerSettingsModel()
     @StateObject private var gitSettings = GitSettingsModel()
+
+    private var trailingHostModeBinding: Binding<PanelHostMode> {
+        Binding(
+            get: {
+                activeLayout.keyWindowLayout?.primaryChrome.trailingHostMode
+                    ?? dockLayoutFallback.hostMode
+            },
+            set: { mode in
+                if let chrome = activeLayout.keyWindowLayout?.primaryChrome {
+                    chrome.setTrailingHostMode(mode)
+                } else {
+                    dockLayoutFallback.hostMode = mode
+                }
+            }
+        )
+    }
+
+    private var maxBottomColumnsBinding: Binding<Int> {
+        Binding(
+            get: {
+                activeLayout.keyWindowLayout?.dockStore.maxBottomColumns
+                    ?? dockLayoutFallback.maxBottomColumns
+            },
+            set: { value in
+                if let layout = activeLayout.keyWindowLayout {
+                    layout.dockStore.setMaxBottomColumns(value)
+                } else {
+                    dockLayoutFallback.maxBottomColumns = value
+                }
+            }
+        )
+    }
 
     var body: some View {
         ScrollView {
@@ -171,9 +205,26 @@ private struct GeneralSettingsTab: View {
                         // @AppStorage 已写入 UserDefaults；广播让已打开窗口立刻重算显隐。
                         NotificationCenter.default.post(name: .rightPanelModeDidChange, object: nil)
                     }
+
+                    Picker(L10n.Settings.General.rightPanelLayout, selection: trailingHostModeBinding) {
+                        Text(L10n.Settings.General.rightPanelLayoutStack).tag(PanelHostMode.stack)
+                        Text(L10n.Settings.General.rightPanelLayoutTabs).tag(PanelHostMode.tabs)
+                    }
+                    .pickerStyle(.segmented)
+
+                    Picker(L10n.Settings.General.maxBottomColumns, selection: maxBottomColumnsBinding) {
+                        Text("2").tag(2)
+                        Text("3").tag(3)
+                        Text("4").tag(4)
+                    }
+                    .pickerStyle(.segmented)
                 } footer: {
-                    Text(L10n.Settings.General.rightPanelModeFooter)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(
+                        L10n.Settings.General.rightPanelModeFooter
+                            + "\n" + L10n.Settings.General.rightPanelLayoutFooter
+                            + "\n" + L10n.Settings.General.maxBottomColumnsFooter
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
                 GitSettingsSection(model: gitSettings)
@@ -318,5 +369,27 @@ private struct DefaultFileViewerSettingsSection: View {
                 }
             }
         )
+    }
+}
+
+/// 无前台窗口时，设置页仍可改 dock 布局字段（写 dock.layout.v1）。
+@MainActor
+private final class DockLayoutSettingsModel: ObservableObject {
+    private let store = WindowDockLayoutStore(defaults: .standard)
+
+    var hostMode: PanelHostMode {
+        get { store.trailingHostMode }
+        set {
+            store.setTrailingHostMode(newValue)
+            objectWillChange.send()
+        }
+    }
+
+    var maxBottomColumns: Int {
+        get { store.maxBottomColumns }
+        set {
+            store.setMaxBottomColumns(newValue)
+            objectWillChange.send()
+        }
     }
 }

@@ -7,12 +7,21 @@ private enum OutputPanelFocusField: Hashable {
     case find
 }
 
+enum OutputPanelEmbedStyle {
+    /// 窗口底部停靠：自带高度与拖拽条。
+    case windowBottom
+    /// 嵌入右侧/其它宿主：填满父视图，不读 bottom 显隐门闸。
+    case fillContainer
+}
+
 struct OutputPanelView: View {
     @ObservedObject var layout: ExplorerWindowLayoutState
     var containerHeight: CGFloat = 800
     var maxPanelHeight: CGFloat = 800
+    var embedStyle: OutputPanelEmbedStyle = .windowBottom
     let executionContext: OutputExecutionContext
     var onNavigateToDirectory: (String) -> Void = { _ in }
+    var showsDockMoveActions: Bool = true
     @ObservedObject private var jobStore = JobStore.shared
     @ObservedObject private var settings = SnippetsSettings.shared
     @State private var findText = ""
@@ -54,41 +63,56 @@ struct OutputPanelView: View {
         isOutputAreaActive || focusedField != nil
     }
 
+    private var isPresented: Bool {
+        switch embedStyle {
+        case .windowBottom: return layout.isOutputPanelVisible
+        case .fillContainer: return true
+        }
+    }
+
     var body: some View {
-        if layout.isOutputPanelVisible {
-            panelContent
-                .frame(height: clampedPanelHeight)
-                .overlay(alignment: .top) {
-                    if layout.isOutputPanelContentCollapsed {
-                        PanelSolidSeparatorView()
-                            .frame(height: OutputPanelMetrics.resizeHandleHeight)
-                            .offset(y: -OutputPanelMetrics.resizeHandleHeight)
-                            .allowsHitTesting(false)
-                    } else {
-                        OutputPanelResizeHandle(
-                            panelHeight: desiredPanelHeight,
-                            minHeight: OutputPanelMetrics.minimumExpandedChromeHeight,
-                            maxHeight: maxPanelHeight,
-                            onHeightChange: { dragPanelHeight = $0 },
-                            onDragEnded: { finalHeight in
-                                layout.outputPanelHeight = Double(finalHeight)
-                                dragPanelHeight = nil
+        if isPresented {
+            Group {
+                switch embedStyle {
+                case .windowBottom:
+                    panelContent
+                        .frame(height: clampedPanelHeight)
+                        .overlay(alignment: .top) {
+                            if layout.isOutputPanelContentCollapsed {
+                                PanelSolidSeparatorView()
+                                    .frame(height: OutputPanelMetrics.resizeHandleHeight)
+                                    .offset(y: -OutputPanelMetrics.resizeHandleHeight)
+                                    .allowsHitTesting(false)
+                            } else {
+                                OutputPanelResizeHandle(
+                                    panelHeight: desiredPanelHeight,
+                                    minHeight: OutputPanelMetrics.minimumExpandedChromeHeight,
+                                    maxHeight: maxPanelHeight,
+                                    onHeightChange: { dragPanelHeight = $0 },
+                                    onDragEnded: { finalHeight in
+                                        layout.outputPanelHeight = Double(finalHeight)
+                                        dragPanelHeight = nil
+                                    }
+                                )
+                                .frame(height: OutputPanelMetrics.resizeHandleHitHeight)
+                                .offset(y: -OutputPanelMetrics.resizeHandleHitHeight / 2)
+                                .zIndex(1)
                             }
-                        )
-                        .frame(height: OutputPanelMetrics.resizeHandleHitHeight)
-                        .offset(y: -OutputPanelMetrics.resizeHandleHitHeight / 2)
-                        .zIndex(1)
-                    }
-                }
-                .background(Color(nsColor: .windowBackgroundColor))
-                .background(OutputPanelWindowLayerInstaller())
-                .animation(nil, value: clampedPanelHeight)
-            .onAppear {
-                if layout.isOutputPanelVisible {
-                    jobStore.ensureShellSessionIfNeeded()
+                        }
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .background(OutputPanelWindowLayerInstaller())
+                        .animation(nil, value: clampedPanelHeight)
+                case .fillContainer:
+                    panelContent
+                        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(nsColor: .windowBackgroundColor))
                 }
             }
+            .onAppear {
+                jobStore.ensureShellSessionIfNeeded()
+            }
             .onChange(of: layout.isOutputPanelVisible) { visible in
+                guard embedStyle == .windowBottom else { return }
                 if visible {
                     jobStore.ensureShellSessionIfNeeded()
                 } else {
@@ -114,10 +138,12 @@ struct OutputPanelView: View {
             if !layout.isOutputPanelContentCollapsed, let job = jobStore.selectedJob {
                 VStack(spacing: 0) {
                     jobTabBar
+                        .layoutPriority(2)
                     outputArea(job: job)
-                        .frame(minHeight: 0, maxHeight: .infinity)
+                        .frame(minWidth: 0, minHeight: 0, maxHeight: .infinity)
                     bottomBar(job: job)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: 0, maxWidth: .infinity)
+                        .clipped()
                         .layoutPriority(1)
                         .onAppear { syncCommandDraft(for: job) }
                         .task(id: job.id) {
@@ -142,18 +168,19 @@ struct OutputPanelView: View {
                             syncCommandDraft(for: job)
                         }
                 }
-                .frame(minHeight: 0, maxHeight: .infinity)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .clipped()
             } else {
                 jobTabBar
                 if !layout.isOutputPanelContentCollapsed {
                     Text(L10n.Snippets.Output.emptyHint)
                         .foregroundStyle(tabTheme.placeholder.color)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
                         .background(tabTheme.background.color)
                 }
             }
         }
+        .frame(minWidth: 0, maxWidth: .infinity)
         .background(OutputPanelKeyMonitor(
             isFindActive: isOutputContextActive,
             isFindFieldFocused: focusedField == .find,
@@ -174,48 +201,89 @@ struct OutputPanelView: View {
         settings.outputColorScheme.theme
     }
 
+    private var jobTabBarTrailingIconCount: CGFloat {
+        var count: CGFloat = 1 // close
+        if showsDockMoveActions { count += 1 }
+        if embedStyle == .windowBottom { count += 1 } // collapse
+        return count
+    }
+
+    private var jobTabBarTrailingWidth: CGFloat {
+        1 + jobTabBarTrailingIconCount * OutputPanelMetrics.titleBarIconWidth
+    }
+
     private var jobTabBar: some View {
         let theme = tabTheme
-        return HStack(alignment: .center, spacing: 0) {
-            CenteredHorizontalScrollView(height: OutputPanelMetrics.titleBarHeight) {
-                HStack(alignment: .center, spacing: 0) {
-                    ForEach(Array(jobStore.jobs.enumerated()), id: \.element.id) { index, job in
-                        if index > 0 {
-                            Rectangle()
-                                .fill(theme.tabSeparator.color)
-                                .frame(width: 1)
-                                .frame(maxHeight: .infinity)
-                        }
-                        jobTabChip(job: job, theme: theme)
+        let trailingWidth = jobTabBarTrailingWidth
+        // 标签可滚动；右侧 ⋯/折叠/关闭用 overlay 钉住，窄栏时也不被挤掉。
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .center, spacing: 0) {
+                ForEach(Array(jobStore.jobs.enumerated()), id: \.element.id) { index, job in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(theme.tabSeparator.color)
+                            .frame(width: 1)
+                            .frame(maxHeight: .infinity)
                     }
+                    jobTabChip(job: job, theme: theme)
                 }
             }
             .frame(height: OutputPanelMetrics.titleBarHeight)
-
-            Rectangle()
-                .fill(theme.tabSeparator.color)
-                .frame(width: 1)
-                .frame(maxHeight: .infinity)
-
-            titleBarIconButton(
-                systemName: layout.isOutputPanelContentCollapsed ? "chevron.up" : "chevron.down",
-                tooltip: layout.isOutputPanelContentCollapsed ? L10n.Snippets.Output.expand : L10n.Snippets.Output.collapse,
-                theme: theme
-            ) {
-                layout.isOutputPanelContentCollapsed.toggle()
-            }
-
-            titleBarIconButton(
-                systemName: "xmark",
-                tooltip: L10n.Snippets.Output.closePanel,
-                theme: theme
-            ) {
-                jobStore.closeOutputPanel()
-            }
+            .padding(.trailing, trailingWidth)
         }
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: OutputPanelMetrics.titleBarHeight)
+        .overlay(alignment: .trailing) {
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(theme.tabSeparator.color)
+                    .frame(width: 1)
+                    .frame(maxHeight: .infinity)
+
+                if showsDockMoveActions {
+                    OutputPanelDockMenuButton(
+                        iconColor: theme.tabBarIcon.nsColor,
+                        showsMoveToTrailing: embedStyle == .windowBottom,
+                        onMoveToTrailing: { layout.movePanel(.output, to: .trailing) },
+                        onMoveToBottom: { layout.movePanel(.output, to: .bottom) },
+                        onNewBottomPanel: { layout.addOutputPanel(in: .bottom) }
+                    )
+                    .frame(
+                        width: OutputPanelMetrics.titleBarIconWidth,
+                        height: OutputPanelMetrics.titleBarHeight
+                    )
+                    .help(L10n.Dock.Move.menu)
+                }
+
+                if embedStyle == .windowBottom {
+                    titleBarIconButton(
+                        systemName: layout.isOutputPanelContentCollapsed ? "chevron.up" : "chevron.down",
+                        tooltip: layout.isOutputPanelContentCollapsed ? L10n.Snippets.Output.expand : L10n.Snippets.Output.collapse,
+                        theme: theme
+                    ) {
+                        layout.isOutputPanelContentCollapsed.toggle()
+                    }
+                }
+
+                titleBarIconButton(
+                    systemName: "xmark",
+                    tooltip: L10n.Snippets.Output.closePanel,
+                    theme: theme
+                ) {
+                    if embedStyle == .fillContainer {
+                        layout.dockStore.closeKind(.output)
+                    } else {
+                        jobStore.closeOutputPanel()
+                    }
+                }
+            }
+            .frame(width: trailingWidth, height: OutputPanelMetrics.titleBarHeight)
+            .background(theme.tabBarBackground.color)
+        }
+        .frame(minWidth: trailingWidth, maxWidth: .infinity)
+        .frame(height: OutputPanelMetrics.titleBarHeight)
+        .clipped()
         .background(theme.tabBarBackground.color)
-        // 强制跟随 settings.outputColorScheme，避免静态 Style 漏刷新
         .id(settings.outputColorScheme)
     }
 
@@ -226,7 +294,7 @@ struct OutputPanelView: View {
                 .lineLimit(1)
                 .font(.system(size: 11, weight: isSelected ? .medium : .regular))
                 .foregroundStyle(isSelected ? theme.selectedTabText.color : theme.unselectedTabText.color)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     jobStore.selectedJobID = job.id
@@ -246,6 +314,8 @@ struct OutputPanelView: View {
         }
         .padding(.horizontal, 10)
         .frame(height: OutputPanelMetrics.titleBarHeight, alignment: .center)
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: 180, alignment: .leading)
         .background(
             Rectangle()
                 .fill(isSelected ? theme.selectedTabBackground.color : theme.unselectedTabBackground.color)
@@ -318,11 +388,14 @@ struct OutputPanelView: View {
             }
             HStack(alignment: commandBarAlignment(for: job), spacing: 10) {
                 commandBarGroup(for: job)
+                    .frame(minWidth: 0, maxWidth: .infinity)
                 findTextField
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
+            .frame(minWidth: 0, maxWidth: .infinity)
         }
+        .frame(minWidth: 0, maxWidth: .infinity)
         .background(OutputPanelStyle.commandBarBackgroundColor)
         .focusedValue(\.textFieldEditing, focusedField != nil)
         .background(TextEditingKeyMonitor(isActive: focusedField != nil))
@@ -368,16 +441,17 @@ struct OutputPanelView: View {
                 commandHistoryButton(job: job)
                     .padding(.top, expanded ? 4 : 0)
             }
-            .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
             // 执行按钮（仅在展开多行时显示，靠右对齐）
             if expanded {
                 HStack(spacing: 0) {
-                    Spacer()
+                    Spacer(minLength: 0)
                     runButton(for: job)
                 }
             }
         }
+        .frame(minWidth: 0, maxWidth: .infinity)
         .modifier(OutputCommandInputChromeStyle(isExpanded: expanded, colorScheme: settings.outputColorScheme))
     }
 
@@ -708,7 +782,7 @@ struct OutputPanelView: View {
                     requestFindNextMatch()
                 }
             )
-            .frame(minWidth: 72, maxWidth: .infinity)
+            .frame(minWidth: 0, maxWidth: .infinity)
 
             if !findText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button {
@@ -724,7 +798,8 @@ struct OutputPanelView: View {
                 .help(L10n.Preview.Toolbar.nextMatch)
             }
         }
-        .frame(width: 176)
+        // 窄右栏时允许收缩，避免底栏把整个 Output（含标签栏）撑破后左右裁切。
+        .frame(minWidth: focusedField == .find ? 72 : 28, idealWidth: 176, maxWidth: 176)
         .modifier(OutputCommandInputChromeStyle(isExpanded: false, colorScheme: settings.outputColorScheme))
         .onChange(of: findText) { _ in
             findNextToken = 0

@@ -307,7 +307,63 @@ struct ExplorerToolbarItemView: View {
                 isOn: environment.hoverPreviewEnabled,
                 handler: environment.toggleHoverPreview
             ),
+            .separator(),
+            .submenu(title: L10n.Dock.Trailing.layoutMenu, children: rightPanelLayoutMenuActions),
         ]
+    }
+
+    private var rightPanelLayoutMenuActions: [ExplorerToolbarMenuAction] {
+        let chrome = environment.activeChrome
+        var actions: [ExplorerToolbarMenuAction] = [
+            ExplorerToolbarMenuAction(
+                title: L10n.Dock.Trailing.layoutStack,
+                isSelected: chrome.trailingHostMode == .stack,
+                handler: { chrome.setTrailingHostMode(.stack) }
+            ),
+            ExplorerToolbarMenuAction(
+                title: L10n.Dock.Trailing.layoutTabs,
+                isSelected: chrome.trailingHostMode == .tabs,
+                handler: { chrome.setTrailingHostMode(.tabs) }
+            ),
+            .separator(),
+            ExplorerToolbarMenuAction(
+                title: L10n.Dock.Output.newBottomPanel,
+                handler: { environment.layout.addOutputPanel(in: .bottom) }
+            ),
+        ]
+
+        let kinds = chrome.trailingOrderedKinds
+        if kinds.count > 1 {
+            actions.append(.separator())
+            for kind in kinds {
+                let canUp = canMoveTrailing(kind, offset: -1)
+                let canDown = canMoveTrailing(kind, offset: 1)
+                actions.append(
+                    .submenu(
+                        title: kind.trailingTabTitle,
+                        children: [
+                            ExplorerToolbarMenuAction(
+                                title: L10n.Dock.Trailing.moveUp,
+                                isEnabled: canUp,
+                                handler: { chrome.moveTrailingKind(kind, offset: -1) }
+                            ),
+                            ExplorerToolbarMenuAction(
+                                title: L10n.Dock.Trailing.moveDown,
+                                isEnabled: canDown,
+                                handler: { chrome.moveTrailingKind(kind, offset: 1) }
+                            ),
+                        ]
+                    )
+                )
+            }
+        }
+        return actions
+    }
+
+    private func canMoveTrailing(_ kind: PanelKind, offset: Int) -> Bool {
+        let kinds = environment.activeChrome.trailingOrderedKinds
+        guard let index = kinds.firstIndex(of: kind) else { return false }
+        return kinds.indices.contains(index + offset)
     }
 
     private func iconForBuiltin(_ builtin: ToolbarBuiltinID) -> LucideIcon {

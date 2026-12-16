@@ -15,6 +15,10 @@ final class DualPaneLayoutStateTests: XCTestCase {
         layout.isDualPaneEnabled = true
         layout.dualPaneSplitRatio = 0.35
         layout.dualPaneSecondaryPath = "/Volumes/Test"
+        // isDualPaneEnabled 写入被放到下一拍，避免与首帧布局抢主线程。
+        let flush = expectation(description: "flush dualPane persist")
+        DispatchQueue.main.async { flush.fulfill() }
+        wait(for: [flush], timeout: 1)
 
         let restored = ExplorerWindowLayoutState(defaults: defaults)
         XCTAssertTrue(restored.isDualPaneEnabled)

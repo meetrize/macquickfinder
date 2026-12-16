@@ -1327,6 +1327,7 @@ struct ContentView: View {
                 ExplorerPaneColumn(
                     paneID: .primary,
                     chrome: layout.primaryChrome,
+                    layout: layout,
                     rightPanelMode: layout.rightPanelMode,
                     gitStatusStore: gitStatusStore,
                     hostWindowID: previewHostWindowID,
@@ -1379,6 +1380,7 @@ struct ContentView: View {
                     ExplorerPaneColumn(
                         paneID: .secondary,
                         chrome: layout.secondaryChrome,
+                        layout: layout,
                         rightPanelMode: layout.rightPanelMode,
                         gitStatusStore: gitStatusStore,
                         hostWindowID: previewHostWindowID,
@@ -3819,13 +3821,24 @@ private struct LeadingResizeDivider: NSViewRepresentable {
     
     func updateNSView(_ nsView: ResizeDividerNSView, context: Context) {
         nsView.onResize = onResize
+        nsView.onResizeToWidth = nil
+        nsView.currentTrailingWidth = nil
         nsView.onDragEnded = onDragEnded
     }
 }
+/// 水平分隔条命中区相对细线槽的对齐方式。
+enum HorizontalResizeDividerHitAlignment {
+    /// 命中区相对布局槽居中，向两侧溢出（侧栏、双栏中缝）。
+    case centered
+    /// 命中区贴右缘（右栏左边缘）：只向左侧溢出，不侵入右栏内容。
+    case trailingEdge
+}
+
 struct HorizontalResizeDivider: NSViewRepresentable {
     @Binding var trailingWidth: CGFloat
     let minTrailingWidth: CGFloat
     let maxTrailingWidth: CGFloat
+    var hitAlignment: HorizontalResizeDividerHitAlignment = .centered
     var onDragEnded: (() -> Void)?
     
     func makeNSView(context: Context) -> ResizeDividerNSView {
@@ -3837,6 +3850,7 @@ struct HorizontalResizeDivider: NSViewRepresentable {
             trailingWidth: $trailingWidth,
             minTrailingWidth: minTrailingWidth,
             maxTrailingWidth: maxTrailingWidth,
+            hitAlignment: hitAlignment,
             onDragEnded: onDragEnded,
             view: nsView
         )
@@ -3851,49 +3865,76 @@ struct HorizontalResizeDivider: NSViewRepresentable {
             trailingWidth: Binding<CGFloat>,
             minTrailingWidth: CGFloat,
             maxTrailingWidth: CGFloat,
+            hitAlignment: HorizontalResizeDividerHitAlignment,
             onDragEnded: (() -> Void)?,
             view: ResizeDividerNSView
         ) {
-            view.onResize = { delta in
-                let newWidth = trailingWidth.wrappedValue - delta
-                trailingWidth.wrappedValue = min(
-                    max(newWidth, minTrailingWidth),
-                    maxTrailingWidth
-                )
+            if view.hitAlignment != hitAlignment {
+                view.hitAlignment = hitAlignment
+                view.needsDisplay = true
+            }
+            view.currentTrailingWidth = {
+                min(max(trailingWidth.wrappedValue, minTrailingWidth), maxTrailingWidth)
+            }
+            view.onResize = nil
+            view.onResizeToWidth = { proposed in
+                let clamped = min(max(proposed, minTrailingWidth), maxTrailingWidth)
+                if trailingWidth.wrappedValue != clamped {
+                    trailingWidth.wrappedValue = clamped
+                }
             }
             view.onDragEnded = onDragEnded
         }
     }
 }
 
-/// 水平分隔条：布局只占 `visualWidth`，命中区 `hitWidth` 居中溢出并压在邻面板之上。
+/// 水平分隔条：布局只占 `visualWidth`，命中区按对齐方式溢出。
 enum HorizontalResizeDividerMetrics {
     static let visualWidth: CGFloat = PanelResizeHandleMetrics.visualExtent
     static let hitWidth: CGFloat = PanelResizeHandleMetrics.hitExtent
     static let hoverThickness: CGFloat = PanelResizeHandleMetrics.hoverThickness
+
+    static var leadingOverflow: CGFloat { hitWidth - visualWidth }
 }
 
 extension View {
-    func horizontalResizeDividerChrome() -> some View {
-        frame(width: HorizontalResizeDividerMetrics.hitWidth)
-            .padding(
-                .horizontal,
-                -(HorizontalResizeDividerMetrics.hitWidth - HorizontalResizeDividerMetrics.visualWidth) / 2
-            )
-            .zIndex(1)
-            .frame(maxHeight: .infinity)
+    @ViewBuilder
+    func horizontalResizeDividerChrome(
+        hitAlignment: HorizontalResizeDividerHitAlignment = .centered
+    ) -> some View {
+        switch hitAlignment {
+        case .centered:
+            frame(width: HorizontalResizeDividerMetrics.hitWidth)
+                .padding(
+                    .horizontal,
+                    -(HorizontalResizeDividerMetrics.hitWidth - HorizontalResizeDividerMetrics.visualWidth) / 2
+                )
+                .zIndex(1)
+                .frame(maxHeight: .infinity)
+        case .trailingEdge:
+            // 布局占 visualWidth；命中区向左伸出到浏览器侧，右缘贴右栏左缘，不侵占右栏宽度。
+            frame(width: HorizontalResizeDividerMetrics.hitWidth)
+                .padding(.leading, -HorizontalResizeDividerMetrics.leadingOverflow)
+                .zIndex(1)
+                .frame(maxHeight: .infinity)
+        }
     }
 
     /// 双栏中缝：视觉占位 1pt，拖拽命中区向两侧溢出，两栏内容贴线。
     func dualPaneSplitDividerChrome() -> some View {
-        horizontalResizeDividerChrome()
+        horizontalResizeDividerChrome(hitAlignment: .centered)
     }
 }
 
 final class ResizeDividerNSView: NSView {
     var onResize: ((CGFloat) -> Void)?
+    /// 按「拖拽起点宽度 + 鼠标总位移」回写，避免逐帧 delta 在触顶后与面板宽度脱节。
+    var onResizeToWidth: ((CGFloat) -> Void)?
+    var currentTrailingWidth: (() -> CGFloat)?
     var onDragEnded: (() -> Void)?
-    private var lastMouseX: CGFloat?
+    var hitAlignment: HorizontalResizeDividerHitAlignment = .centered
+    private var dragStartMouseX: CGFloat?
+    private var dragStartWidth: CGFloat = 0
     private var isHovered = false
     private var isDragging = false
 
@@ -3949,23 +3990,31 @@ final class ResizeDividerNSView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        lastMouseX = event.locationInWindow.x
+        dragStartMouseX = event.locationInWindow.x
+        dragStartWidth = currentTrailingWidth?() ?? 0
         isDragging = true
         setHovered(true)
         NSCursor.resizeLeftRight.set()
     }
-    
+
     override func mouseDragged(with event: NSEvent) {
-        guard let lastX = lastMouseX else { return }
-        let currentX = event.locationInWindow.x
-        let delta = currentX - lastX
-        lastMouseX = currentX
         NSCursor.resizeLeftRight.set()
+        if let startX = dragStartMouseX, onResizeToWidth != nil {
+            let totalDelta = event.locationInWindow.x - startX
+            onResizeToWidth?(dragStartWidth - totalDelta)
+            return
+        }
+        // 兼容旧路径（左侧边栏等仍用逐帧 delta）。
+        guard let startX = dragStartMouseX else { return }
+        let currentX = event.locationInWindow.x
+        let delta = currentX - startX
+        dragStartMouseX = currentX
+        dragStartWidth -= delta
         onResize?(delta)
     }
-    
+
     override func mouseUp(with event: NSEvent) {
-        lastMouseX = nil
+        dragStartMouseX = nil
         isDragging = false
         let stillInside = bounds.contains(convert(event.locationInWindow, from: nil))
         setHovered(stillInside)
@@ -3981,7 +4030,14 @@ final class ResizeDividerNSView: NSView {
         let thickness = (isHovered || isDragging)
             ? HorizontalResizeDividerMetrics.hoverThickness
             : idleThickness
-        let lineX = floor((bounds.width - thickness) / 2 * scale) / scale
+        let lineX: CGFloat
+        switch hitAlignment {
+        case .centered:
+            lineX = floor((bounds.width - thickness) / 2 * scale) / scale
+        case .trailingEdge:
+            // 竖线贴在命中区右缘 = 右栏左边缘。
+            lineX = floor((bounds.width - thickness) * scale) / scale
+        }
         let lineRect = NSRect(x: lineX, y: bounds.minY, width: thickness, height: bounds.height)
         PanelSeparatorStyle.fill(dirtyRect.intersection(lineRect), in: self)
     }

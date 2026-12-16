@@ -1,0 +1,336 @@
+import FileList
+import SwiftUI
+
+/// 底部停靠区宿主：tabs 或多列 columns；选中 Output 时复用 OutputPanelView。
+struct BottomDockHostView: View {
+    @ObservedObject var layout: ExplorerWindowLayoutState
+    let executionContext: OutputExecutionContext
+    let containerHeight: CGFloat
+    let maxPanelHeight: CGFloat
+    let onNavigateToDirectory: (String) -> Void
+
+    /// 非 Output 面板的简易内容（Preview/Snippets/Git 移到底部时）。
+    var accessoryContent: ((PanelKind) -> AnyView)?
+
+    @State private var targetedInstanceID: PanelInstanceID?
+    @State private var targetedRegionColumnID: DockColumnID?
+    @State private var isHostRegionTargeted = false
+
+    private var store: WindowDockLayoutStore { layout.dockStore }
+    private var kinds: [PanelKind] { store.bottomOrderedKinds }
+    private var isColumns: Bool { store.bottomHostMode == .columns }
+
+    var body: some View {
+        Group {
+            if !layout.isOutputPanelVisible || kinds.isEmpty {
+                EmptyView()
+            } else if !isColumns, kinds.count == 1, kinds.first == .output {
+                OutputPanelView(
+                    layout: layout,
+                    containerHeight: containerHeight,
+                    maxPanelHeight: maxPanelHeight,
+                    embedStyle: .windowBottom,
+                    executionContext: executionContext,
+                    onNavigateToDirectory: onNavigateToDirectory,
+                    showsDockMoveActions: true
+                )
+                .dockDropHighlight(isHostRegionTargeted)
+                .onDrop(
+                    of: DockPanelDragPayload.readableTypes,
+                    delegate: DockPanelDropDelegate(
+                        target: .bottomRegion(columnID: nil),
+                        store: store,
+                        isTargeted: $isHostRegionTargeted
+                    )
+                )
+            } else {
+                GeometryReader { geo in
+                    VStack(spacing: 0) {
+                        if isColumns {
+                            columnsBody(availableWidth: geo.size.width)
+                        } else {
+                            tabsBody(availableWidth: geo.size.width)
+                        }
+                    }
+                    .frame(width: geo.size.width, height: bottomHostHeight)
+                    .background(Color(nsColor: .windowBackgroundColor))
+                    .dockDropHighlight(isHostRegionTargeted && !isColumns)
+                    .onDrop(
+                        of: DockPanelDragPayload.readableTypes,
+                        delegate: DockPanelDropDelegate(
+                            target: .bottomRegion(columnID: nil),
+                            store: store,
+                            isTargeted: $isHostRegionTargeted
+                        )
+                    )
+                    .overlay(alignment: .top) {
+                        OutputPanelResizeHandle(
+                            panelHeight: CGFloat(layout.outputPanelHeight),
+                            minHeight: OutputPanelMetrics.minimumExpandedChromeHeight,
+                            maxHeight: maxPanelHeight,
+                            onHeightChange: { layout.outputPanelHeight = Double($0) },
+                            onDragEnded: { layout.outputPanelHeight = Double($0) }
+                        )
+                        .frame(height: OutputPanelMetrics.resizeHandleHitHeight)
+                        .offset(y: -OutputPanelMetrics.resizeHandleHitHeight / 2)
+                        .zIndex(1)
+                    }
+                }
+                .frame(height: bottomHostHeight)
+            }
+        }
+    }
+
+    private var bottomHostHeight: CGFloat {
+        OutputPanelMetrics.clampedPanelHeight(
+            desired: CGFloat(layout.outputPanelHeight),
+            containerHeight: containerHeight,
+            isContentCollapsed: layout.isOutputPanelContentCollapsed
+        )
+    }
+
+    private func tabsBody(availableWidth: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            bottomChromeBar(
+                kinds: kinds,
+                columnID: nil,
+                availableWidth: availableWidth,
+                instanceIDs: store.bottomOrderedIDs
+            )
+            panelBody(for: store.selectedBottomKind)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func columnsBody(availableWidth: CGFloat) -> some View {
+        let columns = store.bottomColumns
+        let dividerCount = max(columns.count - 1, 0)
+        let dividerWidth = PanelResizeHandleMetrics.hitExtent
+        let dividerTotal = CGFloat(dividerCount) * dividerWidth
+        let contentWidth = max(availableWidth - dividerTotal, 1)
+
+        return HStack(spacing: 0) {
+            ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in
+                if index > 0 {
+                    columnDivider(leftIndex: index - 1, columns: columns, totalWidth: contentWidth)
+                }
+                let width = max(
+                    WindowDockLayoutStore.minimumBottomColumnWidth,
+                    contentWidth * CGFloat(column.widthRatio)
+                )
+                columnPane(column, availableWidth: availableWidth)
+                    .frame(width: width)
+            }
+        }
+    }
+
+    private func columnPane(_ column: PanelColumn, availableWidth: CGFloat) -> some View {
+        let kindsInColumn = store.kinds(inColumn: column)
+        let selected = store.selectedKind(inColumn: column)
+        let isTargeted = targetedRegionColumnID == column.id
+        return VStack(spacing: 0) {
+            bottomChromeBar(
+                kinds: kindsInColumn,
+                columnID: column.id,
+                availableWidth: availableWidth,
+                instanceIDs: column.tabs.orderedIDs
+            )
+            panelBody(for: selected)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .dockDropHighlight(isTargeted)
+        .onDrop(
+            of: DockPanelDragPayload.readableTypes,
+            delegate: DockPanelDropDelegate(
+                target: .bottomRegion(columnID: column.id),
+                store: store,
+                isTargeted: Binding(
+                    get: { targetedRegionColumnID == column.id },
+                    set: { targeted in
+                        targetedRegionColumnID = targeted ? column.id : (
+                            targetedRegionColumnID == column.id ? nil : targetedRegionColumnID
+                        )
+                    }
+                )
+            )
+        )
+    }
+
+    private func columnDivider(
+        leftIndex: Int,
+        columns: [PanelColumn],
+        totalWidth: CGFloat
+    ) -> some View {
+        let pairSum = columns[leftIndex].widthRatio + columns[leftIndex + 1].widthRatio
+        let minRatio = max(0.12, Double(WindowDockLayoutStore.minimumBottomColumnWidth / max(totalWidth, 1)))
+        return DualPaneSplitDivider(
+            splitRatio: Binding(
+                get: { store.bottomColumns[safe: leftIndex]?.widthRatio ?? columns[leftIndex].widthRatio },
+                set: { store.setBottomColumnWidthRatio(leftIndex: leftIndex, leftRatio: $0) }
+            ),
+            containerWidth: max(totalWidth, 1),
+            minRatio: min(minRatio, pairSum / 2),
+            maxRatio: max(pairSum - minRatio, pairSum / 2),
+            onDragEnded: nil,
+            onDoubleClickEqualize: {
+                store.setBottomColumnWidthRatio(leftIndex: leftIndex, leftRatio: pairSum / 2)
+            }
+        )
+        .frame(width: PanelResizeHandleMetrics.hitExtent)
+    }
+
+    private func bottomChromeBar(
+        kinds: [PanelKind],
+        columnID: DockColumnID?,
+        availableWidth: CGFloat,
+        instanceIDs: [PanelInstanceID]
+    ) -> some View {
+        HStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(Array(zip(instanceIDs, kinds).enumerated()), id: \.element.0) { index, pair in
+                        if index > 0 {
+                            Rectangle()
+                                .fill(Color.primary.opacity(0.08))
+                                .frame(width: 1)
+                                .frame(maxHeight: .infinity)
+                        }
+                        bottomTabChip(
+                            pair.1,
+                            instanceID: pair.0,
+                            columnID: columnID
+                        )
+                    }
+                }
+            }
+
+            // 分栏时只在焦点列显示宿主菜单，避免多列重复 ⋯
+            if columnID == nil || columnID == store.focusedBottomColumn()?.id || store.focusedBottomColumnID == nil {
+                BottomDockHostMenuButton(
+                    canSplit: store.canSplitBottom(availableWidth: availableWidth),
+                    isColumns: isColumns,
+                    onMoveToTrailing: {
+                        if let selectedID = selectedInstanceID(inColumn: columnID) {
+                            _ = store.moveInstance(selectedID, to: .trailing, before: nil)
+                        }
+                    },
+                    onNewBottomPanel: { layout.addOutputPanel(in: .bottom) },
+                    onSplit: { _ = store.splitBottomColumn(availableWidth: availableWidth) },
+                    onMerge: { _ = store.mergeBottomColumnsToTabs() }
+                )
+                .frame(
+                    width: OutputPanelMetrics.titleBarIconWidth,
+                    height: OutputPanelMetrics.titleBarHeight
+                )
+                .fixedSize()
+                .help(L10n.Dock.Move.menu)
+            }
+        }
+        .frame(height: OutputPanelMetrics.titleBarHeight)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private func selectedInstanceID(inColumn columnID: DockColumnID?) -> PanelInstanceID? {
+        if let columnID, let column = store.bottomColumns.first(where: { $0.id == columnID }) {
+            return column.tabs.selectedID ?? column.tabs.orderedIDs.first
+        }
+        return store.document.bottom.tabs?.selectedID ?? store.bottomOrderedIDs.first
+    }
+
+    private func bottomTabChip(
+        _ kind: PanelKind,
+        instanceID: PanelInstanceID,
+        columnID: DockColumnID?
+    ) -> some View {
+        let selectedID: PanelInstanceID? = {
+            if let columnID, let column = store.bottomColumns.first(where: { $0.id == columnID }) {
+                return column.tabs.selectedID
+            }
+            return store.document.bottom.tabs?.selectedID
+        }()
+        let isSelected = instanceID == selectedID
+        let isTargeted = targetedInstanceID == instanceID
+
+        return HStack(spacing: 4) {
+            Text(kind.trailingTabTitle)
+                .lineLimit(1)
+                .font(.system(size: 11, weight: isSelected ? .medium : .regular))
+                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Color.secondary.opacity(0.85))
+                .frame(width: 14, height: 14)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    store.closeInstance(instanceID)
+                }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: OutputPanelMetrics.titleBarHeight)
+        .background(isSelected ? Color(nsColor: .windowBackgroundColor) : Color(nsColor: .controlBackgroundColor))
+        .dockDropHighlight(isTargeted, cornerRadius: 0)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            store.selectBottomInstance(instanceID, inColumn: columnID)
+        }
+        .onDrag {
+            DockPanelDragPayload(instanceID: instanceID, kind: kind).makeItemProvider()
+        }
+        .onDrop(
+            of: DockPanelDragPayload.readableTypes,
+            delegate: DockPanelDropDelegate(
+                target: .bottomTab(columnID: columnID, before: instanceID),
+                store: store,
+                isTargeted: Binding(
+                    get: { targetedInstanceID == instanceID },
+                    set: { targeted in
+                        targetedInstanceID = targeted ? instanceID : (
+                            targetedInstanceID == instanceID ? nil : targetedInstanceID
+                        )
+                    }
+                )
+            )
+        )
+        .contextMenu {
+            Button(L10n.Dock.Move.toTrailing) {
+                _ = store.moveInstance(instanceID, to: .trailing, before: nil)
+            }
+            Button(L10n.Dock.Trailing.closeTab) {
+                store.closeInstance(instanceID)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func panelBody(for selected: PanelKind?) -> some View {
+        switch selected {
+        case .output, .none:
+            // 停靠搬家入口已在宿主 chrome 的 ⋯ 中，避免与 Job 标签栏再出一个相同菜单。
+            OutputPanelView(
+                layout: layout,
+                containerHeight: containerHeight,
+                maxPanelHeight: maxPanelHeight,
+                embedStyle: .fillContainer,
+                executionContext: executionContext,
+                onNavigateToDirectory: onNavigateToDirectory,
+                showsDockMoveActions: false
+            )
+        case .some(let kind):
+            if let accessoryContent {
+                accessoryContent(kind)
+            } else {
+                Text(kind.trailingTabTitle)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}

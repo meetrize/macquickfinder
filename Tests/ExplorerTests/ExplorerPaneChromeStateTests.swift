@@ -11,7 +11,7 @@ struct ExplorerPaneChromeStateTests {
         return defaults
     }
 
-    @Test func primaryUsesLegacyKeys() {
+    @Test func migratesLegacyKeysIntoDockDocument() {
         let defaults = makeDefaults("PaneChrome.primary")
         defaults.set(false, forKey: AppPreferences.Layout.showPreview)
         defaults.set(true, forKey: AppPreferences.Layout.showGit)
@@ -19,51 +19,49 @@ struct ExplorerPaneChromeStateTests {
         #expect(chrome.showPreview == false)
         #expect(chrome.showGit == true)
         chrome.showSnippets = false
-        #expect(defaults.bool(forKey: AppPreferences.Layout.showSnippets) == false)
+        #expect(defaults.data(forKey: AppPreferences.Layout.dockLayoutV1) != nil)
+
+        let reloaded = ExplorerPaneChromeState(paneID: .primary, defaults: defaults, seedFromPrimary: false)
+        #expect(reloaded.showSnippets == false)
+        #expect(reloaded.showPreview == false)
+        #expect(reloaded.showGit == true)
     }
 
-    @Test func secondarySeedsFromPrimaryOnce() {
+    @Test func secondaryUsesSameWindowLevelDocumentAsPrimary() {
         let defaults = makeDefaults("PaneChrome.seed")
         defaults.set(false, forKey: AppPreferences.Layout.showPreview)
         defaults.set(true, forKey: AppPreferences.Layout.showGit)
         defaults.set(280.0, forKey: AppPreferences.Layout.previewPanelWidth)
 
-        let secondary = ExplorerPaneChromeState(paneID: .secondary, defaults: defaults, seedFromPrimary: true)
-        #expect(secondary.showPreview == false)
-        #expect(secondary.showGit == true)
-        #expect(secondary.previewPanelWidth == 280)
-        #expect(defaults.bool(forKey: AppPreferences.Layout.Pane.secondarySeeded) == true)
-
-        defaults.set(true, forKey: AppPreferences.Layout.showPreview)
-        let secondaryAgain = ExplorerPaneChromeState(paneID: .secondary, defaults: defaults, seedFromPrimary: true)
-        // 已 seed：不再跟 primary 变回 true。
-        #expect(secondaryAgain.showPreview == false)
+        let layout = ExplorerWindowLayoutState(defaults: defaults)
+        #expect(layout.secondaryChrome.showPreview == false)
+        #expect(layout.secondaryChrome.showGit == true)
+        #expect(layout.secondaryChrome.previewPanelWidth == 280)
+        #expect(layout.primaryChrome === layout.secondaryChrome)
     }
 
-    @Test func secondaryPersistsIndependently() {
-        let defaults = makeDefaults("PaneChrome.independent")
-        let primary = ExplorerPaneChromeState(paneID: .primary, defaults: defaults, seedFromPrimary: false)
-        let secondary = ExplorerPaneChromeState(paneID: .secondary, defaults: defaults, seedFromPrimary: true)
-        primary.showPreview = true
-        secondary.showPreview = false
-        #expect(primary.showPreview == true)
-        #expect(secondary.showPreview == false)
+    @Test func dualPaneChromeIsSharedNotIndependent() {
+        let defaults = makeDefaults("PaneChrome.shared")
+        let layout = ExplorerWindowLayoutState(defaults: defaults)
+        layout.primaryChrome.showPreview = true
+        layout.secondaryChrome.showPreview = false
+        #expect(layout.primaryChrome.showPreview == false)
+        #expect(layout.secondaryChrome.showPreview == false)
 
-        let reloadedPrimary = ExplorerPaneChromeState(paneID: .primary, defaults: defaults, seedFromPrimary: false)
-        let reloadedSecondary = ExplorerPaneChromeState(paneID: .secondary, defaults: defaults, seedFromPrimary: false)
-        #expect(reloadedPrimary.showPreview == true)
-        #expect(reloadedSecondary.showPreview == false)
+        layout.toggleGitPanel(for: .secondary)
+        #expect(layout.primaryChrome.showGit == true)
+        #expect(layout.secondaryChrome.showGit == true)
     }
 
-    @Test func layoutChromeForActivePaneIsIndependent() {
+    @Test func layoutChromeForActivePaneIsShared() {
         let defaults = makeDefaults("PaneChrome.layout")
         let layout = ExplorerWindowLayoutState(defaults: defaults)
         layout.primaryChrome.showPreview = true
         layout.secondaryChrome.showPreview = false
         layout.toggleGitPanel(for: .secondary)
-        #expect(layout.primaryChrome.showGit == false)
+        #expect(layout.primaryChrome.showGit == true)
         #expect(layout.secondaryChrome.showGit == true)
-        #expect(layout.showPreview == true)
+        #expect(layout.showPreview == false)
     }
 }
 

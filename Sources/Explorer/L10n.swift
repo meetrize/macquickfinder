@@ -320,6 +320,12 @@ enum L10n {
             static var rightPanelAuto: String { ModuleLocalization.localized("settings.general.right_panel_auto", bundle: .module) }
             static var rightPanelModeFooter: String { ModuleLocalization.localized("settings.general.right_panel_mode_footer", bundle: .module) }
             static var rightPanelAutoHiddenNotice: String { ModuleLocalization.localized("settings.general.right_panel_auto_hidden_notice", bundle: .module) }
+            static var rightPanelLayout: String { ModuleLocalization.localized("settings.general.right_panel_layout", bundle: .module) }
+            static var rightPanelLayoutStack: String { ModuleLocalization.localized("settings.general.right_panel_layout.stack", bundle: .module) }
+            static var rightPanelLayoutTabs: String { ModuleLocalization.localized("settings.general.right_panel_layout.tabs", bundle: .module) }
+            static var rightPanelLayoutFooter: String { ModuleLocalization.localized("settings.general.right_panel_layout_footer", bundle: .module) }
+            static var maxBottomColumns: String { ModuleLocalization.localized("settings.general.max_bottom_columns", bundle: .module) }
+            static var maxBottomColumnsFooter: String { ModuleLocalization.localized("settings.general.max_bottom_columns_footer", bundle: .module) }
             static var interfaceLanguage: String { ModuleLocalization.localized("settings.general.interface_language", bundle: .module) }
             static var interfaceLanguageFooter: String { ModuleLocalization.localized("settings.general.interface_language_footer", bundle: .module) }
         }
@@ -553,6 +559,38 @@ enum L10n {
                 format: ModuleLocalization.localizedFromTable("archive.status.extracting_count %lld", bundle: .module),
                 Int64(count)
             )
+        }
+    }
+
+    enum Dock {
+        enum Panel {
+            static var output: String { ModuleLocalization.localized("dock.panel.output", bundle: .module) }
+        }
+
+        enum Trailing {
+            static var layoutMenu: String { ModuleLocalization.localized("dock.trailing.layout_menu", bundle: .module) }
+            static var layoutStack: String { ModuleLocalization.localized("dock.trailing.layout_stack", bundle: .module) }
+            static var layoutTabs: String { ModuleLocalization.localized("dock.trailing.layout_tabs", bundle: .module) }
+            static var moveLeft: String { ModuleLocalization.localized("dock.trailing.move_left", bundle: .module) }
+            static var moveRight: String { ModuleLocalization.localized("dock.trailing.move_right", bundle: .module) }
+            static var moveUp: String { ModuleLocalization.localized("dock.trailing.move_up", bundle: .module) }
+            static var moveDown: String { ModuleLocalization.localized("dock.trailing.move_down", bundle: .module) }
+            static var closeTab: String { ModuleLocalization.localized("dock.trailing.close_tab", bundle: .module) }
+        }
+
+        enum Move {
+            static var menu: String { ModuleLocalization.localized("dock.move.menu", bundle: .module) }
+            static var toTrailing: String { ModuleLocalization.localized("dock.move.to_trailing", bundle: .module) }
+            static var toBottom: String { ModuleLocalization.localized("dock.move.to_bottom", bundle: .module) }
+        }
+
+        enum Output {
+            static var newBottomPanel: String { ModuleLocalization.localized("dock.output.new_bottom_panel", bundle: .module) }
+        }
+
+        enum Bottom {
+            static var splitColumns: String { ModuleLocalization.localized("dock.bottom.split_columns", bundle: .module) }
+            static var mergeTabs: String { ModuleLocalization.localized("dock.bottom.merge_tabs", bundle: .module) }
         }
     }
 

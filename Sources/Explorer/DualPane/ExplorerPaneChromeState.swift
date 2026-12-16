@@ -2,109 +2,129 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// 单栏右侧面板（预览 / 片段 / Git）的显隐、宽度与折叠态；按栏持久化。
+/// 右侧面板（预览 / 片段 / Git）的显隐、宽度与折叠态。
+/// P0 起以 `WindowDockLayoutStore` 为权威持久化；窗口级共享一份（双栏读同一 chrome）。
 @MainActor
 final class ExplorerPaneChromeState: ObservableObject {
+    /// 历史字段：P0 起双栏共用同一实例，paneID 仅用于调试/日志。
     let paneID: ExplorerPaneID
 
     @Published var showPreview: Bool {
-        didSet { persist(showPreview, key: keys.showPreview) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setShowPreview(showPreview)
+        }
     }
 
     @Published var showSnippets: Bool {
-        didSet { persist(showSnippets, key: keys.showSnippets) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setShowSnippets(showSnippets)
+        }
     }
 
     @Published var showGit: Bool {
-        didSet { persist(showGit, key: keys.showGit) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setShowGit(showGit)
+        }
     }
 
     @Published var previewPanelWidth: Double {
-        didSet { persist(previewPanelWidth, key: keys.previewPanelWidth) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setPreviewPanelWidth(previewPanelWidth)
+        }
     }
 
     @Published var previewSnippetsSplitRatio: Double {
-        didSet { persist(previewSnippetsSplitRatio, key: keys.previewSnippetsSplitRatio) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setPreviewSnippetsSplitRatio(previewSnippetsSplitRatio)
+        }
     }
 
     @Published var gitPanelHeight: Double {
-        didSet { persist(gitPanelHeight, key: keys.gitPanelHeight) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setGitPanelHeight(gitPanelHeight)
+        }
     }
 
     @Published var isPreviewContentCollapsed: Bool {
-        didSet { persist(isPreviewContentCollapsed, key: keys.previewContentCollapsed) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setPreviewContentCollapsed(isPreviewContentCollapsed)
+        }
     }
 
     @Published var isSnippetsContentCollapsed: Bool {
-        didSet { persist(isSnippetsContentCollapsed, key: keys.snippetsContentCollapsed) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setSnippetsContentCollapsed(isSnippetsContentCollapsed)
+        }
     }
 
     @Published var isGitContentCollapsed: Bool {
-        didSet { persist(isGitContentCollapsed, key: keys.gitContentCollapsed) }
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setGitContentCollapsed(isGitContentCollapsed)
+        }
     }
 
-    private let defaults: UserDefaults
-    private let keys: KeySet
+    /// P1：右侧宿主模式（stack / tabs）。
+    @Published private(set) var trailingHostMode: PanelHostMode = .stack
+    @Published private(set) var trailingOrderedKinds: [PanelKind] = []
+    @Published private(set) var trailingOrderedIDs: [PanelInstanceID] = []
+    @Published private(set) var selectedTrailingKind: PanelKind?
+    @Published private(set) var selectedTrailingInstanceID: PanelInstanceID?
 
-    /// - Parameter seedFromPrimary: secondary 首次启动时若无独立键，从 primary（无后缀窗口键）拷贝一次。
-    init(
+    /// P4 拖放：与布局 Store 同一实例。
+    var dockStore: WindowDockLayoutStore { store }
+
+    private let store: WindowDockLayoutStore
+    private var isApplyingFromStore = false
+    private var cancellables = Set<AnyCancellable>()
+
+    init(store: WindowDockLayoutStore, paneID: ExplorerPaneID = .primary) {
+        self.store = store
+        self.paneID = paneID
+        showPreview = store.showPreview
+        showSnippets = store.showSnippets
+        showGit = store.showGit
+        previewPanelWidth = store.previewPanelWidth
+        previewSnippetsSplitRatio = store.previewSnippetsSplitRatio
+        gitPanelHeight = store.gitPanelHeight
+        isPreviewContentCollapsed = store.isPreviewContentCollapsed
+        isSnippetsContentCollapsed = store.isSnippetsContentCollapsed
+        isGitContentCollapsed = store.isGitContentCollapsed
+        trailingHostMode = store.trailingHostMode
+        trailingOrderedKinds = store.trailingOrderedKinds
+        trailingOrderedIDs = store.trailingOrderedIDs
+        selectedTrailingKind = store.selectedTrailingKind
+        selectedTrailingInstanceID = store.document.trailing.tabs?.selectedID
+            ?? store.trailingOrderedIDs.first
+
+        // 不要 receive(on:)：Store 已在 MainActor，立即 pull 避免 trailingOrderedKinds 等状态滞后一拍。
+        store.objectWillChange
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.pullFromStore()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    /// 测试 / 迁移辅助：无共享 store 时用独立 suite 构造。
+    convenience init(
         paneID: ExplorerPaneID,
         defaults: UserDefaults = .standard,
         seedFromPrimary: Bool = true
     ) {
-        self.paneID = paneID
-        self.defaults = defaults
-        self.keys = KeySet(paneID: paneID)
-
-        if paneID == .secondary, seedFromPrimary {
-            Self.seedSecondaryFromPrimaryIfNeeded(defaults: defaults)
-        }
-
-        showPreview = UserDefaultsStorage.bool(
-            forKey: keys.showPreview,
-            default: true,
-            in: defaults
-        )
-        showSnippets = UserDefaultsStorage.bool(
-            forKey: keys.showSnippets,
-            default: true,
-            in: defaults
-        )
-        showGit = UserDefaultsStorage.bool(
-            forKey: keys.showGit,
-            default: false,
-            in: defaults
-        )
-        previewPanelWidth = UserDefaultsStorage.double(
-            forKey: keys.previewPanelWidth,
-            default: 320,
-            in: defaults
-        )
-        previewSnippetsSplitRatio = UserDefaultsStorage.double(
-            forKey: keys.previewSnippetsSplitRatio,
-            default: 0.55,
-            in: defaults
-        )
-        gitPanelHeight = UserDefaultsStorage.double(
-            forKey: keys.gitPanelHeight,
-            default: Double(GitPanelMetrics.defaultHeight),
-            in: defaults
-        )
-        isPreviewContentCollapsed = UserDefaultsStorage.bool(
-            forKey: keys.previewContentCollapsed,
-            default: false,
-            in: defaults
-        )
-        isSnippetsContentCollapsed = UserDefaultsStorage.bool(
-            forKey: keys.snippetsContentCollapsed,
-            default: false,
-            in: defaults
-        )
-        isGitContentCollapsed = UserDefaultsStorage.bool(
-            forKey: keys.gitContentCollapsed,
-            default: false,
-            in: defaults
-        )
+        // seedFromPrimary 在 P0 已无意义（窗口级布局）；保留参数以免旧测试签名断裂。
+        _ = seedFromPrimary
+        let store = WindowDockLayoutStore(defaults: defaults)
+        self.init(store: store, paneID: paneID)
     }
 
     var gitPanelHeightValue: CGFloat { CGFloat(gitPanelHeight) }
@@ -147,17 +167,21 @@ final class ExplorerPaneChromeState: ObservableObject {
             hasSelection: hasSelection,
             rightPanelMode: rightPanelMode
         )
-        return effective.showPreview || effective.showSnippets || effective.showGit
+        if effective.showPreview || effective.showSnippets || effective.showGit {
+            return true
+        }
+        // Output 在 trailing 时右栏也应显示（不依赖选中 / Preview 显隐）。
+        return trailingOrderedKinds.contains(.output)
     }
 
     func toggleRightPanel() {
         if isRightPanelVisible {
-            persistLastCombination(preview: showPreview, snippets: showSnippets, git: showGit)
+            store.persistLastCombination(preview: showPreview, snippets: showSnippets, git: showGit)
             showPreview = false
             showSnippets = false
             showGit = false
         } else {
-            let restored = loadLastCombination()
+            let restored = store.loadLastCombination()
             showPreview = restored.preview
             showSnippets = restored.snippets
             showGit = restored.git
@@ -184,101 +208,71 @@ final class ExplorerPaneChromeState: ObservableObject {
         showGit.toggle()
     }
 
-    // MARK: - Persistence helpers
-
-    private func persist(_ value: Bool, key: String) {
-        UserDefaultsStorage.set(value, forKey: key, in: defaults)
+    func setTrailingHostMode(_ mode: PanelHostMode) {
+        store.setTrailingHostMode(mode)
     }
 
-    private func persist(_ value: Double, key: String) {
-        UserDefaultsStorage.set(value, forKey: key, in: defaults)
+    func selectTrailingKind(_ kind: PanelKind) {
+        store.selectTrailingKind(kind)
     }
 
-    private func persistLastCombination(preview: Bool, snippets: Bool, git: Bool) {
-        UserDefaultsStorage.set(preview, forKey: keys.lastShowPreview, in: defaults)
-        UserDefaultsStorage.set(snippets, forKey: keys.lastShowSnippets, in: defaults)
-        UserDefaultsStorage.set(git, forKey: keys.lastShowGit, in: defaults)
+    func moveTrailingKind(_ kind: PanelKind, offset: Int) {
+        store.moveTrailingKind(kind, offset: offset)
     }
 
-    private func loadLastCombination() -> (preview: Bool, snippets: Bool, git: Bool) {
-        (
-            UserDefaultsStorage.bool(forKey: keys.lastShowPreview, default: true, in: defaults),
-            UserDefaultsStorage.bool(forKey: keys.lastShowSnippets, default: true, in: defaults),
-            UserDefaultsStorage.bool(forKey: keys.lastShowGit, default: false, in: defaults)
-        )
+    func reorderTrailingKinds(_ kinds: [PanelKind]) {
+        store.reorderTrailingKinds(kinds)
     }
 
-    /// secondary 首次：把窗口级（primary）右栏偏好拷到 secondary 键，避免副栏全默认开预览。
-    private static func seedSecondaryFromPrimaryIfNeeded(defaults: UserDefaults) {
-        let marker = AppPreferences.Layout.Pane.secondarySeeded
-        guard defaults.object(forKey: marker) == nil else { return }
-
-        let pairs: [(String, String)] = [
-            (AppPreferences.Layout.showPreview, AppPreferences.Layout.Pane.secondaryShowPreview),
-            (AppPreferences.Layout.showSnippets, AppPreferences.Layout.Pane.secondaryShowSnippets),
-            (AppPreferences.Layout.showGit, AppPreferences.Layout.Pane.secondaryShowGit),
-            (AppPreferences.Layout.previewPanelWidth, AppPreferences.Layout.Pane.secondaryPreviewPanelWidth),
-            (AppPreferences.Layout.previewSnippetsSplitRatio, AppPreferences.Layout.Pane.secondaryPreviewSnippetsSplitRatio),
-            (AppPreferences.Layout.gitPanelHeight, AppPreferences.Layout.Pane.secondaryGitPanelHeight),
-            (AppPreferences.Panels.previewContentCollapsed, AppPreferences.Layout.Pane.secondaryPreviewContentCollapsed),
-            (AppPreferences.Panels.snippetsContentCollapsed, AppPreferences.Layout.Pane.secondarySnippetsContentCollapsed),
-            (AppPreferences.Panels.gitContentCollapsed, AppPreferences.Layout.Pane.secondaryGitContentCollapsed),
-            (AppPreferences.Layout.lastRightPanelShowPreview, AppPreferences.Layout.Pane.secondaryLastShowPreview),
-            (AppPreferences.Layout.lastRightPanelShowSnippets, AppPreferences.Layout.Pane.secondaryLastShowSnippets),
-            (AppPreferences.Layout.lastRightPanelShowGit, AppPreferences.Layout.Pane.secondaryLastShowGit),
-        ]
-        for (from, to) in pairs {
-            if defaults.object(forKey: to) == nil, let value = defaults.object(forKey: from) {
-                defaults.set(value, forKey: to)
-            }
-        }
-        defaults.set(true, forKey: marker)
+    func moveKindToBottom(_ kind: PanelKind) {
+        _ = store.moveKind(kind, to: .bottom)
     }
 
-    private struct KeySet {
-        let showPreview: String
-        let showSnippets: String
-        let showGit: String
-        let previewPanelWidth: String
-        let previewSnippetsSplitRatio: String
-        let gitPanelHeight: String
-        let previewContentCollapsed: String
-        let snippetsContentCollapsed: String
-        let gitContentCollapsed: String
-        let lastShowPreview: String
-        let lastShowSnippets: String
-        let lastShowGit: String
+    func moveKindToTrailing(_ kind: PanelKind) {
+        _ = store.moveKind(kind, to: .trailing)
+    }
 
-        init(paneID: ExplorerPaneID) {
-            switch paneID {
-            case .primary:
-                // 主栏沿用历史无后缀键，单栏体验与旧版一致。
-                showPreview = AppPreferences.Layout.showPreview
-                showSnippets = AppPreferences.Layout.showSnippets
-                showGit = AppPreferences.Layout.showGit
-                previewPanelWidth = AppPreferences.Layout.previewPanelWidth
-                previewSnippetsSplitRatio = AppPreferences.Layout.previewSnippetsSplitRatio
-                gitPanelHeight = AppPreferences.Layout.gitPanelHeight
-                previewContentCollapsed = AppPreferences.Panels.previewContentCollapsed
-                snippetsContentCollapsed = AppPreferences.Panels.snippetsContentCollapsed
-                gitContentCollapsed = AppPreferences.Panels.gitContentCollapsed
-                lastShowPreview = AppPreferences.Layout.lastRightPanelShowPreview
-                lastShowSnippets = AppPreferences.Layout.lastRightPanelShowSnippets
-                lastShowGit = AppPreferences.Layout.lastRightPanelShowGit
-            case .secondary:
-                showPreview = AppPreferences.Layout.Pane.secondaryShowPreview
-                showSnippets = AppPreferences.Layout.Pane.secondaryShowSnippets
-                showGit = AppPreferences.Layout.Pane.secondaryShowGit
-                previewPanelWidth = AppPreferences.Layout.Pane.secondaryPreviewPanelWidth
-                previewSnippetsSplitRatio = AppPreferences.Layout.Pane.secondaryPreviewSnippetsSplitRatio
-                gitPanelHeight = AppPreferences.Layout.Pane.secondaryGitPanelHeight
-                previewContentCollapsed = AppPreferences.Layout.Pane.secondaryPreviewContentCollapsed
-                snippetsContentCollapsed = AppPreferences.Layout.Pane.secondarySnippetsContentCollapsed
-                gitContentCollapsed = AppPreferences.Layout.Pane.secondaryGitContentCollapsed
-                lastShowPreview = AppPreferences.Layout.Pane.secondaryLastShowPreview
-                lastShowSnippets = AppPreferences.Layout.Pane.secondaryLastShowSnippets
-                lastShowGit = AppPreferences.Layout.Pane.secondaryLastShowGit
-            }
+    func moveInstanceToBottom(_ id: PanelInstanceID) {
+        _ = store.moveInstance(id, to: .bottom, before: nil)
+    }
+
+    func selectTrailingInstance(_ id: PanelInstanceID) {
+        store.focusInstance(id, in: .trailing)
+    }
+
+    func kind(forInstance id: PanelInstanceID) -> PanelKind? {
+        store.document.instance(for: id)?.kind
+    }
+
+    private func pullFromStore() {
+        isApplyingFromStore = true
+        showPreview = store.showPreview
+        showSnippets = store.showSnippets
+        showGit = store.showGit
+        previewPanelWidth = store.previewPanelWidth
+        previewSnippetsSplitRatio = store.previewSnippetsSplitRatio
+        gitPanelHeight = store.gitPanelHeight
+        isPreviewContentCollapsed = store.isPreviewContentCollapsed
+        isSnippetsContentCollapsed = store.isSnippetsContentCollapsed
+        isGitContentCollapsed = store.isGitContentCollapsed
+        trailingHostMode = store.trailingHostMode
+        trailingOrderedKinds = store.trailingOrderedKinds
+        trailingOrderedIDs = store.trailingOrderedIDs
+        selectedTrailingKind = store.selectedTrailingKind
+        selectedTrailingInstanceID = store.document.trailing.tabs?.selectedID
+            ?? store.trailingOrderedIDs.first
+        isApplyingFromStore = false
+        objectWillChange.send()
+    }
+}
+
+extension PanelKind {
+    var trailingTabTitle: String {
+        switch self {
+        case .preview: return L10n.Preview.title
+        case .snippets: return L10n.Snippets.title
+        case .git: return L10n.Git.Panel.title
+        case .output: return L10n.Dock.Panel.output
         }
     }
 }

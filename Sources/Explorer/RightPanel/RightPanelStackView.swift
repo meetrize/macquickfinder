@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RightPanelStackView: View {
     @ObservedObject var chrome: ExplorerPaneChromeState
+    @ObservedObject var layout: ExplorerWindowLayoutState
     let rightPanelMode: RightPanelMode
     @ObservedObject var gitStatusStore: GitStatusStore
 
@@ -24,6 +25,7 @@ struct RightPanelStackView: View {
 
     @State private var dragPreviewHeight: CGFloat?
     @State private var dragSnippetsHeight: CGFloat?
+    @State private var isDockDropTargeted = false
 
     private var previewMinHeight: CGFloat {
         chrome.isPreviewContentCollapsed ? PanelTopBarMetrics.collapsedChromeHeight : 80
@@ -42,6 +44,83 @@ struct RightPanelStackView: View {
             hasSelection: hasSelection,
             rightPanelMode: rightPanelMode
         )
+        Group {
+            if chrome.trailingHostMode == .tabs {
+                tabsHost(effective: effective)
+            } else {
+                stackHost(effective: effective)
+            }
+        }
+        .dockDropHighlight(isDockDropTargeted)
+        .onDrop(
+            of: DockPanelDragPayload.readableTypes,
+            delegate: DockPanelDropDelegate(
+                target: .trailingRegion,
+                store: chrome.dockStore,
+                isTargeted: $isDockDropTargeted
+            )
+        )
+        .onChange(of: chrome.showPreview) { isVisible in
+            if !isVisible {
+                PreviewSessionStore.shared.removeInlineSessions(
+                    forHostWindowID: hostWindowID,
+                    paneID: paneID
+                )
+            }
+        }
+    }
+
+    // MARK: - Tabs host (P1)
+
+    @ViewBuilder
+    private func tabsHost(
+        effective: (showPreview: Bool, showSnippets: Bool, showGit: Bool)
+    ) -> some View {
+        let kinds = chrome.trailingOrderedKinds.filter { kind in
+            switch kind {
+            case .preview: return effective.showPreview
+            case .snippets: return effective.showSnippets
+            case .git: return effective.showGit
+            case .output: return true
+            }
+        }
+        let selected = chrome.selectedTrailingKind.flatMap { kind in
+            kinds.contains(kind) ? kind : nil
+        } ?? kinds.first
+
+        VStack(spacing: 0) {
+            if !kinds.isEmpty {
+                RightPanelTabBar(chrome: chrome)
+                    .frame(minWidth: 0, maxWidth: .infinity)
+            }
+            if let selected {
+                panelContent(for: selected, fillsHeight: true)
+                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+            } else {
+                Color.clear
+            }
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear {
+            if let selected {
+                chrome.selectTrailingKind(selected)
+            }
+        }
+        .onChange(of: selected) { newValue in
+            if let newValue, chrome.selectedTrailingKind != newValue {
+                chrome.selectTrailingKind(newValue)
+            }
+        }
+    }
+
+    // MARK: - Stack host (existing)
+
+    private func stackHost(
+        effective: (showPreview: Bool, showSnippets: Bool, showGit: Bool)
+    ) -> some View {
+        // Stack 布局高度算法按 Preview→Snippets→Git 角色计算；视觉顺序固定。
+        // trailingOrderedKinds 的自定义顺序仅影响 Tabs 模式。
         GeometryReader { geo in
             let totalHeight = geo.size.height
             let layoutInput = heightInput(totalHeight: totalHeight)
@@ -92,24 +171,9 @@ struct RightPanelStackView: View {
 
             VStack(spacing: 0) {
                 if effective.showPreview {
-                    FilePreviewView(
-                        hostWindowID: hostWindowID,
-                        paneID: paneID,
-                        showPreview: $chrome.showPreview,
-                        chrome: chrome,
-                        selection: $selection,
-                        items: items,
-                        directoryPath: cwd,
-                        sortOrder: sortOrder,
-                        showHiddenFiles: showHiddenFiles,
-                        autoCalculateDirectorySizes: autoCalculateDirectorySizes,
-                        metadataOverlay: directoryMetadataOverlay,
-                        onNavigate: onNavigate,
-                        onOpenItem: onOpenItem,
-                        onOpenTerminalAtPath: onOpenTerminalAtPath
-                    )
-                    .frame(height: effectivePreviewHeight)
-                    .clipShape(Rectangle())
+                    panelContent(for: .preview, fillsHeight: false)
+                        .frame(height: effectivePreviewHeight)
+                        .clipShape(Rectangle())
                 }
 
                 if showPreviewSnippetsDivider {
@@ -133,18 +197,10 @@ struct RightPanelStackView: View {
                 }
 
                 if effective.showSnippets {
-                    SnippetsPanelView(
-                        showSnippets: $chrome.showSnippets,
-                        chrome: chrome,
-                        selection: selection,
-                        items: items,
-                        cwd: cwd,
-                        showHiddenFiles: showHiddenFiles,
-                        panelWidth: panelWidth
-                    )
-                    .frame(height: shouldConstrainSnippetsHeight ? effectiveSnippetsHeight : nil)
-                    .frame(maxHeight: shouldConstrainSnippetsHeight ? effectiveSnippetsHeight : .infinity)
-                    .clipShape(Rectangle())
+                    panelContent(for: .snippets, fillsHeight: false)
+                        .frame(height: shouldConstrainSnippetsHeight ? effectiveSnippetsHeight : nil)
+                        .frame(maxHeight: shouldConstrainSnippetsHeight ? effectiveSnippetsHeight : .infinity)
+                        .clipShape(Rectangle())
                 }
 
                 if showSnippetsGitDivider {
@@ -184,19 +240,16 @@ struct RightPanelStackView: View {
                 }
 
                 if effective.showGit {
-                    GitPanelView(
-                        showGit: $chrome.showGit,
-                        chrome: chrome,
-                        gitStatusStore: gitStatusStore,
-                        selection: selection,
-                        items: items,
-                        cwd: cwd,
-                        // 仅当 Git 为右栏最上方面板时补顶边线；上方面板折叠态已有标题下 Divider。
-                        showsTopSeparator: !effective.showPreview && !effective.showSnippets,
-                        onRevealPath: onRevealGitPath
-                    )
-                    .frame(height: effectiveGitHeight)
-                    .clipShape(Rectangle())
+                    panelContent(for: .git, fillsHeight: false)
+                        .frame(height: effectiveGitHeight)
+                        .clipShape(Rectangle())
+                }
+
+                // Stack 模式若含 Output：底部固定条（高度算法不含 output）。
+                if chrome.trailingOrderedKinds.contains(.output) {
+                    panelContent(for: .output, fillsHeight: false)
+                        .frame(height: min(220, max(140, totalHeight * 0.35)))
+                        .clipShape(Rectangle())
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -204,14 +257,70 @@ struct RightPanelStackView: View {
             .animation(nil, value: effectivePreviewHeight)
             .animation(nil, value: effectiveSnippetsHeight)
             .animation(nil, value: effectiveGitHeight)
-            .onChange(of: chrome.showPreview) { isVisible in
-                if !isVisible {
-                    PreviewSessionStore.shared.removeInlineSessions(
-                        forHostWindowID: hostWindowID,
-                        paneID: paneID
-                    )
-                }
-            }
+        }
+    }
+
+    @ViewBuilder
+    private func panelContent(for kind: PanelKind, fillsHeight: Bool) -> some View {
+        switch kind {
+        case .preview:
+            FilePreviewView(
+                hostWindowID: hostWindowID,
+                paneID: paneID,
+                showPreview: $chrome.showPreview,
+                chrome: chrome,
+                selection: $selection,
+                items: items,
+                directoryPath: cwd,
+                sortOrder: sortOrder,
+                showHiddenFiles: showHiddenFiles,
+                autoCalculateDirectorySizes: autoCalculateDirectorySizes,
+                metadataOverlay: directoryMetadataOverlay,
+                onNavigate: onNavigate,
+                onOpenItem: onOpenItem,
+                onOpenTerminalAtPath: onOpenTerminalAtPath
+            )
+        case .snippets:
+            SnippetsPanelView(
+                showSnippets: $chrome.showSnippets,
+                chrome: chrome,
+                selection: selection,
+                items: items,
+                cwd: cwd,
+                showHiddenFiles: showHiddenFiles,
+                panelWidth: panelWidth
+            )
+        case .git:
+            let effective = chrome.effectiveRightPanelVisibility(
+                hasSelection: hasSelection,
+                rightPanelMode: rightPanelMode
+            )
+            GitPanelView(
+                showGit: $chrome.showGit,
+                chrome: chrome,
+                gitStatusStore: gitStatusStore,
+                selection: selection,
+                items: items,
+                cwd: cwd,
+                showsTopSeparator: fillsHeight
+                    ? false
+                    : (!effective.showPreview && !effective.showSnippets),
+                onRevealPath: onRevealGitPath
+            )
+        case .output:
+            OutputPanelView(
+                layout: layout,
+                containerHeight: 800,
+                maxPanelHeight: 800,
+                embedStyle: .fillContainer,
+                executionContext: OutputExecutionContext(
+                    cwd: cwd,
+                    selectedItems: FileItem.resolveSelection(ids: selection, from: items),
+                    showHiddenFiles: showHiddenFiles
+                ),
+                onNavigateToDirectory: onNavigate,
+                showsDockMoveActions: true
+            )
         }
     }
 

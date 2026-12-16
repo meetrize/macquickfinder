@@ -40,6 +40,8 @@ enum AppPreferences {
         static let dualPaneEnabled = "dualPane.enabled"
         static let dualPaneSplitRatio = "dualPane.splitRatio"
         static let dualPaneSecondaryPath = "dualPane.secondaryPath"
+        /// 窗口停靠布局文档（schema v1 JSON）；权威源，取代散落 showPreview 等键的写入。
+        static let dockLayoutV1 = "dock.layout.v1"
 
         /// 副栏右栏偏好（主栏继续用上方无后缀键）。
         enum Pane {

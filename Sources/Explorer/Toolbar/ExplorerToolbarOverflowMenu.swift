@@ -101,6 +101,45 @@ struct ExplorerToolbarOverflowMenu: View {
                         isOn: environment.hoverPreviewEnabled
                     )
                 }
+                Divider()
+                Menu(L10n.Dock.Trailing.layoutMenu) {
+                    Button {
+                        environment.activeChrome.setTrailingHostMode(.stack)
+                    } label: {
+                        toggleLabel(
+                            L10n.Dock.Trailing.layoutStack,
+                            isOn: environment.activeChrome.trailingHostMode == .stack
+                        )
+                    }
+                    Button {
+                        environment.activeChrome.setTrailingHostMode(.tabs)
+                    } label: {
+                        toggleLabel(
+                            L10n.Dock.Trailing.layoutTabs,
+                            isOn: environment.activeChrome.trailingHostMode == .tabs
+                        )
+                    }
+                    Divider()
+                    Button(L10n.Dock.Output.newBottomPanel) {
+                        environment.layout.addOutputPanel(in: .bottom)
+                    }
+                    let kinds = environment.activeChrome.trailingOrderedKinds
+                    if kinds.count > 1 {
+                        Divider()
+                        ForEach(kinds, id: \.self) { kind in
+                            Menu(kind.trailingTabTitle) {
+                                Button(L10n.Dock.Trailing.moveUp) {
+                                    environment.activeChrome.moveTrailingKind(kind, offset: -1)
+                                }
+                                .disabled(!canMoveTrailing(kind, offset: -1))
+                                Button(L10n.Dock.Trailing.moveDown) {
+                                    environment.activeChrome.moveTrailingKind(kind, offset: 1)
+                                }
+                                .disabled(!canMoveTrailing(kind, offset: 1))
+                            }
+                        }
+                    }
+                }
             }
         case .thumbnailSizeSlider:
             EmptyView()
@@ -188,5 +227,11 @@ struct ExplorerToolbarOverflowMenu: View {
         case .passSelectionIfAvailable, .passCurrentDirectory:
             return false
         }
+    }
+
+    private func canMoveTrailing(_ kind: PanelKind, offset: Int) -> Bool {
+        let kinds = environment.activeChrome.trailingOrderedKinds
+        guard let index = kinds.firstIndex(of: kind) else { return false }
+        return kinds.indices.contains(index + offset)
     }
 }
