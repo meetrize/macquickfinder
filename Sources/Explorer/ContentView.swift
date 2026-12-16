@@ -1373,14 +1373,6 @@ struct ContentView: View {
 
     private var primaryBrowserColumnChrome: some View {
         explorerBrowserColumn
-            .background(activePaneID == .primary ? Color.accentColor.opacity(0.04) : Color.clear)
-            .overlay(alignment: .leading) {
-                if isDualPaneActive, activePaneID == .primary {
-                    Rectangle()
-                        .fill(Color.accentColor)
-                        .frame(width: 2)
-                }
-            }
             .contentShape(Rectangle())
             .onTapGesture { activePaneID = .primary }
             .contextMenu {
@@ -1469,6 +1461,19 @@ struct ContentView: View {
             .padding(.leading, 0)
             .padding(.trailing, 8)
             .padding(.vertical, PanelTopBarMetrics.verticalPadding)
+            // 与副栏一致：活动指示只画在地址栏，不拉满整列文件列表。
+            .background(
+                isDualPaneActive && activePaneID == .primary
+                    ? Color.accentColor.opacity(0.08)
+                    : Color.clear
+            )
+            .overlay(alignment: .leading) {
+                if isDualPaneActive, activePaneID == .primary {
+                    Rectangle()
+                        .fill(Color.accentColor)
+                        .frame(width: 2)
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture { activePaneID = .primary }
             
@@ -1959,11 +1964,16 @@ struct ContentView: View {
     
     private var explorerFileListSection: some View {
         // 闭包读写 store：点选不重建 FileListView / makeListRows。
+        // 双栏下 AppKit 列表点击不会冒泡到 SwiftUI onTapGesture，须在选中/打开时显式激活主栏，
+        // 否则侧栏收藏夹仍会跳到上一活动栏（副栏）。
         let isNetworkVolume = DirectorySizeVolumeFilter.isNetworkVolume(path: path)
         return FileListView(
             items: filteredItems,
             selectionGet: { sessionStore.selection },
-            selectionSet: { sessionStore.commitSelection($0) },
+            selectionSet: { newValue in
+                activatePrimaryPane()
+                sessionStore.commitSelection(newValue)
+            },
             showPreview: $layout.showPreview,
             searchText: searchText,
             isContentSearchActive: isContentSearchActive,
@@ -1986,17 +1996,27 @@ struct ContentView: View {
             rightPanelPreviewURL: nil,
             onThumbnailCellSizeChange: { layout.thumbnailCellSizeValue = $0 },
             onItemOpen: { item, openInDetachedPreview in
+                activatePrimaryPane()
                 openItem(item, openInDetachedPreview: openInDetachedPreview)
             },
-            onBlankDoubleClick: handleBlankDoubleClick,
+            onBlankDoubleClick: {
+                activatePrimaryPane()
+                handleBlankDoubleClick()
+            },
             onItemsChanged: handleFileListItemsChanged,
             onScheduleVisibleDirectorySizes: scheduleVisibleDirectorySizes,
             onScheduleVisibleDirectoryItemCounts: scheduleVisibleDirectoryItemCounts,
             contextActions: fileContextActions,
             blankMenuActions: blankMenuActions,
             canNavigateBack: canNavigateBack,
-            onNavigateBack: navigateBack,
-            onNavigateToDirectory: navigateToDirectory
+            onNavigateBack: {
+                activatePrimaryPane()
+                navigateBack()
+            },
+            onNavigateToDirectory: { target in
+                activatePrimaryPane()
+                navigateToDirectory(target)
+            }
         )
         .focusedValue(\.fileCommandHandlers, fileCommandHandlers)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -3200,6 +3220,11 @@ struct ContentView: View {
     }
 
     // 右栏 selection Binding 改由 ExplorerActiveSelectionBindingLane 提供，避免 ContentView body 订选中。
+
+    private func activatePrimaryPane() {
+        guard isDualPaneActive, activePaneID != .primary else { return }
+        activePaneID = .primary
+    }
 
     private func toggleActivePane() {
         guard isDualPaneActive else { return }

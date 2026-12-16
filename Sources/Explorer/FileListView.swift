@@ -292,9 +292,8 @@ struct FileListView: View {
             isContentSearchActive: isContentSearchActive,
             blankMenuActions: blankMenuActions,
             onBlankSingleClick: {
-                if !selectionGet().isEmpty {
-                    selectionSet([])
-                }
+                // 始终走 selectionSet：双栏下即使选中已空，调用方也能在 set 里激活本栏。
+                selectionSet([])
             },
             onBlankDoubleClick: onBlankDoubleClick,
             canDelete: {
