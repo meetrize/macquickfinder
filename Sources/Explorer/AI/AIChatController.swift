@@ -78,6 +78,17 @@ final class AIChatController: ObservableObject {
         if let first = sessions.sessions.first {
             activeSessionID = first.id
         }
+        // 冷启动：磁盘里的历史建议一律视为已放弃，禁止自动执行。
+        abandonHistoricalActionAutoApply()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.abandonAllPendingActionTasks()
+            }
+        }
     }
 
     var activeSession: AIChatSession? {
@@ -120,6 +131,136 @@ final class AIChatController: ObservableObject {
         return (hasText || !pendingAttachments.isEmpty) && !isStreaming
     }
 
+    /// 将「应用建议」的本机执行摘要写入当前会话（`localAction`，非用户泡）。
+    func appendActionResultSummary(
+        _ summary: String,
+        relatedAssistantMessageID: UUID?,
+        status: AILocalActionStatus
+    ) {
+        let trimmed = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        guard let sessionID = activeSessionID else { return }
+        let wrapped = L10n.AI.Actions.resultSummaryPrefix + "\n\n" + trimmed
+        let message = AIChatMessage(
+            role: .localAction,
+            content: wrapped,
+            displayPrompt: wrapped,
+            contextMeta: nil,
+            relatedAssistantMessageID: relatedAssistantMessageID,
+            localActionStatus: status
+        )
+        sessions.appendMessage(message, to: sessionID)
+    }
+
+    /// 用本机失败/跳过摘要发起新一轮用户提问，让模型干预。
+    func continueFromLocalActionResult(
+        _ message: AIChatMessage,
+        cwd: String = "",
+        selectedPaths: [String] = []
+    ) {
+        guard message.role == .localAction else { return }
+        guard !isStreaming else { return }
+        let prompt = L10n.AI.Actions.askAIContinuePrompt + "\n\n" + message.content
+        draft = prompt
+        sendDraft(cwd: cwd, selectedPaths: selectedPaths, skipModeAdvise: true)
+    }
+
+    // MARK: - 应用建议状态（跨面板重建保留，避免切标签重复自动执行）
+
+    /// 按助手消息缓存建议状态（含已应用 / 失败 / 跳过）。
+    @Published private(set) var actionSuggestionsByMessageID: [UUID: [AIFileActionSuggestion]] = [:]
+    /// 已尝试过自动/手动应用的消息（含用户取消），禁止再次自动跑。
+    private var actionApplyAttemptedMessageIDs: Set<UUID> = []
+    /// 正在应用中的消息，防止 onAppear / 切标签重入。
+    private var actionApplyInFlightMessageIDs: Set<UUID> = []
+    /// 仅本进程内流式完成的助手消息允许自动应用；冷启动历史不在此集合。
+    private var actionAutoApplyEligibleMessageIDs: Set<UUID> = []
+
+    func actionSuggestions(for messageID: UUID) -> [AIFileActionSuggestion]? {
+        actionSuggestionsByMessageID[messageID]
+    }
+
+    func setActionSuggestions(_ suggestions: [AIFileActionSuggestion], for messageID: UUID) {
+        actionSuggestionsByMessageID[messageID] = suggestions
+    }
+
+    func ensureActionSuggestions(
+        for messageID: UUID,
+        parsed: [AIFileActionSuggestion]
+    ) -> [AIFileActionSuggestion] {
+        if let existing = actionSuggestionsByMessageID[messageID] {
+            return existing
+        }
+        actionSuggestionsByMessageID[messageID] = parsed
+        return parsed
+    }
+
+    func hasAttemptedActionApply(for messageID: UUID) -> Bool {
+        actionApplyAttemptedMessageIDs.contains(messageID)
+    }
+
+    /// 是否允许自动应用（须本进程流式刚完成，且尚未尝试过）。
+    func isEligibleForAutoApply(messageID: UUID) -> Bool {
+        actionAutoApplyEligibleMessageIDs.contains(messageID)
+            && !actionApplyAttemptedMessageIDs.contains(messageID)
+            && !actionApplyInFlightMessageIDs.contains(messageID)
+    }
+
+    func markActionApplyAttempted(for messageID: UUID) {
+        actionApplyAttemptedMessageIDs.insert(messageID)
+        actionAutoApplyEligibleMessageIDs.remove(messageID)
+    }
+
+    /// 本进程内助手流式成功结束后调用，允许一次自动应用。
+    func allowAutoApply(for messageID: UUID) {
+        actionAutoApplyEligibleMessageIDs.insert(messageID)
+    }
+
+    /// 开始应用；若已在飞则返回 false。
+    @discardableResult
+    func beginActionApply(for messageID: UUID, markAttempted: Bool = true) -> Bool {
+        if actionApplyInFlightMessageIDs.contains(messageID) {
+            return false
+        }
+        if markAttempted {
+            actionApplyAttemptedMessageIDs.insert(messageID)
+            actionAutoApplyEligibleMessageIDs.remove(messageID)
+        }
+        actionApplyInFlightMessageIDs.insert(messageID)
+        return true
+    }
+
+    func endActionApply(for messageID: UUID) {
+        actionApplyInFlightMessageIDs.remove(messageID)
+    }
+
+    /// 将磁盘中已有助手消息标为不可自动应用（关闭应用 = 放弃未跑完的任务）。
+    func abandonHistoricalActionAutoApply() {
+        for session in sessions.sessions {
+            for message in session.messages where message.role == .assistant {
+                if actionAutoApplyEligibleMessageIDs.contains(message.id) {
+                    continue
+                }
+                actionApplyAttemptedMessageIDs.insert(message.id)
+            }
+        }
+    }
+
+    /// 退出应用前：停流、清空自动应用资格，历史任务全部放弃。
+    func abandonAllPendingActionTasks() {
+        stopStreaming()
+        actionAutoApplyEligibleMessageIDs = []
+        actionApplyInFlightMessageIDs = []
+        abandonHistoricalActionAutoApply()
+    }
+
+    private func clearActionApplyState() {
+        actionSuggestionsByMessageID = [:]
+        actionApplyAttemptedMessageIDs = []
+        actionApplyInFlightMessageIDs = []
+        actionAutoApplyEligibleMessageIDs = []
+    }
+
     func ensureSession() {
         if let activeSessionID, sessions.session(id: activeSessionID) != nil { return }
         let session = sessions.createSession()
@@ -132,10 +273,12 @@ final class AIChatController: ObservableObject {
         errorMessage = nil
         warningMessage = nil
         clearModeSuggestion()
+        clearActionApplyState()
     }
 
     func newSession() {
         stopStreaming()
+        clearActionApplyState()
         let session = sessions.createSession()
         activeSessionID = session.id
         draft = ""
@@ -460,70 +603,41 @@ final class AIChatController: ObservableObject {
 
         var history = (sessions.session(id: sessionID)?.messages ?? [])
             .filter { $0.id != assistantID }
-            .map { AIChatRequestMessage(role: $0.role, content: $0.content) }
+            .map { $0.asRequestMessage() }
         if !images.isEmpty, let last = history.indices.last, history[last].role == .user {
             history[last].images = images
         }
 
         streamTask = Task { [weak self] in
             guard let self else { return }
-            var assembled = ""
-            var lastPublishedContentCount = 0
+            let buffer = AIStreamTextBuffer()
+            let coalescer = AIStreamPublishCoalescer()
             do {
                 try await AIChatService.streamCompletion(
                     provider: provider,
                     model: model,
                     apiKey: apiKey,
                     messages: history
-                ) { delta in
-                    Task { @MainActor in
-                        if !delta.reasoning.isEmpty {
-                            self.appendReasoningPreview(delta.reasoning)
-                        }
-                        if !delta.content.isEmpty {
-                            assembled += delta.content
-                        }
-                        guard !delta.content.isEmpty || assembled.isEmpty else { return }
-
-                        let split = AIThinkingExtractor.split(assembled)
-                        if split.hasThinkingFence, !split.thinking.isEmpty {
-                            self.replaceReasoningPreview(split.thinking)
-                        }
-                        let displayContent = split.hasThinkingFence ? split.answer : assembled
-                        guard !displayContent.isEmpty else { return }
-
-                        // 正文更新节流，降低列表刷新频率；思考预览走独立 @Published（有长度上限）。
-                        let grew = displayContent.count - lastPublishedContentCount
-                        let shouldPublish = displayContent.count < 48 || grew >= 20
-                        guard shouldPublish else { return }
-                        lastPublishedContentCount = displayContent.count
-
-                        let shouldPersist = displayContent.count < 32 || displayContent.count % 80 == 0
-                        self.sessions.updateMessage(
-                            id: assistantID,
-                            in: sessionID,
-                            content: displayContent,
-                            persistToDisk: shouldPersist
+                ) { [weak self] delta in
+                    buffer.append(delta)
+                    coalescer.schedule {
+                        guard let self else { return }
+                        self.publishStreamSnapshot(
+                            buffer: buffer,
+                            assistantID: assistantID,
+                            sessionID: sessionID,
+                            persistToDisk: false
                         )
                     }
                 }
                 await MainActor.run {
-                    let finalSplit = AIThinkingExtractor.split(assembled)
-                    let finalContent = finalSplit.hasThinkingFence ? finalSplit.answer : assembled
-                    if finalContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        self.sessions.updateMessage(
-                            id: assistantID,
-                            in: sessionID,
-                            content: L10n.AI.Chat.errorEmptyResponse
-                        )
-                    } else {
-                        self.sessions.updateMessage(
-                            id: assistantID,
-                            in: sessionID,
-                            content: finalContent,
-                            persistToDisk: true
-                        )
-                    }
+                    let finalContent = self.publishStreamSnapshot(
+                        buffer: buffer,
+                        assistantID: assistantID,
+                        sessionID: sessionID,
+                        persistToDisk: true,
+                        finalizeEmptyAsError: true
+                    )
                     let promptChars = history.reduce(0) { $0 + $1.content.count }
                     AIUsageStore.shared.record(
                         providerName: provider.displayName,
@@ -531,6 +645,9 @@ final class AIChatController: ObservableObject {
                         promptChars: promptChars,
                         completionChars: finalContent.count
                     )
+                    if !finalContent.isEmpty {
+                        self.allowAutoApply(for: assistantID)
+                    }
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
@@ -538,16 +655,14 @@ final class AIChatController: ObservableObject {
                 }
             } catch is CancellationError {
                 await MainActor.run {
-                    let finalSplit = AIThinkingExtractor.split(assembled)
-                    let finalContent = finalSplit.hasThinkingFence ? finalSplit.answer : assembled
-                    if !finalContent.isEmpty {
-                        self.sessions.updateMessage(
-                            id: assistantID,
-                            in: sessionID,
-                            content: finalContent,
-                            persistToDisk: true
-                        )
-                    }
+                    _ = self.publishStreamSnapshot(
+                        buffer: buffer,
+                        assistantID: assistantID,
+                        sessionID: sessionID,
+                        persistToDisk: true
+                    )
+                    // 取消/退出不授予自动应用资格。
+                    self.markActionApplyAttempted(for: assistantID)
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
@@ -556,18 +671,17 @@ final class AIChatController: ObservableObject {
             } catch {
                 await MainActor.run {
                     let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-                    let finalSplit = AIThinkingExtractor.split(assembled)
-                    let finalContent = finalSplit.hasThinkingFence ? finalSplit.answer : assembled
+                    let finalContent = self.publishStreamSnapshot(
+                        buffer: buffer,
+                        assistantID: assistantID,
+                        sessionID: sessionID,
+                        persistToDisk: true
+                    )
                     if finalContent.isEmpty {
                         self.sessions.updateMessage(id: assistantID, in: sessionID, content: message)
-                    } else {
-                        self.sessions.updateMessage(
-                            id: assistantID,
-                            in: sessionID,
-                            content: finalContent,
-                            persistToDisk: true
-                        )
                     }
+                    // 出错不自动应用；用户可手动点「应用所选」。
+                    self.markActionApplyAttempted(for: assistantID)
                     self.errorMessage = message
                     self.isStreaming = false
                     self.streamingAssistantID = nil
@@ -576,6 +690,38 @@ final class AIChatController: ObservableObject {
                 }
             }
         }
+    }
+
+    @discardableResult
+    private func publishStreamSnapshot(
+        buffer: AIStreamTextBuffer,
+        assistantID: UUID,
+        sessionID: UUID,
+        persistToDisk: Bool,
+        finalizeEmptyAsError: Bool = false
+    ) -> String {
+        let snapshot = buffer.snapshot()
+        if !snapshot.reasoning.isEmpty {
+            replaceReasoningPreview(snapshot.reasoning)
+        }
+        let split = AIThinkingExtractor.split(snapshot.content)
+        if split.hasThinkingFence, !split.thinking.isEmpty {
+            replaceReasoningPreview(split.thinking)
+        }
+        var displayContent = split.hasThinkingFence ? split.answer : snapshot.content
+        if finalizeEmptyAsError,
+           displayContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            displayContent = L10n.AI.Chat.errorEmptyResponse
+        }
+        if !displayContent.isEmpty || finalizeEmptyAsError {
+            sessions.updateMessage(
+                id: assistantID,
+                in: sessionID,
+                content: displayContent,
+                persistToDisk: persistToDisk
+            )
+        }
+        return displayContent
     }
 
     private static func selectedSummary(

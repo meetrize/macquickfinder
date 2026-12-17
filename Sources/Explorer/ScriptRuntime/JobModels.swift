@@ -18,6 +18,8 @@ enum JobSource: Equatable {
     case previewScript(path: String)
     /// Git 面板触发的版本管理操作。
     case gitOperation(label: String)
+    /// AI「应用建议」触发的 Shell 命令。
+    case aiAction
 }
 
 struct JobRecord: Identifiable {

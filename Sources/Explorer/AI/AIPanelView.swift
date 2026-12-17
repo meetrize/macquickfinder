@@ -18,7 +18,6 @@ struct AIPanelView: View {
     @State private var showSessionPicker = false
     @State private var showModePicker = false
     @State private var showModelPicker = false
-    @State private var actionsByMessageID: [UUID: [AIFileActionSuggestion]] = [:]
     @State private var copiedMessageID: UUID?
     @State private var composerHeight: CGFloat = AIChatComposerMetrics.minHeight
     @State private var composerFocusToken: UInt = 0
@@ -77,6 +76,8 @@ struct AIPanelView: View {
         .onAppear {
             sessions.reloadFromDisk()
             chat.ensureSession()
+            // 从磁盘载入的历史建议不再自动执行（关闭应用 = 放弃未完成任务）。
+            chat.abandonHistoricalActionAutoApply()
             // 触发 messageList 在布局后贴底（见 scrollBottomTrigger）。
             scrollBottomTrigger &+= 1
         }
@@ -345,8 +346,17 @@ struct AIPanelView: View {
                             .padding(.top, 24)
                     } else {
                         ForEach(chat.activeMessages) { message in
-                            messageBubble(message)
-                                .id(message.id)
+                            Group {
+                                if message.role == .localAction {
+                                    // 已挂到对应助手气泡下则跳过；无关联则降级为独立「本机」泡。
+                                    if shouldRenderOrphanLocalAction(message) {
+                                        orphanLocalActionBubble(message)
+                                    }
+                                } else {
+                                    messageBubble(message)
+                                }
+                            }
+                            .id(message.id)
                         }
                     }
                     Color.clear
@@ -415,10 +425,45 @@ struct AIPanelView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func shouldRenderOrphanLocalAction(_ message: AIChatMessage) -> Bool {
+        guard message.role == .localAction else { return false }
+        guard let related = message.relatedAssistantMessageID else { return true }
+        return !chat.activeMessages.contains { $0.id == related && $0.role == .assistant }
+    }
+
+    private func localActionResults(forAssistantID id: UUID) -> [AIChatMessage] {
+        chat.activeMessages.filter {
+            $0.role == .localAction && $0.relatedAssistantMessageID == id
+        }
+    }
+
+    @ViewBuilder
+    private func orphanLocalActionBubble(_ message: AIChatMessage) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.AI.Chat.roleLocal)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                AILocalActionResultView(
+                    message: message,
+                    cwd: cwd,
+                    selectedPaths: selectedPaths
+                )
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            )
+            Spacer(minLength: 24)
+        }
+    }
+
     @ViewBuilder
     private func messageBubble(_ message: AIChatMessage) -> some View {
         let isUser = message.role == .user
-        let isStreamingAssistant = !isUser && chat.streamingAssistantID == message.id
+        let isAssistant = message.role == .assistant
+        let isStreamingAssistant = isAssistant && chat.streamingAssistantID == message.id
         HStack {
             if isUser { Spacer(minLength: 24) }
             VStack(alignment: .leading, spacing: 6) {
@@ -444,7 +489,7 @@ struct AIPanelView: View {
                         if message.showsInjectedContextDisclosure {
                             userInjectedContextDisclosure(message)
                         }
-                    } else {
+                    } else if isAssistant {
                         assistantMessageBody(
                             message: message,
                             isStreamingAssistant: isStreamingAssistant
@@ -452,26 +497,35 @@ struct AIPanelView: View {
                     }
                 }
 
-                if !isUser, !isStreamingAssistant {
-                    let parsed = actionsByMessageID[message.id]
-                        ?? AIActionParser.parseSuggestions(from: message.content)
+                if isAssistant, !isStreamingAssistant {
+                    let parsed = AIActionParser.parseSuggestions(from: message.content)
                     if !parsed.isEmpty {
+                        let suggestions = chat.ensureActionSuggestions(
+                            for: message.id,
+                            parsed: parsed
+                        )
                         AISuggestedActionsView(
+                            messageID: message.id,
                             suggestions: Binding(
-                                get: { actionsByMessageID[message.id] ?? parsed },
-                                set: { actionsByMessageID[message.id] = $0 }
+                                get: {
+                                    chat.actionSuggestions(for: message.id) ?? suggestions
+                                },
+                                set: { chat.setActionSuggestions($0, for: message.id) }
                             ),
                             cwd: cwd
                         )
-                        .onAppear {
-                            if actionsByMessageID[message.id] == nil {
-                                actionsByMessageID[message.id] = parsed
-                            }
-                        }
+                    }
+
+                    ForEach(localActionResults(forAssistantID: message.id)) { local in
+                        AILocalActionResultView(
+                            message: local,
+                            cwd: cwd,
+                            selectedPaths: selectedPaths
+                        )
                     }
                 }
 
-                if !message.content.isEmpty, !isStreamingAssistant {
+                if !message.content.isEmpty, !isStreamingAssistant, isUser || isAssistant {
                     messageCopyRawButton(message)
                 }
             }

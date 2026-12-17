@@ -133,6 +133,12 @@ enum AIChatService {
                     "role": message.role.rawValue,
                     "content": message.content,
                 ])
+            case .localAction:
+                // 防御：正常路径应已在 asRequestMessage 映射为 user。
+                apiMessages.append([
+                    "role": AIChatRole.user.rawValue,
+                    "content": message.content,
+                ])
             }
         }
 

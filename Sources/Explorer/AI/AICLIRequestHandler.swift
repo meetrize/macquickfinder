@@ -81,7 +81,7 @@ enum AICLIRequestHandler {
 
         var history = (sessions.session(id: session.id)?.messages ?? [])
             .filter { $0.id != assistantID }
-            .map { AIChatRequestMessage(role: $0.role, content: $0.content) }
+            .map { $0.asRequestMessage() }
         if !images.isEmpty, let last = history.indices.last, history[last].role == .user {
             history[last].images = images
         }

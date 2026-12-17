@@ -3,40 +3,108 @@ import Foundation
 
 @MainActor
 enum AIActionApplier {
+    /// 后台长驻进程（如 web server）在此时限内未退出，视为「已启动」并允许继续链式 open。
+    private static let shellStartTimeout: TimeInterval = 8
+    private static let openLoadTimeout: TimeInterval = 15
+    private static let resultSummaryMaxChars = 4_000
+
+    /// 执行已确认的建议（不再弹出系统对话框；确认 UI 由 AI 面板内联承担）。
     static func apply(
         _ suggestions: [AIFileActionSuggestion],
         cwd: String,
-        requireApproval: Bool = true
-    ) -> [AIFileActionSuggestion] {
-        let selected = suggestions.filter { $0.selected && $0.status == .pending }
-        guard !selected.isEmpty else { return suggestions }
+        relatedAssistantMessageID: UUID? = nil,
+        requireApproval: Bool = true,
+        onProgress: (([AIFileActionSuggestion]) -> Void)? = nil
+    ) async -> [AIFileActionSuggestion] {
+        _ = requireApproval
+        return await executeSequentially(
+            suggestions,
+            cwd: cwd,
+            relatedAssistantMessageID: relatedAssistantMessageID,
+            onProgress: onProgress
+        )
+    }
 
-        let needsConfirm = requireApproval || selected.contains(where: \.isDestructive)
-        if needsConfirm {
-            if selected.contains(where: \.isDestructive) {
-                let ok = DestructiveActionConfirmer.confirmDestructiveSnippet(
-                    title: L10n.AI.Actions.confirmTitle,
-                    message: L10n.AI.Actions.confirmMessage(selected.count)
-                )
-                guard ok else { return markSelectedSkipped(suggestions) }
-            } else {
-                let alert = NSAlert()
-                alert.messageText = L10n.AI.Actions.confirmTitle
-                alert.informativeText = L10n.AI.Actions.confirmMessage(selected.count)
-                alert.alertStyle = .informational
-                alert.addButton(withTitle: L10n.Action.ok)
-                alert.addButton(withTitle: L10n.Action.cancel)
-                guard alert.runModal() == .alertFirstButtonReturn else {
-                    return markSelectedSkipped(suggestions)
-                }
+    /// 顺序执行：失败则停止后续已选项；shell/open 等待结果并把摘要贴回 AI 对话。
+    static func executeSequentially(
+        _ suggestions: [AIFileActionSuggestion],
+        cwd: String,
+        relatedAssistantMessageID: UUID? = nil,
+        onProgress: (([AIFileActionSuggestion]) -> Void)? = nil
+    ) async -> [AIFileActionSuggestion] {
+        var results = suggestions
+        var summaries: [String] = []
+        var stopRemaining = false
+
+        for index in results.indices {
+            if stopRemaining {
+                break
+            }
+            var item = results[index]
+            guard item.selected, item.status == .pending else { continue }
+
+            do {
+                let summary = try await performAsync(item, cwd: cwd)
+                item.status = .applied
+                results[index] = item
+                summaries.append(summary)
+                onProgress?(results)
+            } catch let error as ApplyError where error == .cancelled {
+                // 用户取消覆盖等：标为跳过并停止后续，避免切回面板后再次自动执行。
+                item.status = .skipped
+                results[index] = item
+                summaries.append(skippedSummary(for: item))
+                onProgress?(results)
+                stopRemaining = true
+            } catch {
+                let message = error.localizedDescription
+                item.status = .failed(message)
+                results[index] = item
+                summaries.append(failureSummary(for: item, message: message))
+                onProgress?(results)
+                stopRemaining = true
             }
         }
 
-        return suggestions.map { item in
+        if !summaries.isEmpty {
+            AIChatController.shared.appendActionResultSummary(
+                summaries.joined(separator: "\n\n"),
+                relatedAssistantMessageID: relatedAssistantMessageID,
+                status: localActionStatus(from: results)
+            )
+        }
+        return results
+    }
+
+    nonisolated static func localActionStatus(from suggestions: [AIFileActionSuggestion]) -> AILocalActionStatus {
+        var sawApplied = false
+        var sawFailed = false
+        var sawSkipped = false
+        for item in suggestions {
+            switch item.status {
+            case .applied: sawApplied = true
+            case .failed: sawFailed = true
+            case .skipped: sawSkipped = true
+            case .pending: break
+            }
+        }
+        let distinct = [sawApplied, sawFailed, sawSkipped].filter(\.self).count
+        if distinct > 1 { return .mixed }
+        if sawFailed { return .failed }
+        if sawSkipped { return .skipped }
+        return .ok
+    }
+
+    /// 同步入口：仅适合无立即完成的文件操作；shell/open 会启动但不等待（兼容旧调用）。
+    static func execute(
+        _ suggestions: [AIFileActionSuggestion],
+        cwd: String
+    ) -> [AIFileActionSuggestion] {
+        suggestions.map { item in
             guard item.selected, item.status == .pending else { return item }
             var next = item
             do {
-                try perform(item, cwd: cwd)
+                try performSyncCompatible(item, cwd: cwd)
                 next.status = .applied
             } catch {
                 next.status = .failed(error.localizedDescription)
@@ -45,7 +113,7 @@ enum AIActionApplier {
         }
     }
 
-    private static func markSelectedSkipped(
+    static func markSelectedSkipped(
         _ suggestions: [AIFileActionSuggestion]
     ) -> [AIFileActionSuggestion] {
         suggestions.map { item in
@@ -57,7 +125,48 @@ enum AIActionApplier {
         }
     }
 
-    private static func perform(_ item: AIFileActionSuggestion, cwd: String) throws {
+    private static func performAsync(
+        _ item: AIFileActionSuggestion,
+        cwd: String
+    ) async throws -> String {
+        switch item.op {
+        case .shell:
+            return try await runShellAndWait(command: item.shellCommand, cwd: cwd)
+        case .open:
+            return try await openTargetAndWait(item.openTarget, cwd: cwd)
+        case .rename, .move, .mkdir, .write, .delete, .unknown:
+            try performFileOp(item, cwd: cwd)
+            return successSummary(for: item)
+        }
+    }
+
+    private static func performSyncCompatible(
+        _ item: AIFileActionSuggestion,
+        cwd: String
+    ) throws {
+        switch item.op {
+        case .shell:
+            let command = item.shellCommand
+            guard !command.isEmpty else { throw ApplyError.invalidPaths }
+            _ = startShell(command: command, cwd: cwd)
+        case .open:
+            let url = try resolveOpenURL(item.openTarget, cwd: cwd)
+            if isWebURL(url) {
+                Task { @MainActor in
+                    _ = await AIURLPreviewController.shared.presentAndLoad(
+                        url,
+                        timeout: openLoadTimeout
+                    )
+                }
+            } else {
+                guard NSWorkspace.shared.open(url) else { throw ApplyError.openFailed }
+            }
+        case .rename, .move, .mkdir, .write, .delete, .unknown:
+            try performFileOp(item, cwd: cwd)
+        }
+    }
+
+    private static func performFileOp(_ item: AIFileActionSuggestion, cwd: String) throws {
         let fm = FileManager.default
         switch item.op {
         case .rename:
@@ -121,9 +230,135 @@ enum AIActionApplier {
                 at: URL(fileURLWithPath: path),
                 resultingItemURL: nil
             )
+        case .shell, .open:
+            throw ApplyError.unsupported
         case .unknown:
             throw ApplyError.unsupported
         }
+    }
+
+    private static func runShellAndWait(command: String, cwd: String) async throws -> String {
+        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ApplyError.invalidPaths }
+
+        let jobID = startShell(command: trimmed, cwd: cwd)
+        let (status, job) = await JobStore.shared.waitUntilFinished(
+            jobID: jobID,
+            timeout: shellStartTimeout
+        )
+
+        switch status {
+        case .succeeded:
+            return shellSummary(command: trimmed, job: job, outcome: .exited(code: job?.exitCode ?? 0))
+        case .failed:
+            let detail = shellFailureDetail(from: job)
+            throw ApplyError.shellFailed(detail)
+        case .cancelled:
+            throw ApplyError.cancelled
+        case .running, .queued:
+            // 超时仍在跑：当作后台服务已启动，允许后续 open。
+            return shellSummary(command: trimmed, job: job, outcome: .stillRunning)
+        }
+    }
+
+    @discardableResult
+    private static func startShell(command: String, cwd: String) -> UUID {
+        let jobID = JobStore.shared.createJob(
+            snippetName: L10n.AI.Actions.opLabel(.shell, done: false),
+            displayCommand: command,
+            source: .aiAction,
+            expandedContent: command,
+            workingDirectory: cwd
+        )
+
+        NotificationCenter.default.post(
+            name: .outputPanelCommandExecuted,
+            object: nil,
+            userInfo: ["jobID": jobID, "command": command]
+        )
+
+        if let layout = ActiveWindowLayoutCenter.shared.resolveLayoutForOutputPanel() {
+            ActiveWindowLayoutCenter.shared.showOutputPanel(on: layout)
+        }
+
+        JobStore.shared.appendOutput(
+            jobID: jobID,
+            stdout: OutputSessionFormatting.prompt(cwd: cwd, command: command)
+        )
+
+        let snippet = SnippetDefaults.inPlaceShellSnippet
+        JobStore.shared.scheduleShellRun(
+            snippet: snippet,
+            expandedContent: command,
+            jobID: jobID,
+            workingDirectory: cwd
+        )
+        return jobID
+    }
+
+    private static func openTargetAndWait(_ raw: String, cwd: String) async throws -> String {
+        let url = try resolveOpenURL(raw, cwd: cwd)
+        if isWebURL(url) {
+            let result = await AIURLPreviewController.shared.presentAndLoad(
+                url,
+                timeout: openLoadTimeout
+            )
+            switch result {
+            case .succeeded(let title, let finalURL):
+                return openSummary(
+                    requested: url.absoluteString,
+                    status: "loaded",
+                    detail: "title: \(title)\nfinal: \(finalURL.absoluteString)"
+                )
+            case .failed(let message):
+                throw ApplyError.openFailedDetail(message)
+            case .timedOut:
+                throw ApplyError.openTimedOut
+            }
+        }
+
+        guard NSWorkspace.shared.open(url) else { throw ApplyError.openFailed }
+        return openSummary(
+            requested: url.absoluteString,
+            status: "opened_externally",
+            detail: url.path
+        )
+    }
+
+    private static func resolveOpenURL(_ raw: String, cwd: String) throws -> URL {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ApplyError.invalidPaths }
+
+        if let parsed = URL(string: trimmed),
+           let scheme = parsed.scheme?.lowercased(),
+           ["http", "https", "file"].contains(scheme) {
+            return parsed
+        }
+        if trimmed.hasPrefix("/") {
+            return URL(fileURLWithPath: (trimmed as NSString).standardizingPath)
+        }
+
+        let resolved = resolve(trimmed, cwd: cwd)
+        if FileManager.default.fileExists(atPath: resolved) {
+            return URL(fileURLWithPath: resolved)
+        }
+        if let parsed = URL(string: trimmed), parsed.scheme != nil {
+            return parsed
+        }
+        if trimmed.contains("://") {
+            guard let parsed = URL(string: trimmed) else { throw ApplyError.invalidPaths }
+            return parsed
+        }
+        if trimmed.hasPrefix("localhost") || trimmed.hasPrefix("127.0.0.1") {
+            guard let parsed = URL(string: "http://\(trimmed)") else { throw ApplyError.invalidPaths }
+            return parsed
+        }
+        return URL(fileURLWithPath: resolve(trimmed, cwd: cwd))
+    }
+
+    private static func isWebURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return scheme == "http" || scheme == "https"
     }
 
     private static func resolve(_ raw: String?, cwd: String) -> String {
@@ -137,16 +372,97 @@ enum AIActionApplier {
         return (joined as NSString).standardizingPath
     }
 
-    private enum ApplyError: LocalizedError {
+    private enum ShellOutcome {
+        case exited(code: Int32)
+        case stillRunning
+    }
+
+    private static func shellSummary(
+        command: String,
+        job: JobRecord?,
+        outcome: ShellOutcome
+    ) -> String {
+        var lines: [String] = [
+            "[MeoFind shell]",
+            "$ \(command)",
+        ]
+        switch outcome {
+        case .exited(let code):
+            lines.append("exit: \(code)")
+        case .stillRunning:
+            lines.append("status: still running (after \(Int(shellStartTimeout))s) — treated as started")
+        }
+        let output = truncatedOutput(from: job)
+        if !output.isEmpty {
+            lines.append("--- output ---")
+            lines.append(output)
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func shellFailureDetail(from job: JobRecord?) -> String {
+        let output = truncatedOutput(from: job)
+        if !output.isEmpty { return output }
+        if let code = job?.exitCode {
+            return "exit \(code)"
+        }
+        return L10n.AI.Actions.shellFailed
+    }
+
+    private static func truncatedOutput(from job: JobRecord?) -> String {
+        guard let job else { return "" }
+        // markFinished 会把 stderr 并入 stdout；再拼一次 stderr 以防失败路径未合并。
+        let combined = [job.stdout, job.stderr]
+            .joined()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !combined.isEmpty else { return "" }
+        if combined.count <= resultSummaryMaxChars {
+            return combined
+        }
+        let prefix = String(combined.prefix(resultSummaryMaxChars))
+        return prefix + "\n… (\(combined.count - resultSummaryMaxChars) more chars)"
+    }
+
+    private static func openSummary(requested: String, status: String, detail: String) -> String {
+        """
+        [MeoFind open]
+        url: \(requested)
+        status: \(status)
+        \(detail)
+        """
+    }
+
+    private static func successSummary(for item: AIFileActionSuggestion) -> String {
+        "[MeoFind \(item.op.rawValue)]\n\(item.displaySummary)\nstatus: ok"
+    }
+
+    private static func failureSummary(for item: AIFileActionSuggestion, message: String) -> String {
+        "[MeoFind \(item.op.rawValue)]\n\(item.displaySummary)\nstatus: failed\nerror: \(message)"
+    }
+
+    private static func skippedSummary(for item: AIFileActionSuggestion) -> String {
+        "[MeoFind \(item.op.rawValue)]\n\(item.displaySummary)\nstatus: skipped\nreason: \(L10n.AI.Actions.statusSkipped)"
+    }
+
+    private enum ApplyError: LocalizedError, Equatable {
         case invalidPaths
         case unsupported
         case cancelled
+        case openFailed
+        case openFailedDetail(String)
+        case openTimedOut
+        case shellFailed(String)
 
         var errorDescription: String? {
             switch self {
             case .invalidPaths: return L10n.AI.Actions.invalidPaths
             case .unsupported: return L10n.AI.Actions.unsupportedOp
             case .cancelled: return L10n.AI.Actions.statusSkipped
+            case .openFailed: return L10n.AI.Actions.openFailed
+            case .openFailedDetail(let message): return message
+            case .openTimedOut: return L10n.AI.Actions.openTimedOut
+            case .shellFailed(let detail):
+                return detail.isEmpty ? L10n.AI.Actions.shellFailed : detail
             }
         }
     }

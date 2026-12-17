@@ -76,6 +76,23 @@ struct AIActionParserTests {
         #expect(actions[0].content?.contains("```") == true)
         #expect(actions[0].content?.contains("code") == true)
     }
+
+    @Test func parsesShellAndOpenOps() {
+        let markdown = """
+        ```meofind-actions
+        [
+          {"op":"shell","command":"python3 app.py"},
+          {"op":"open","url":"http://localhost:8765/"}
+        ]
+        ```
+        """
+        let actions = AIActionParser.parseSuggestions(from: markdown)
+        #expect(actions.count == 2)
+        #expect(actions[0].op == .shell)
+        #expect(actions[0].shellCommand == "python3 app.py")
+        #expect(actions[1].op == .open)
+        #expect(actions[1].openTarget == "http://localhost:8765/")
+    }
 }
 
 struct AIActionApplierWriteTests {
@@ -91,7 +108,7 @@ struct AIActionApplierWriteTests {
             path: "hello.py",
             content: "print('hello')\n"
         )
-        let result = AIActionApplier.apply([suggestion], cwd: cwd.path)
+        let result = AIActionApplier.execute([suggestion], cwd: cwd.path)
         #expect(result.first?.status == .applied)
 
         let written = try String(

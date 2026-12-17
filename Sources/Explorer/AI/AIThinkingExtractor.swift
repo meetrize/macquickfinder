@@ -80,3 +80,68 @@ struct AIStreamDelta: Equatable, Sendable {
 
     var isEmpty: Bool { content.isEmpty && reasoning.isEmpty }
 }
+
+/// 线程安全的流式累积（回调可能在后台线程）。
+final class AIStreamTextBuffer: @unchecked Sendable {
+    struct Snapshot: Sendable {
+        var content: String
+        var reasoning: String
+    }
+
+    private let lock = NSLock()
+    private var content = ""
+    private var reasoning = ""
+
+    func append(_ delta: AIStreamDelta) {
+        guard !delta.isEmpty else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if !delta.content.isEmpty { content += delta.content }
+        if !delta.reasoning.isEmpty {
+            reasoning = AIThinkingExtractor.cappedPreview(existing: reasoning, appending: delta.reasoning)
+        }
+    }
+
+    func snapshot() -> Snapshot {
+        lock.lock()
+        defer { lock.unlock() }
+        return Snapshot(content: content, reasoning: reasoning)
+    }
+}
+
+/// 将高频流式增量合并为约 25fps 的 MainActor 刷新，避免界面卡住到结束才显示。
+final class AIStreamPublishCoalescer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var scheduled = false
+    private var pending: (@MainActor () -> Void)?
+
+    func schedule(_ work: @escaping @MainActor () -> Void) {
+        lock.lock()
+        pending = work
+        let shouldStart = !scheduled
+        if shouldStart { scheduled = true }
+        lock.unlock()
+        guard shouldStart else { return }
+
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 40_000_000)
+            let job: (@MainActor () -> Void)?
+            self.lock.lock()
+            job = self.pending
+            self.pending = nil
+            self.scheduled = false
+            self.lock.unlock()
+            job?()
+        }
+    }
+
+    func flushNow(_ work: @escaping @MainActor () -> Void) {
+        lock.lock()
+        pending = nil
+        scheduled = false
+        lock.unlock()
+        Task { @MainActor in
+            work()
+        }
+    }
+}

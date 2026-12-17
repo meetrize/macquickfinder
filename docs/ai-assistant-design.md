@@ -298,6 +298,7 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 
 - 约定 AI 回复中如果包含结构化的操作建议（如重命名方案），用一种可识别的格式返回（例如一个 fenced code block 标注 `meofind-actions`，内容是 JSON：`[{"op":"rename","from":"a.jpg","to":"海边日落.jpg"}]`）；
 - **AI 面板**在渲染回复时识别到这种代码块，自动在气泡下方渲染一个「应用建议」按钮列表（每条建议可勾选/取消），点击后调用应用现有的重命名/移动 API 真正执行，并复用已有的 `DestructiveActionConfirmer` 二次确认破坏性操作；
+- **本机执行结果**挂在同一助手气泡下（`role: localAction`），标识为「本机」，不得伪装成用户消息；发给模型时映射为 user 文本。失败/跳过可点「让 AI 根据结果继续」。详见 [ai-local-action-results-plan.md](./ai-local-action-results-plan.md)。
 - 这比每个 Snippet 各自写 shell 解析文本要稳固得多，也是把「AI 文件管理」从「玩具 demo」升级为「可信赖生产力工具」的关键一步。
 
 ### 7.4 流式响应

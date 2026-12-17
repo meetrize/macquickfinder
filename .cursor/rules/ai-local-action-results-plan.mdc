@@ -1,0 +1,29 @@
+---
+description: AI 本机执行结果展示（挂助手气泡、非用户泡）；实现 LAR-01~LAR-09 时必须遵循
+alwaysApply: false
+---
+
+# AI 本机执行结果 — Cursor 开发计划规则
+
+当用户或任务涉及 **本机执行结果**、**localAction**、**动作结果气泡**、**LAR-0x**、或 `ai-local-action-results` 时，按本规则执行。
+
+## 权威文档
+
+| 文档 | 用途 |
+|------|------|
+| [docs/ai-local-action-results-plan.md](../../docs/ai-local-action-results-plan.md) | Issue、验收、顺序 |
+| [docs/ai-assistant-plan.md](../../docs/ai-assistant-plan.md) | P7 总表入口 |
+
+## 自动推进
+
+1. 打开 plan，找第一个未勾选的 LAR Issue，按序实现，勿跳步。  
+2. `swift build` + 相关 `swift test`。  
+3. 勾选 plan；用户未要求不提交。  
+4. 继续下一 Issue，直到 LAR-09 或阻塞。  
+
+## 硬约束
+
+- **禁止**再把本机摘要写成 UI 上的「你」/用户气泡。  
+- Wire 发给模型时可映射为 user 文本；UI role 必须是本机/localAction。  
+- 成功不自动再打一轮；失败用「让 AI 继续」显式触发（除非后续另开自动追问设置）。  
+- 新 UI 文案走 i18n 规则（xcstrings → compile → L10n → L10nTests）。

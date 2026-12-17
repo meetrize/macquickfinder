@@ -4,6 +4,16 @@ enum AIChatRole: String, Codable, Sendable {
     case system
     case user
     case assistant
+    /// 本机执行「应用建议」的结果回执（UI 非「你」；wire 映射为 user 文本）。
+    case localAction
+}
+
+/// 本机动作链整体结果（用于气泡强调与「让 AI 继续」）。
+enum AILocalActionStatus: String, Codable, Sendable {
+    case ok
+    case failed
+    case skipped
+    case mixed
 }
 
 /// 用户消息里注入的工作区/模式元数据（仅 UI；完整 wire 文本仍在 `content`）。
@@ -41,6 +51,10 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
     var displayPrompt: String?
     /// 工作区 / 任务模式等元信息芯片数据。
     var contextMeta: AIMessageContextMeta?
+    /// `localAction`：触发本机执行的助手消息 ID。
+    var relatedAssistantMessageID: UUID?
+    /// `localAction`：整链结果状态。
+    var localActionStatus: AILocalActionStatus?
 
     init(
         id: UUID = UUID(),
@@ -52,7 +66,9 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
         tokenUsageJSON: String? = nil,
         attachmentNames: [String]? = nil,
         displayPrompt: String? = nil,
-        contextMeta: AIMessageContextMeta? = nil
+        contextMeta: AIMessageContextMeta? = nil,
+        relatedAssistantMessageID: UUID? = nil,
+        localActionStatus: AILocalActionStatus? = nil
     ) {
         self.id = id
         self.role = role
@@ -64,6 +80,18 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
         self.attachmentNames = attachmentNames
         self.displayPrompt = displayPrompt
         self.contextMeta = contextMeta
+        self.relatedAssistantMessageID = relatedAssistantMessageID
+        self.localActionStatus = localActionStatus
+    }
+
+    /// 构建发给模型的请求消息：`localAction` 映射为 user 文本（多数 API 不认自定义 role）。
+    func asRequestMessage() -> AIChatRequestMessage {
+        switch role {
+        case .localAction:
+            return AIChatRequestMessage(role: .user, content: content)
+        case .system, .user, .assistant:
+            return AIChatRequestMessage(role: role, content: content)
+        }
     }
 
     /// 气泡主文案：优先 `displayPrompt`，否则从完整 `content` 剥离注入块。
@@ -159,6 +187,7 @@ struct AIChatSession: Codable, Identifiable, Equatable, Sendable {
         if !trimmed.isEmpty, !Self.looksLikeRawContextTitle(trimmed) {
             return trimmed
         }
+        // 忽略本机执行回执，避免标题变成「[MeoFind 动作结果]…」
         if let firstUser = messages.first(where: { $0.role == .user }) {
             let auto = Self.makeAutoTitle(from: firstUser)
             return auto.isEmpty ? L10n.AI.Chat.newSession : auto

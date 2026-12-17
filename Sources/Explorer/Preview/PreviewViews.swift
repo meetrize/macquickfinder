@@ -37,63 +37,72 @@ struct FilePreviewView: View {
         primaryPreviewItem(from: resolvedSelection)
     }
 
+    @ObservedObject private var aiURLPreview = AIURLPreviewController.shared
+
     var body: some View {
-        Group {
-            if let selectedItem {
-                if detachPlacement.showsPlaceholder(forSelectedFileID: selectedItem.id),
-                   case .detached(let sessionID, _) = detachPlacement,
-                   let session = PreviewSessionStore.shared.session(for: sessionID) {
-                    PreviewPlaceholderView(
-                        fileName: session.previewContentItem?.name ?? selectedItem.name,
-                        onFocus: { detachCoordinator.focusDetachedWindow() },
-                        onDockBack: {
-                            Task {
-                                _ = await detachCoordinator.dockBack(
-                                    sessionID: sessionID,
-                                    currentSelectedFileID: selectedItem.id
-                                )
+        ZStack {
+            Group {
+                if let selectedItem {
+                    if detachPlacement.showsPlaceholder(forSelectedFileID: selectedItem.id),
+                       case .detached(let sessionID, _) = detachPlacement,
+                       let session = PreviewSessionStore.shared.session(for: sessionID) {
+                        PreviewPlaceholderView(
+                            fileName: session.previewContentItem?.name ?? selectedItem.name,
+                            onFocus: { detachCoordinator.focusDetachedWindow() },
+                            onDockBack: {
+                                Task {
+                                    _ = await detachCoordinator.dockBack(
+                                        sessionID: sessionID,
+                                        currentSelectedFileID: selectedItem.id
+                                    )
+                                }
                             }
-                        }
-                    )
-                    .focusedValue(\.previewDetachCommands, PreviewDetachCommands(
-                        canDetach: false,
-                        canDock: true,
-                        dockPreview: {
-                            Task {
-                                _ = await detachCoordinator.dockBack(
-                                    sessionID: sessionID,
-                                    currentSelectedFileID: selectedItem.id
-                                )
+                        )
+                        .focusedValue(\.previewDetachCommands, PreviewDetachCommands(
+                            canDetach: false,
+                            canDock: true,
+                            dockPreview: {
+                                Task {
+                                    _ = await detachCoordinator.dockBack(
+                                        sessionID: sessionID,
+                                        currentSelectedFileID: selectedItem.id
+                                    )
+                                }
                             }
-                        }
-                    ))
+                        ))
+                    } else {
+                        // 故意不加 `.id(selectedItem.id)`：复用宿主与 PreviewSession，避免每次点击拆建预览树拖慢列表。
+                        FilePreviewSessionHost(
+                            hostWindowID: hostWindowID,
+                            paneID: paneID,
+                            selectedItem: selectedItem,
+                            showPreview: $showPreview,
+                            chrome: chrome,
+                            directoryPath: directoryPath,
+                            directoryItems: items,
+                            sortOrder: sortOrder,
+                            showHiddenFiles: showHiddenFiles,
+                            autoCalculateDirectorySizes: autoCalculateDirectorySizes,
+                            metadataOverlay: metadataOverlay,
+                            onNavigate: onNavigate,
+                            onOpenItem: onOpenItem,
+                            onOpenTerminalAtPath: onOpenTerminalAtPath,
+                            showsCollapseAndClose: showsCollapseAndClose,
+                            detachCoordinator: detachCoordinator
+                        )
+                    }
                 } else {
-                    // 故意不加 `.id(selectedItem.id)`：复用宿主与 PreviewSession，避免每次点击拆建预览树拖慢列表。
-                    FilePreviewSessionHost(
-                        hostWindowID: hostWindowID,
-                        paneID: paneID,
-                        selectedItem: selectedItem,
+                    FilePreviewEmptyChrome(
                         showPreview: $showPreview,
                         chrome: chrome,
-                        directoryPath: directoryPath,
-                        directoryItems: items,
-                        sortOrder: sortOrder,
-                        showHiddenFiles: showHiddenFiles,
-                        autoCalculateDirectorySizes: autoCalculateDirectorySizes,
-                        metadataOverlay: metadataOverlay,
-                        onNavigate: onNavigate,
-                        onOpenItem: onOpenItem,
-                        onOpenTerminalAtPath: onOpenTerminalAtPath,
-                        showsCollapseAndClose: showsCollapseAndClose,
-                        detachCoordinator: detachCoordinator
+                        showsCollapseAndClose: showsCollapseAndClose
                     )
                 }
-            } else {
-                FilePreviewEmptyChrome(
-                    showPreview: $showPreview,
-                    chrome: chrome,
-                    showsCollapseAndClose: showsCollapseAndClose
-                )
+            }
+
+            if aiURLPreview.isActive {
+                AIURLPreviewPanel()
+                    .transition(.opacity)
             }
         }
         .onReceive(detachCoordinator.$placement) { detachPlacement = $0 }

@@ -21744,6 +21744,23 @@
         }
       }
     },
+    "ai.chat.role_local": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机"
+          }
+        }
+      }
+    },
     "ai.chat.role_assistant": {
       "extractionState": "manual",
       "localizations": {
@@ -22566,13 +22583,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip confirmation and auto-apply future suggestions. You can turn approval back on in Settings → AI. Destructive actions still require confirmation."
+            "value": "Skip confirmation and auto-apply future suggestions (including shell/open). You can turn approval back on in Settings → AI."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "之后将跳过确认并自动应用建议。可在「设置 → AI」重新开启批准。删除/移动等破坏性操作仍会确认。"
+            "value": "之后将跳过确认并自动应用建议（含运行命令/打开网页）。可在「设置 → AI」重新开启批准。"
           }
         }
       }
@@ -22611,19 +22628,36 @@
         }
       }
     },
+    "ai.actions.confirm_proceed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run anyway"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍要执行"
+          }
+        }
+      }
+    },
     "ai.actions.confirm_message %lld": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply %lld selected file operation(s)? This may rename, move, or delete files."
+            "value": "Apply %lld selected suggestion(s)? This may write files, run shell commands, or open URLs."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将执行 %lld 条文件操作建议（可能重命名、移动或删除）。是否继续？"
+            "value": "将执行 %lld 条建议（可能写入文件、运行命令或打开网页）。是否继续？"
           }
         }
       }
@@ -22879,6 +22913,397 @@
           "stringUnit": {
             "state": "translated",
             "value": "已应用"
+          }
+        }
+      }
+    },
+    "ai.actions.op.shell": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行"
+          }
+        }
+      }
+    },
+    "ai.actions.op.shell_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已启动"
+          }
+        }
+      }
+    },
+    "ai.actions.op.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开"
+          }
+        }
+      }
+    },
+    "ai.actions.op.open_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已打开"
+          }
+        }
+      }
+    },
+    "ai.actions.open_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not open URL or path."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开该网址或路径。"
+          }
+        }
+      }
+    },
+    "ai.actions.open_timed_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview page load timed out."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览页面加载超时。"
+          }
+        }
+      }
+    },
+    "ai.actions.open_dismissed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview was closed before the page finished loading."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面加载完成前预览已关闭。"
+          }
+        }
+      }
+    },
+    "ai.actions.open_superseded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced by a newer preview request."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已被更新的预览请求替换。"
+          }
+        }
+      }
+    },
+    "ai.actions.open_preview_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close URL preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭网址预览"
+          }
+        }
+      }
+    },
+    "ai.actions.open_address_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a URL and press Return"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入网址后按回车"
+          }
+        }
+      }
+    },
+    "ai.actions.open_reload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新加载"
+          }
+        }
+      }
+    },
+    "ai.actions.open_invalid_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid URL."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网址无效。"
+          }
+        }
+      }
+    },
+    "ai.actions.shell_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shell command failed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shell 命令执行失败。"
+          }
+        }
+      }
+    },
+    "ai.actions.result_summary_prefix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[MeoFind action results]"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[MeoFind 动作结果]"
+          }
+        }
+      }
+    },
+    "ai.actions.local_result_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local execution"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机执行"
+          }
+        }
+      }
+    },
+    "ai.actions.local_result_expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开"
+          }
+        }
+      }
+    },
+    "ai.actions.local_result_collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show less"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask AI to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 AI 根据结果继续"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_continue_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local action results are below. Please diagnose any failures and continue or fix the task."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下面是本机执行结果。请根据失败或跳过项诊断问题，并继续完成或修复任务。"
+          }
+        }
+      }
+    },
+    "ai.actions.local_status_ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功"
+          }
+        }
+      }
+    },
+    "ai.actions.local_status_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败"
+          }
+        }
+      }
+    },
+    "ai.actions.local_status_skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过"
+          }
+        }
+      }
+    },
+    "ai.actions.local_status_mixed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分完成"
           }
         }
       }
@@ -23977,13 +24402,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files in this cwd via MeoFind. When the user asks to create or change files, include a fenced ```meofind-actions``` JSON block. Supported ops: rename, move, mkdir, delete, write. For write use {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}. Paths may be absolute or relative to cwd. Do not say you cannot access the disk — the user will confirm and MeoFind will apply the actions."
+            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files and run commands in this cwd via MeoFind. When the user asks to create/change files, run a command, or open a preview URL, include a fenced ```meofind-actions``` JSON array (preferred) or objects. Supported ops: rename, move, mkdir, delete, write, shell, open. Examples: {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}; {\"op\":\"shell\",\"command\":\"python3 app.py\"}; {\"op\":\"open\",\"url\":\"http://localhost:8765/\"}. Paths may be absolute or relative to cwd. Do NOT tell the user to copy commands into Terminal — emit shell/open actions for MeoFind to run after confirmation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件。当用户要求创建或改文件时，请输出 ```meofind-actions``` JSON 代码块。支持 op：rename、move、mkdir、delete、write。写文件示例：{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}。路径可为绝对路径或相对 cwd。不要声称无法访问磁盘——用户确认后由 MeoFind 执行。"
+            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件，并让 MeoFind 执行命令、打开浏览器。当用户要求改文件、运行命令或预览网页时，请输出 ```meofind-actions``` JSON（优先数组）。支持 op：rename、move、mkdir、delete、write、shell、open。示例：{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}；{\"op\":\"shell\",\"command\":\"python3 app.py\"}；{\"op\":\"open\",\"url\":\"http://localhost:8765/\"}。路径可为绝对路径或相对 cwd。不要让用户自己去终端复制命令——请输出 shell/open，由用户在 MeoFind 确认后执行。"
           }
         }
       }
@@ -24130,13 +24555,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When off, MeoFind auto-applies AI file suggestions without a confirm dialog. Delete and move still ask for confirmation. You can also opt in from the suggestion card."
+            "value": "When off, MeoFind auto-applies suggestions (write/shell/open, etc.) without asking. You can also allow this from the suggestion card."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭后，AI 文件操作建议将自动应用且不再弹出确认。删除与移动仍会确认。也可在「应用建议」卡片中勾选「允许以后无批准应用」。"
+            "value": "关闭后，AI 建议（写入/运行命令/打开网页等）将自动执行且不再询问。也可在「应用建议」卡片中勾选「允许以后无批准应用」。"
           }
         }
       }

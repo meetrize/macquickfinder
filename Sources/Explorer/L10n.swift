@@ -822,6 +822,7 @@ enum L10n {
             }
             static var roleUser: String { ModuleLocalization.localized("ai.chat.role_user", bundle: .module) }
             static var roleAssistant: String { ModuleLocalization.localized("ai.chat.role_assistant", bundle: .module) }
+            static var roleLocal: String { ModuleLocalization.localized("ai.chat.role_local", bundle: .module) }
             static var copyRaw: String { ModuleLocalization.localized("ai.chat.copy_raw", bundle: .module) }
             static var copiedRaw: String { ModuleLocalization.localized("ai.chat.copied_raw", bundle: .module) }
             static var copyRawHelp: String { ModuleLocalization.localized("ai.chat.copy_raw_help", bundle: .module) }
@@ -1010,6 +1011,9 @@ enum L10n {
             static var confirmTitle: String {
                 ModuleLocalization.localized("ai.actions.confirm_title", bundle: .module)
             }
+            static var confirmProceed: String {
+                ModuleLocalization.localized("ai.actions.confirm_proceed", bundle: .module)
+            }
             static var invalidPaths: String {
                 ModuleLocalization.localized("ai.actions.invalid_paths", bundle: .module)
             }
@@ -1060,6 +1064,64 @@ enum L10n {
                 )
             }
 
+            static var openFailed: String {
+                ModuleLocalization.localized("ai.actions.open_failed", bundle: .module)
+            }
+            static var openTimedOut: String {
+                ModuleLocalization.localized("ai.actions.open_timed_out", bundle: .module)
+            }
+            static var openDismissed: String {
+                ModuleLocalization.localized("ai.actions.open_dismissed", bundle: .module)
+            }
+            static var openSuperseded: String {
+                ModuleLocalization.localized("ai.actions.open_superseded", bundle: .module)
+            }
+            static var openPreviewClose: String {
+                ModuleLocalization.localized("ai.actions.open_preview_close", bundle: .module)
+            }
+            static var openAddressPlaceholder: String {
+                ModuleLocalization.localized("ai.actions.open_address_placeholder", bundle: .module)
+            }
+            static var openReload: String {
+                ModuleLocalization.localized("ai.actions.open_reload", bundle: .module)
+            }
+            static var openInvalidURL: String {
+                ModuleLocalization.localized("ai.actions.open_invalid_url", bundle: .module)
+            }
+            static var shellFailed: String {
+                ModuleLocalization.localized("ai.actions.shell_failed", bundle: .module)
+            }
+            static var resultSummaryPrefix: String {
+                ModuleLocalization.localized("ai.actions.result_summary_prefix", bundle: .module)
+            }
+            static var localResultTitle: String {
+                ModuleLocalization.localized("ai.actions.local_result_title", bundle: .module)
+            }
+            static var localResultExpand: String {
+                ModuleLocalization.localized("ai.actions.local_result_expand", bundle: .module)
+            }
+            static var localResultCollapse: String {
+                ModuleLocalization.localized("ai.actions.local_result_collapse", bundle: .module)
+            }
+            static var askAIContinue: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_continue", bundle: .module)
+            }
+            static var askAIContinuePrompt: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_continue_prompt", bundle: .module)
+            }
+            static var localStatusOK: String {
+                ModuleLocalization.localized("ai.actions.local_status_ok", bundle: .module)
+            }
+            static var localStatusFailed: String {
+                ModuleLocalization.localized("ai.actions.local_status_failed", bundle: .module)
+            }
+            static var localStatusSkipped: String {
+                ModuleLocalization.localized("ai.actions.local_status_skipped", bundle: .module)
+            }
+            static var localStatusMixed: String {
+                ModuleLocalization.localized("ai.actions.local_status_mixed", bundle: .module)
+            }
+
             static func opLabel(_ op: AIFileActionSuggestion.Op, done: Bool) -> String {
                 switch (op, done) {
                 case (.write, false):
@@ -1082,6 +1144,14 @@ enum L10n {
                     return ModuleLocalization.localized("ai.actions.op.delete", bundle: .module)
                 case (.delete, true):
                     return ModuleLocalization.localized("ai.actions.op.delete_done", bundle: .module)
+                case (.shell, false):
+                    return ModuleLocalization.localized("ai.actions.op.shell", bundle: .module)
+                case (.shell, true):
+                    return ModuleLocalization.localized("ai.actions.op.shell_done", bundle: .module)
+                case (.open, false):
+                    return ModuleLocalization.localized("ai.actions.op.open", bundle: .module)
+                case (.open, true):
+                    return ModuleLocalization.localized("ai.actions.op.open_done", bundle: .module)
                 case (.unknown, false):
                     return ModuleLocalization.localized("ai.actions.op.unknown", bundle: .module)
                 case (.unknown, true):

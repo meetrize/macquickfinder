@@ -16,6 +16,8 @@ final class JobStore: ObservableObject {
     private var stderrStreamStates: [UUID: StreamProgressOutput.StreamState] = [:]
     private var archiveCompletionHandlers: [UUID: (JobStatus, JobRecord?) -> Void] = [:]
     private var gitCompletionHandlers: [UUID: (JobStatus, JobRecord?) -> Void] = [:]
+    /// 通用 Job 结束回调（AI shell 等待结果等）。
+    private var jobCompletionHandlers: [UUID: (JobStatus, JobRecord?) -> Void] = [:]
 
     private struct PendingShellRun {
         var jobID: UUID
@@ -172,6 +174,7 @@ final class JobStore: ObservableObject {
         OutputSessionFormatting.attachCompletionStatus(to: &jobs[idx].stdout, exitCode: exitCode)
         dispatchArchiveCompletion(jobID: jobID, status: jobs[idx].status)
         dispatchGitCompletion(jobID: jobID, status: jobs[idx].status)
+        dispatchJobCompletion(jobID: jobID, status: jobs[idx].status)
         GitWorkingTreeRefreshCenter.notifyIfShellJobMutatedWorkingTree(
             job: jobs[idx],
             status: jobs[idx].status
@@ -191,6 +194,7 @@ final class JobStore: ObservableObject {
         jobs[idx].exitCode = 1
         dispatchArchiveCompletion(jobID: jobID, status: .failed)
         dispatchGitCompletion(jobID: jobID, status: .failed)
+        dispatchJobCompletion(jobID: jobID, status: .failed)
         pumpQueue()
     }
 
@@ -210,7 +214,67 @@ final class JobStore: ObservableObject {
         OutputSessionFormatting.attachCancelledStatus(to: &jobs[idx].stdout)
         dispatchArchiveCompletion(jobID: jobID, status: .cancelled)
         dispatchGitCompletion(jobID: jobID, status: .cancelled)
+        dispatchJobCompletion(jobID: jobID, status: .cancelled)
         pumpQueue()
+    }
+
+    /// 注册 Job 结束回调（终态只触发一次）。若 Job 已结束则立即回调。
+    func registerCompletionHandler(
+        jobID: UUID,
+        completion: @escaping (JobStatus, JobRecord?) -> Void
+    ) {
+        if let job = jobs.first(where: { $0.id == jobID }),
+           job.status == .succeeded || job.status == .failed || job.status == .cancelled {
+            completion(job.status, job)
+            return
+        }
+        jobCompletionHandlers[jobID] = completion
+    }
+
+    /// 等待 Job 进入终态；`timeout` 到期仍在 running/queued 时返回当前快照（便于后台长驻进程继续链式 open）。
+    func waitUntilFinished(
+        jobID: UUID,
+        timeout: TimeInterval? = nil
+    ) async -> (JobStatus, JobRecord?) {
+        if let job = jobs.first(where: { $0.id == jobID }),
+           job.status == .succeeded || job.status == .failed || job.status == .cancelled {
+            return (job.status, job)
+        }
+
+        return await withCheckedContinuation { continuation in
+            var resumed = false
+            var timeoutTask: Task<Void, Never>?
+            let resumeOnce: (JobStatus, JobRecord?) -> Void = { status, job in
+                guard !resumed else { return }
+                resumed = true
+                timeoutTask?.cancel()
+                continuation.resume(returning: (status, job))
+            }
+
+            registerCompletionHandler(jobID: jobID) { status, job in
+                resumeOnce(status, job)
+            }
+
+            if let timeout, timeout > 0 {
+                timeoutTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
+                    let job = self.jobs.first { $0.id == jobID }
+                    let status = job?.status ?? .running
+                    if status == .running || status == .queued {
+                        // 超时仍在跑：视为「已启动」交给调用方，不摘掉真正的 completion（若稍后结束可忽略）。
+                        self.jobCompletionHandlers.removeValue(forKey: jobID)
+                        resumeOnce(status, job)
+                    }
+                }
+            }
+        }
+    }
+
+    private func dispatchJobCompletion(jobID: UUID, status: JobStatus) {
+        guard let handler = jobCompletionHandlers.removeValue(forKey: jobID) else { return }
+        let job = jobs.first { $0.id == jobID }
+        handler(status, job)
     }
 
     func removeJob(id: UUID) {

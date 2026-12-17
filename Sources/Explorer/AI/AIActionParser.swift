@@ -102,12 +102,23 @@ enum AIActionParser {
         let opRaw = (item["op"] as? String) ?? (item["operation"] as? String) ?? ""
         let op = AIFileActionSuggestion.Op(raw: opRaw)
         guard op != .unknown else { return nil }
+
+        // shell: command/cmd/content；open: url/path/to
+        var content = item["content"] as? String
+        if content == nil || content?.isEmpty == true {
+            content = (item["command"] as? String) ?? (item["cmd"] as? String)
+        }
+        var path = item["path"] as? String
+        if path == nil || path?.isEmpty == true {
+            path = item["url"] as? String
+        }
+
         return AIFileActionSuggestion(
             op: op,
             from: item["from"] as? String,
             to: item["to"] as? String,
-            path: item["path"] as? String,
-            content: item["content"] as? String
+            path: path,
+            content: content
         )
     }
 
