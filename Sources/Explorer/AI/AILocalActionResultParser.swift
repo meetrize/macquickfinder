@@ -1,0 +1,375 @@
+import Foundation
+
+/// 解析本机执行摘要（`[MeoFind write|shell|open]…`）为可展示块。
+enum AILocalActionResultParser {
+    enum BlockKind: String, Equatable, Sendable {
+        case write
+        case shell
+        case open
+        case other
+    }
+
+    enum BlockOutcome: Equatable, Sendable {
+        case ok
+        case failed
+        case skipped
+        case needsAttention
+        case unknown
+    }
+
+    struct Block: Equatable, Identifiable, Sendable {
+        var id: String { raw }
+        var kind: BlockKind
+        var title: String
+        var outcome: BlockOutcome
+        /// write / path 类目标
+        var path: String?
+        var byteCount: Int?
+        /// shell
+        var command: String?
+        var exitCode: Int?
+        var stillRunning: Bool
+        var output: String
+        /// open
+        var url: String?
+        var pageTitle: String?
+        var openStatus: String?
+        /// 需关注时摘取的原因行
+        var attentionReason: String?
+        var raw: String
+    }
+
+    struct Parsed: Equatable, Sendable {
+        var blocks: [Block]
+        var needsAIIntervention: Bool
+        var attentionReasons: [String]
+    }
+
+    /// 输出中命中则视为「exit 0 仍需干预」。
+    static let attentionPatterns: [String] = [
+        "启动失败",
+        "Address already in use",
+        "EADDRINUSE",
+        "Permission denied",
+        "Traceback",
+        "Error:",
+        "error:",
+        "FATAL",
+        "fatal:",
+        "port is already allocated",
+        "bind: address already in use",
+    ]
+
+    static func parse(
+        content: String,
+        messageStatus: AILocalActionStatus? = nil
+    ) -> Parsed {
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 去掉总前缀行
+        let withoutPrefix: String = {
+            if trimmed.hasPrefix("[MeoFind"),
+               let nl = trimmed.firstIndex(of: "\n") {
+                let first = String(trimmed[..<nl])
+                if first.localizedCaseInsensitiveContains("动作结果")
+                    || first.localizedCaseInsensitiveContains("action results") {
+                    return String(trimmed[trimmed.index(after: nl)...])
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+            return trimmed
+        }()
+
+        let chunks = splitBlocks(withoutPrefix)
+        let blocks = chunks.map(parseBlock)
+        let attentionReasons = blocks.compactMap(\.attentionReason)
+        let statusNeedsHelp: Bool = {
+            switch messageStatus {
+            case .failed, .skipped, .mixed: return true
+            case .ok, .none: return false
+            }
+        }()
+        let needsIntervention = statusNeedsHelp
+            || blocks.contains { $0.outcome == .failed || $0.outcome == .needsAttention || $0.outcome == .skipped }
+
+        return Parsed(
+            blocks: blocks,
+            needsAIIntervention: needsIntervention,
+            attentionReasons: attentionReasons
+        )
+    }
+
+    // MARK: - Split
+
+    private static func splitBlocks(_ text: String) -> [String] {
+        let pattern = #"\[MeoFind\s+([^\]]+)\]"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return text.isEmpty ? [] : [text]
+        }
+        let ns = text as NSString
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else {
+            return text.isEmpty ? [] : [text]
+        }
+
+        var chunks: [String] = []
+        for (index, match) in matches.enumerated() {
+            let start = match.range.location
+            let end: Int
+            if index + 1 < matches.count {
+                end = matches[index + 1].range.location
+            } else {
+                end = ns.length
+            }
+            let chunk = ns.substring(with: NSRange(location: start, length: end - start))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !chunk.isEmpty { chunks.append(chunk) }
+        }
+        return chunks
+    }
+
+    // MARK: - Per block
+
+    private static func parseBlock(_ raw: String) -> Block {
+        let lines = raw.components(separatedBy: .newlines)
+        let header = lines.first ?? ""
+        let kind = kindFromHeader(header)
+        let bodyLines = Array(lines.dropFirst())
+        let body = bodyLines.joined(separator: "\n")
+
+        switch kind {
+        case .write:
+            return parseWrite(raw: raw, bodyLines: bodyLines, body: body)
+        case .shell:
+            return parseShell(raw: raw, bodyLines: bodyLines, body: body)
+        case .open:
+            return parseOpen(raw: raw, bodyLines: bodyLines, body: body)
+        case .other:
+            let status = statusLine(in: bodyLines)
+            return Block(
+                kind: .other,
+                title: header,
+                outcome: outcomeFromStatus(status),
+                path: nil,
+                byteCount: nil,
+                command: nil,
+                exitCode: nil,
+                stillRunning: false,
+                output: body,
+                url: nil,
+                pageTitle: nil,
+                openStatus: status,
+                attentionReason: nil,
+                raw: raw
+            )
+        }
+    }
+
+    private static func kindFromHeader(_ header: String) -> BlockKind {
+        let lower = header.lowercased()
+        if lower.contains("write") { return .write }
+        if lower.contains("shell") { return .shell }
+        if lower.contains("open") { return .open }
+        return .other
+    }
+
+    private static func parseWrite(raw: String, bodyLines: [String], body: String) -> Block {
+        let status = statusLine(in: bodyLines)
+        var path: String?
+        var bytes: Int?
+        // 「写入 path （N 字节）」或英文路径行
+        for line in bodyLines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("status:") || trimmed.hasPrefix("error:") || trimmed.hasPrefix("reason:") {
+                continue
+            }
+            if let parsed = extractPathAndBytes(from: trimmed) {
+                path = parsed.path
+                bytes = parsed.bytes
+                break
+            }
+            if trimmed.contains("/") || trimmed.hasSuffix(".py") || trimmed.hasSuffix(".html") {
+                path = trimmed
+                    .replacingOccurrences(of: "写入 ", with: "")
+                    .replacingOccurrences(of: "已写入 ", with: "")
+                break
+            }
+        }
+        return Block(
+            kind: .write,
+            title: "write",
+            outcome: outcomeFromStatus(status),
+            path: path,
+            byteCount: bytes,
+            command: nil,
+            exitCode: nil,
+            stillRunning: false,
+            output: body,
+            url: nil,
+            pageTitle: nil,
+            openStatus: status,
+            attentionReason: nil,
+            raw: raw
+        )
+    }
+
+    private static func parseShell(raw: String, bodyLines: [String], body: String) -> Block {
+        var command = ""
+        var exitCode: Int?
+        var stillRunning = false
+        var outputStart: Int?
+
+        for (index, line) in bodyLines.enumerated() {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("$ ") {
+                command = String(trimmed.dropFirst(2))
+            } else if trimmed.hasPrefix("exit:") {
+                let codePart = trimmed.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                exitCode = Int(codePart)
+            } else if trimmed.hasPrefix("status:"),
+                      trimmed.localizedCaseInsensitiveContains("still running") {
+                stillRunning = true
+            } else if trimmed == "--- output ---" {
+                outputStart = index + 1
+                break
+            }
+        }
+
+        let output: String
+        if let outputStart, outputStart < bodyLines.count {
+            output = bodyLines[outputStart...].joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            output = ""
+        }
+
+        var outcome: BlockOutcome = .ok
+        var attention: String?
+        if let exitCode, exitCode != 0 {
+            outcome = .failed
+        } else if stillRunning {
+            outcome = .ok
+        } else if let hit = firstAttentionLine(in: output) {
+            outcome = .needsAttention
+            attention = hit
+        }
+
+        let status = statusLine(in: bodyLines)
+        if status == "failed" { outcome = .failed }
+        if status == "skipped" { outcome = .skipped }
+
+        return Block(
+            kind: .shell,
+            title: "shell",
+            outcome: outcome,
+            path: nil,
+            byteCount: nil,
+            command: command.isEmpty ? nil : command,
+            exitCode: exitCode,
+            stillRunning: stillRunning,
+            output: output.isEmpty ? body : output,
+            url: nil,
+            pageTitle: nil,
+            openStatus: status,
+            attentionReason: attention,
+            raw: raw
+        )
+    }
+
+    private static func parseOpen(raw: String, bodyLines: [String], body: String) -> Block {
+        var url: String?
+        var title: String?
+        var openStatus: String?
+        for line in bodyLines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("url:") {
+                url = String(trimmed.dropFirst(4)).trimmingCharacters(in: .whitespaces)
+            } else if trimmed.hasPrefix("final:") {
+                url = String(trimmed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+            } else if trimmed.hasPrefix("title:") {
+                title = String(trimmed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+            } else if trimmed.hasPrefix("status:") {
+                openStatus = String(trimmed.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+            }
+        }
+        let outcome: BlockOutcome
+        switch openStatus?.lowercased() {
+        case "loaded", "opened_externally", "ok": outcome = .ok
+        case "failed", "timedout", "timed_out": outcome = .failed
+        case "skipped": outcome = .skipped
+        default:
+            outcome = openStatus == nil ? .unknown : .ok
+        }
+        return Block(
+            kind: .open,
+            title: "open",
+            outcome: outcome,
+            path: nil,
+            byteCount: nil,
+            command: nil,
+            exitCode: nil,
+            stillRunning: false,
+            output: body,
+            url: url,
+            pageTitle: title,
+            openStatus: openStatus,
+            attentionReason: nil,
+            raw: raw
+        )
+    }
+
+    // MARK: - Helpers
+
+    private static func statusLine(in lines: [String]) -> String? {
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("status:") {
+                return String(trimmed.dropFirst(7)).trimmingCharacters(in: .whitespaces).lowercased()
+            }
+        }
+        return nil
+    }
+
+    private static func outcomeFromStatus(_ status: String?) -> BlockOutcome {
+        switch status {
+        case "ok", "loaded", "opened_externally": return .ok
+        case "failed": return .failed
+        case "skipped": return .skipped
+        default: return status == nil ? .unknown : .ok
+        }
+    }
+
+    private static func extractPathAndBytes(from line: String) -> (path: String, bytes: Int)? {
+        // 匹配 `写入 filelist.py （9638 字节）` / `path (12 bytes)`
+        let pattern = #"(\S+)\s*[（(]\s*(\d+)\s*(?:字节|bytes?)\s*[）)]"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+        let ns = line as NSString
+        guard let match = regex.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)),
+              match.numberOfRanges >= 3,
+              let pathRange = Range(match.range(at: 1), in: line),
+              let bytesRange = Range(match.range(at: 2), in: line),
+              let bytes = Int(line[bytesRange])
+        else { return nil }
+        return (String(line[pathRange]), bytes)
+    }
+
+    static func firstAttentionLine(in output: String) -> String? {
+        let lines = output.components(separatedBy: .newlines)
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            for pattern in attentionPatterns {
+                if trimmed.localizedCaseInsensitiveContains(pattern) {
+                    return trimmed
+                }
+            }
+            // port … in use
+            if trimmed.localizedCaseInsensitiveContains("port"),
+               trimmed.localizedCaseInsensitiveContains("in use") {
+                return trimmed
+            }
+        }
+        return nil
+    }
+}

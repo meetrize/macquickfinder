@@ -559,11 +559,9 @@ struct AIPanelView: View {
                     AIStreamingWaitingView(startedAt: chat.streamStartedAt)
                 }
             } else if isStreamingAssistant {
-                // 流式中用纯文本，避免每帧 Markdown 解析占 CPU/内存。
-                Text(message.content)
-                    .font(.system(size: 12))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // 流式：正文 Markdown；meofind-actions 用卡片预览，避免转义 JSON 墙。
+                // 刷新已由 AIStreamPublishCoalescer 节流，解析开销可接受。
+                AIStreamingAssistantContentView(content: message.content)
             } else {
                 AIMarkdownView(markdown: message.content)
             }

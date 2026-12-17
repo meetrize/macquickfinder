@@ -823,6 +823,27 @@ enum L10n {
             static var roleUser: String { ModuleLocalization.localized("ai.chat.role_user", bundle: .module) }
             static var roleAssistant: String { ModuleLocalization.localized("ai.chat.role_assistant", bundle: .module) }
             static var roleLocal: String { ModuleLocalization.localized("ai.chat.role_local", bundle: .module) }
+            static var streamingActionsGenerating: String {
+                ModuleLocalization.localized("ai.chat.streaming_actions_generating", bundle: .module)
+            }
+            static var streamingActionsReady: String {
+                ModuleLocalization.localized("ai.chat.streaming_actions_ready", bundle: .module)
+            }
+            static var streamingActionsWaitingJSON: String {
+                ModuleLocalization.localized("ai.chat.streaming_actions_waiting_json", bundle: .module)
+            }
+            static var streamingCodeBlock: String {
+                ModuleLocalization.localized("ai.chat.streaming_code_block", bundle: .module)
+            }
+            static func streamingCodeBlockNamed(_ language: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.chat.streaming_code_block_named %@",
+                        bundle: .module
+                    ),
+                    language
+                )
+            }
             static var copyRaw: String { ModuleLocalization.localized("ai.chat.copy_raw", bundle: .module) }
             static var copiedRaw: String { ModuleLocalization.localized("ai.chat.copied_raw", bundle: .module) }
             static var copyRawHelp: String { ModuleLocalization.localized("ai.chat.copy_raw_help", bundle: .module) }
@@ -1120,6 +1141,69 @@ enum L10n {
             }
             static var localStatusMixed: String {
                 ModuleLocalization.localized("ai.actions.local_status_mixed", bundle: .module)
+            }
+            static var localStatusNeedsAttention: String {
+                ModuleLocalization.localized("ai.actions.local_status_needs_attention", bundle: .module)
+            }
+            static var localStatusUnknown: String {
+                ModuleLocalization.localized("ai.actions.local_status_unknown", bundle: .module)
+            }
+            static var localKindWrite: String {
+                ModuleLocalization.localized("ai.actions.local_kind_write", bundle: .module)
+            }
+            static var localKindShell: String {
+                ModuleLocalization.localized("ai.actions.local_kind_shell", bundle: .module)
+            }
+            static var localKindOpen: String {
+                ModuleLocalization.localized("ai.actions.local_kind_open", bundle: .module)
+            }
+            static var localKindOther: String {
+                ModuleLocalization.localized("ai.actions.local_kind_other", bundle: .module)
+            }
+            static var localShellStillRunning: String {
+                ModuleLocalization.localized("ai.actions.local_shell_still_running", bundle: .module)
+            }
+            static var localCopyCommand: String {
+                ModuleLocalization.localized("ai.actions.local_copy_command", bundle: .module)
+            }
+            static var localOpenPathHelp: String {
+                ModuleLocalization.localized("ai.actions.local_open_path_help", bundle: .module)
+            }
+            static var localOpenURLHelp: String {
+                ModuleLocalization.localized("ai.actions.local_open_url_help", bundle: .module)
+            }
+            static var localOutputExpand: String {
+                ModuleLocalization.localized("ai.actions.local_output_expand", bundle: .module)
+            }
+
+            static func localShellExit(_ code: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.actions.local_shell_exit %lld",
+                        bundle: .module
+                    ),
+                    Int64(code)
+                )
+            }
+
+            static func localOpenTitle(_ title: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.actions.local_open_title %@",
+                        bundle: .module
+                    ),
+                    title
+                )
+            }
+
+            static func localAttentionHint(_ reason: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.actions.local_attention_hint %@",
+                        bundle: .module
+                    ),
+                    reason
+                )
             }
 
             static func opLabel(_ op: AIFileActionSuggestion.Op, done: Bool) -> String {
