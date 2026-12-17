@@ -41,6 +41,41 @@ struct AIActionParserTests {
         #expect(actions[0].path == "hello.py")
         #expect(actions[0].content == "print('hello')\n")
     }
+
+    @Test func parsesAdjacentWriteObjectsWithoutArray() {
+        // 模型常输出多个并列对象，而非 JSON 数组 —— 旧解析会 Extra data 失败。
+        let markdown = """
+        ```meofind-actions
+        {"op":"write","path":"/tmp/a.py","content":"print(1)\\n"}
+        {"op":"write","path":"/tmp/b.html","content":"<html></html>\\n"}
+        ```
+        """
+        let actions = AIActionParser.parseSuggestions(from: markdown)
+        #expect(actions.count == 2)
+        #expect(actions[0].path == "/tmp/a.py")
+        #expect(actions[1].path == "/tmp/b.html")
+        #expect(actions[0].content == "print(1)\n")
+    }
+
+    @Test func parsesSingleObjectWithoutArray() {
+        let json = #"{"op":"mkdir","path":"docs"}"#
+        let actions = AIActionParser.decodeActions(json)
+        #expect(actions.count == 1)
+        #expect(actions[0].op == .mkdir)
+    }
+
+    @Test func parsesWriteContentContainingTripleBackticks() {
+        let markdown = """
+        ```meofind-actions
+        [{"op":"write","path":"note.md","content":"demo:\\n```\\ncode\\n```\\n"}]
+        ```
+        """
+        let actions = AIActionParser.parseSuggestions(from: markdown)
+        #expect(actions.count == 1)
+        #expect(actions[0].path == "note.md")
+        #expect(actions[0].content?.contains("```") == true)
+        #expect(actions[0].content?.contains("code") == true)
+    }
 }
 
 struct AIActionApplierWriteTests {
