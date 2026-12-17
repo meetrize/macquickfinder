@@ -1041,6 +1041,10 @@
 "settings.default_viewer.set_success" = "MeoFind is now the default folder viewer. Log out and back in (or restart) for the change to take effect everywhere.";
 "settings.default_viewer.title" = "Default Folder Viewer";
 "settings.file_list.row_hover_highlight" = "Highlight file list row on hover";
+"settings.general.auto_folder_size" = "Calculate Folder Sizes (Slower)";
+"settings.general.browse_section" = "Browsing";
+"settings.general.browse_section_footer" = "These options also appear under View Options in the toolbar for quick toggling while browsing.";
+"settings.general.hover_preview" = "Hover Preview";
 "settings.general.interface_language" = "Interface Language";
 "settings.general.interface_language_footer" = "Applies immediately to most of the app. Restart MeoFind if menu bar items look unchanged.";
 "settings.general.max_bottom_columns" = "Bottom dock columns";
@@ -1056,6 +1060,7 @@
 "settings.general.right_panel_pinned" = "Pinned";
 "settings.general.single_window_mode" = "Open External Folders in Current Window";
 "settings.general.single_window_mode_footer" = "When enabled, folders opened from other apps navigate in the frontmost browser window instead of opening a new window. Manually created windows are unaffected.";
+"settings.general.use_icon_preview" = "Use Icon Preview";
 "settings.git.choose" = "Choose…";
 "settings.git.choose_panel_title" = "Choose Git Executable";
 "settings.git.executable" = "Git Executable";
@@ -1332,7 +1337,7 @@
 "sort.size_smallest" = "Size (Smallest First)";
 "toolbar.auto_folder_size" = "Calculate Folder Sizes (Slower)";
 "toolbar.auto_hide_right_panel" = "Auto-Hide Right Panel When Empty";
-"toolbar.browse_settings" = "Browse Settings";
+"toolbar.browse_settings" = "View Options";
 "toolbar.change_icon" = "Change Icon…";
 "toolbar.change_icon.choose" = "Choose";
 "toolbar.change_icon.prompt" = "Choose an image or icon file for this toolbar button";

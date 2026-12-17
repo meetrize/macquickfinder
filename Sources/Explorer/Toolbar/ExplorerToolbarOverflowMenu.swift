@@ -141,6 +141,10 @@ struct ExplorerToolbarOverflowMenu: View {
                         }
                     }
                 }
+                Divider()
+                Button(L10n.Settings.menuItem) {
+                    openGeneralSettings()
+                }
             }
         case .thumbnailSizeSlider:
             EmptyView()

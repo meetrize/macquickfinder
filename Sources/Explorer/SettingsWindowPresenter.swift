@@ -116,3 +116,13 @@ func openPreviewSettings(prefillExtension: String? = nil) {
 
     SettingsWindowPresenter.shared.openSettingsWindow()
 }
+
+extension Notification.Name {
+    static let openGeneralSettingsRequested = Notification.Name("openGeneralSettingsRequested")
+}
+
+@MainActor
+func openGeneralSettings() {
+    NotificationCenter.default.post(name: .openGeneralSettingsRequested, object: nil)
+    SettingsWindowPresenter.shared.openSettingsWindow()
+}

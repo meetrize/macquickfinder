@@ -107,8 +107,8 @@ struct ExplorerToolbarItemView: View {
                 )
                 .disabled(environment.isCustomizing)
             case .browseSettingsMenu:
-                ExplorerToolbarLucideMenu(
-                    icon: LucideIcon.settings,
+                ExplorerToolbarSFSymbolMenu(
+                    systemSymbolName: "slider.horizontal.3",
                     tooltip: L10n.Toolbar.browseSettings,
                     menuActions: browseSettingsMenuActions
                 )
@@ -325,6 +325,11 @@ struct ExplorerToolbarItemView: View {
             ),
             .separator(),
             .submenu(title: L10n.Dock.Trailing.layoutMenu, children: rightPanelLayoutMenuActions),
+            .separator(),
+            ExplorerToolbarMenuAction(
+                title: L10n.Settings.menuItem,
+                handler: { openGeneralSettings() }
+            ),
         ]
     }
 
@@ -570,7 +575,7 @@ extension ToolbarBuiltinID {
         case .sortMenu:
             SFSymbolToolbarIcon(systemName: "line.horizontal.3.decrease.circle")
         case .browseSettingsMenu:
-            LucideIcon.settings
+            SFSymbolToolbarIcon(systemName: "slider.horizontal.3")
         default:
             lucideIcon(environment: environment)
         }

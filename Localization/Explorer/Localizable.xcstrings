@@ -10898,6 +10898,91 @@
         }
       }
     },
+    "settings.general.browse_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browsing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览"
+          }
+        }
+      }
+    },
+    "settings.general.browse_section_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These options also appear under View Options in the toolbar for quick toggling while browsing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些选项也出现在工具栏「视图选项」中，浏览时可快速开关。"
+          }
+        }
+      }
+    },
+    "settings.general.auto_folder_size": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculate Folder Sizes (Slower)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动计算文件夹大小（较慢）"
+          }
+        }
+      }
+    },
+    "settings.general.use_icon_preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Icon Preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用图标预览"
+          }
+        }
+      }
+    },
+    "settings.general.hover_preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hover Preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "悬停预览"
+          }
+        }
+      }
+    },
     "settings.file_list.row_hover_highlight": {
       "extractionState": "manual",
       "localizations": {
@@ -13964,13 +14049,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Browse Settings"
+            "value": "View Options"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "浏览设置"
+            "value": "视图选项"
           }
         }
       }

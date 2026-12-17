@@ -1041,6 +1041,10 @@
 "settings.default_viewer.set_success" = "已将 MeoFind 设为默认文件夹查看器。请注销并重新登录（或重启）后，更改才会在全部场景中生效。";
 "settings.default_viewer.title" = "默认文件夹查看器";
 "settings.file_list.row_hover_highlight" = "鼠标悬停时高亮文件列表行";
+"settings.general.auto_folder_size" = "自动计算文件夹大小（较慢）";
+"settings.general.browse_section" = "浏览";
+"settings.general.browse_section_footer" = "这些选项也出现在工具栏「视图选项」中，浏览时可快速开关。";
+"settings.general.hover_preview" = "悬停预览";
 "settings.general.interface_language" = "界面语言";
 "settings.general.interface_language_footer" = "大部分界面会立即切换。若菜单栏未更新，请重启 MeoFind。";
 "settings.general.max_bottom_columns" = "底部分栏列数上限";
@@ -1056,6 +1060,7 @@
 "settings.general.right_panel_pinned" = "固定显示";
 "settings.general.single_window_mode" = "从外部打开时在当前窗口跳转";
 "settings.general.single_window_mode_footer" = "开启后，从其它应用打开目录时，在当前前台浏览窗口中跳转，不新建窗口。手动新建窗口不受影响。";
+"settings.general.use_icon_preview" = "使用图标预览";
 "settings.git.choose" = "选择…";
 "settings.git.choose_panel_title" = "选择 Git 可执行文件";
 "settings.git.executable" = "Git 可执行文件";
@@ -1332,7 +1337,7 @@
 "sort.size_smallest" = "大小 (最小优先)";
 "toolbar.auto_folder_size" = "自动计算文件夹大小（较慢）";
 "toolbar.auto_hide_right_panel" = "无选中时自动隐藏右侧栏";
-"toolbar.browse_settings" = "浏览设置";
+"toolbar.browse_settings" = "视图选项";
 "toolbar.change_icon" = "更换图标…";
 "toolbar.change_icon.choose" = "选择";
 "toolbar.change_icon.prompt" = "选择用作此工具栏按钮的图片或图标文件";

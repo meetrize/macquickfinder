@@ -59,6 +59,9 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openGitSettingsRequested)) { _ in
             selectedTab = .general
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openGeneralSettingsRequested)) { _ in
+            selectedTab = .general
+        }
     }
 }
 
@@ -130,6 +133,12 @@ private struct GeneralSettingsTab: View {
     private var singleWindowMode = false
     @AppStorage(AppPreferences.Layout.rightPanelMode)
     private var rightPanelModeRaw = RightPanelMode.auto.rawValue
+    @AppStorage(AppPreferences.Directory.autoCalculateDirectorySizes)
+    private var autoCalculateDirectorySizes = false
+    @AppStorage(AppPreferences.Directory.useIconPreview)
+    private var useIconPreview = false
+    @AppStorage(AppPreferences.Preview.hoverPreviewEnabled)
+    private var hoverPreviewEnabled = false
     @StateObject private var defaultFileViewerSettings = DefaultFileViewerSettingsModel()
     @StateObject private var gitSettings = GitSettingsModel()
 
@@ -198,6 +207,17 @@ private struct GeneralSettingsTab: View {
                     Toggle(L10n.Settings.General.singleWindowMode, isOn: $singleWindowMode)
                 } footer: {
                     Text(L10n.Settings.General.singleWindowModeFooter)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Section {
+                    Toggle(L10n.Settings.General.autoFolderSize, isOn: $autoCalculateDirectorySizes)
+                    Toggle(L10n.Settings.General.useIconPreview, isOn: $useIconPreview)
+                    Toggle(L10n.Settings.General.hoverPreview, isOn: $hoverPreviewEnabled)
+                } header: {
+                    Text(L10n.Settings.General.browseSection)
+                } footer: {
+                    Text(L10n.Settings.General.browseSectionFooter)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 

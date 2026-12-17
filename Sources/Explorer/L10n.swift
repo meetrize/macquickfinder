@@ -494,6 +494,11 @@ enum L10n {
             static var maxBottomColumnsFooter: String { ModuleLocalization.localized("settings.general.max_bottom_columns_footer", bundle: .module) }
             static var interfaceLanguage: String { ModuleLocalization.localized("settings.general.interface_language", bundle: .module) }
             static var interfaceLanguageFooter: String { ModuleLocalization.localized("settings.general.interface_language_footer", bundle: .module) }
+            static var browseSection: String { ModuleLocalization.localized("settings.general.browse_section", bundle: .module) }
+            static var browseSectionFooter: String { ModuleLocalization.localized("settings.general.browse_section_footer", bundle: .module) }
+            static var autoFolderSize: String { ModuleLocalization.localized("settings.general.auto_folder_size", bundle: .module) }
+            static var useIconPreview: String { ModuleLocalization.localized("settings.general.use_icon_preview", bundle: .module) }
+            static var hoverPreview: String { ModuleLocalization.localized("settings.general.hover_preview", bundle: .module) }
         }
 
         enum DefaultViewer {
@@ -1231,9 +1236,10 @@ enum L10n {
         static var sort: String { ModuleLocalization.localized("toolbar.sort", bundle: .module) }
         static var viewPicker: String { ModuleLocalization.localized("toolbar.view_picker", bundle: .module) }
         static var autoHideRightPanel: String { ModuleLocalization.localized("toolbar.auto_hide_right_panel", bundle: .module) }
-        static var autoFolderSize: String { ModuleLocalization.localized("toolbar.auto_folder_size", bundle: .module) }
-        static var useIconPreview: String { ModuleLocalization.localized("toolbar.use_icon_preview", bundle: .module) }
-        static var hoverPreview: String { ModuleLocalization.localized("toolbar.hover_preview", bundle: .module) }
+        /// 与设置 › 通用共用同一键，保证工具栏与设置窗文案一致。
+        static var autoFolderSize: String { Settings.General.autoFolderSize }
+        static var useIconPreview: String { Settings.General.useIconPreview }
+        static var hoverPreview: String { Settings.General.hoverPreview }
         static var overflow: String { ModuleLocalization.localized("toolbar.overflow", bundle: .module) }
         static var customize: String { ModuleLocalization.localized("toolbar.customize", bundle: .module) }
         static var customizeTitle: String { ModuleLocalization.localized("toolbar.customize.title", bundle: .module) }
