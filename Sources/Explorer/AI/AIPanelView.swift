@@ -20,6 +20,8 @@ struct AIPanelView: View {
     @State private var copiedMessageID: UUID?
     @State private var composerHeight: CGFloat = AIChatComposerMetrics.minHeight
     @State private var composerFocusToken: UInt = 0
+    /// 递增后强制消息列表滚到最新。
+    @State private var scrollBottomTrigger: UInt = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -57,6 +59,13 @@ struct AIPanelView: View {
         .onAppear {
             sessions.reloadFromDisk()
             chat.ensureSession()
+            // 触发 messageList 在布局后贴底（见 scrollBottomTrigger）。
+            scrollBottomTrigger &+= 1
+        }
+        .onChange(of: showAI) { visible in
+            if visible {
+                scrollBottomTrigger &+= 1
+            }
         }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
@@ -199,25 +208,6 @@ struct AIPanelView: View {
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.65))
     }
 
-    private func saveScriptAsSnippet(_ block: AIExtractedScriptBlock, index: Int) {
-        SnippetStore.shared.ensureLoaded()
-        let draft = SnippetRecordingDraft(
-            suggestedName: L10n.AI.Snippet.defaultName(index + 1),
-            suggestedScope: .anytime,
-            content: block.code
-        )
-        SnippetEditorWindowController.present(
-            snippet: nil,
-            draft: draft,
-            parentWindow: NSApp.keyWindow,
-            onSave: { snippet in
-                var saved = snippet
-                saved.scriptType = block.scriptType
-                SnippetStore.shared.add(saved)
-            }
-        )
-    }
-
     private func promptRenameActiveSession() {
         guard let session = chat.activeSession else { return }
         let alert = NSAlert()
@@ -239,6 +229,8 @@ struct AIPanelView: View {
 
     // MARK: - Messages
 
+    private static let scrollBottomID = "ai-scroll-bottom"
+
     private var messageList: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -252,20 +244,52 @@ struct AIPanelView: View {
                                 .id(message.id)
                         }
                     }
+                    Color.clear
+                        .frame(height: 1)
+                        .id(Self.scrollBottomID)
                 }
                 .padding(12)
             }
-            .onChange(of: chat.activeMessages.last?.content) { _ in
-                if let lastID = chat.activeMessages.last?.id {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo(lastID, anchor: .bottom)
-                    }
-                }
+            .onAppear {
+                // 冷启动 / 切回 AI 标签时滚到最新对话。
+                scrollToLatest(proxy: proxy, animated: false)
+            }
+            .onChange(of: scrollBottomTrigger) { _ in
+                scrollToLatest(proxy: proxy, animated: false)
             }
             .onChange(of: chat.activeSessionID) { _ in
-                if let lastID = chat.activeMessages.last?.id {
-                    proxy.scrollTo(lastID, anchor: .bottom)
+                scrollToLatest(proxy: proxy, animated: false)
+            }
+            .onChange(of: chat.activeMessages.count) { _ in
+                scrollToLatest(proxy: proxy, animated: true)
+            }
+            .onChange(of: chat.activeMessages.last?.content) { _ in
+                // 流式输出时持续贴底。
+                scrollToLatest(proxy: proxy, animated: true)
+            }
+            .onChange(of: chat.isStreaming) { streaming in
+                if !streaming {
+                    scrollToLatest(proxy: proxy, animated: true)
                 }
+            }
+        }
+    }
+
+    private func scrollToLatest(proxy: ScrollViewProxy, animated: Bool) {
+        guard !chat.activeMessages.isEmpty else { return }
+        // 等 LazyVStack 布局完成后再滚，避免切标签 / 冷启动时滚不到底。
+        DispatchQueue.main.async {
+            let scroll = {
+                proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
+            }
+            if animated {
+                withAnimation(.easeOut(duration: 0.15), scroll)
+            } else {
+                scroll()
+            }
+            // 二次校准：Markdown 表格等高内容异步撑开后仍贴底。
+            DispatchQueue.main.async {
+                proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
             }
         }
     }
@@ -330,25 +354,6 @@ struct AIPanelView: View {
                                 actionsByMessageID[message.id] = parsed
                             }
                         }
-                    }
-
-                    let scripts = AIScriptBlockExtractor.extract(from: message.content)
-                    if !scripts.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(Array(scripts.enumerated()), id: \.element.id) { index, block in
-                                Button {
-                                    saveScriptAsSnippet(block, index: index)
-                                } label: {
-                                    Label(
-                                        L10n.AI.Snippet.saveBlock(index + 1, block.language),
-                                        systemImage: "square.and.arrow.down"
-                                    )
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.mini)
-                            }
-                        }
-                        .padding(.top, 4)
                     }
                 }
 

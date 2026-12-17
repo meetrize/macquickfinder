@@ -110,7 +110,17 @@ struct ExplorerPaneColumn<Browser: View>: View {
             .frame(width: available, height: geo.size.height, alignment: .leading)
             .clipped()
             .onAppear {
-                syncWidth(displayWidth, commit: true)
+                // 从持久化宽度恢复；勿用默认 live(320) 回写，否则冷启动会冲掉上次宽度。
+                restorePersistedWidth(maxPreview: maxPreview)
+            }
+            .onChange(of: chrome.previewPanelWidth) { stored in
+                let restored = min(
+                    max(CGFloat(stored), minPreviewPanelWidth),
+                    maxPreview
+                )
+                if abs(livePreviewPanelWidth - restored) > 0.5 {
+                    livePreviewPanelWidth = restored
+                }
             }
             .onChange(of: available) { newWidth in
                 let nextMax = max(
@@ -121,7 +131,9 @@ struct ExplorerPaneColumn<Browser: View>: View {
                     max(livePreviewPanelWidth, minPreviewPanelWidth),
                     nextMax
                 )
-                syncWidth(next, commit: true)
+                // 窗口变窄导致被迫收缩时才写回；变宽不抬高已存宽度。
+                let shouldCommit = next + 0.5 < livePreviewPanelWidth
+                syncWidth(next, commit: shouldCommit)
             }
             .onChange(of: maxPreview) { newMax in
                 // 拖拽触顶后若窗口变窄，立刻把 live 拉回，避免线停住、面板仍按旧 live 变宽。
@@ -141,6 +153,18 @@ struct ExplorerPaneColumn<Browser: View>: View {
             if commit {
                 onPreviewWidthCommitted(width)
             }
+        }
+    }
+
+    private func restorePersistedWidth(maxPreview: CGFloat) {
+        let stored = CGFloat(chrome.previewPanelWidth)
+        let restored = min(max(stored, minPreviewPanelWidth), maxPreview)
+        if abs(livePreviewPanelWidth - restored) > 0.5 {
+            livePreviewPanelWidth = restored
+        }
+        // 仅当当前窗口装不下上次宽度时，才把收窄后的值写回持久化。
+        if restored + 0.5 < stored {
+            onPreviewWidthCommitted(restored)
         }
     }
 

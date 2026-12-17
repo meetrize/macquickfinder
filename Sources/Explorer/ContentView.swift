@@ -428,8 +428,8 @@ struct ContentView: View {
     @AppStorage(AppPreferences.Directory.autoCalculateDirectorySizes) private var autoCalculateDirectorySizes = false
     @AppStorage(AppPreferences.Directory.useIconPreview) private var useIconPreview = false
     @AppStorage(AppPreferences.Preview.hoverPreviewEnabled) private var hoverPreviewEnabled = false
-    @State private var livePreviewPanelWidth: CGFloat = 320
-    @State private var liveSecondaryPreviewPanelWidth: CGFloat = 320
+    @State private var livePreviewPanelWidth: CGFloat = Self.restoredPreviewPanelWidth()
+    @State private var liveSecondaryPreviewPanelWidth: CGFloat = Self.restoredPreviewPanelWidth()
     @State private var activeBarField: BarTextFieldID?
     @State private var previewHostWindowID = UUID()
     @State private var hostWindow: NSWindow?
@@ -631,6 +631,23 @@ struct ContentView: View {
     
     private func restoredLaunchPath() -> String {
         ExplorerWindowLayoutState.restoredLastOpenedPath()
+    }
+
+    /// 冷启动时从 dock 布局 / 旧键恢复右侧栏宽度，避免先闪默认 320 再被写回覆盖。
+    private static func restoredPreviewPanelWidth() -> CGFloat {
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: AppPreferences.Layout.dockLayoutV1),
+           let doc = try? JSONDecoder().decode(WindowDockLayout.self, from: data),
+           let width = doc.trailing.regionSize.trailingWidth,
+           width > 0 {
+            return CGFloat(width)
+        }
+        let legacy = UserDefaultsStorage.double(
+            forKey: AppPreferences.Layout.previewPanelWidth,
+            default: 320,
+            in: defaults
+        )
+        return CGFloat(legacy)
     }
     
     var body: some View {
