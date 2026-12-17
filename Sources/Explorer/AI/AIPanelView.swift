@@ -14,6 +14,8 @@ struct AIPanelView: View {
     @FocusState private var inputFocused: Bool
     @State private var isDropTargeted = false
     @State private var showHistory = false
+    @State private var showModePicker = false
+    @State private var showModelPicker = false
     @State private var actionsByMessageID: [UUID: [AIFileActionSuggestion]] = [:]
 
     var body: some View {
@@ -163,17 +165,6 @@ struct AIPanelView: View {
             }
 
             Spacer(minLength: 0)
-
-            Text(chat.chatMode.title)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .help(chat.chatMode.subtitle)
-
-            Text(chat.modelLabel)
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
 
             Button {
                 showHistory = true
@@ -393,8 +384,9 @@ struct AIPanelView: View {
                         .strokeBorder(Color.primary.opacity(0.12))
                 )
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 modePickerMenu
+                modelPickerButton
 
                 Text(L10n.AI.Chat.inputHint)
                     .font(.system(size: 10))
@@ -425,26 +417,59 @@ struct AIPanelView: View {
     }
 
     private var modePickerMenu: some View {
-        Menu {
-            ForEach(AIChatMode.allCases) { mode in
-                Button {
-                    chat.setChatMode(mode)
-                } label: {
-                    if mode == chat.chatMode {
-                        Label(mode.title, systemImage: "checkmark")
-                    } else {
-                        Label(mode.title, systemImage: mode.systemImage)
-                    }
-                }
-                .help(mode.subtitle)
-            }
+        Button {
+            showModePicker.toggle()
         } label: {
-            Label(chat.chatMode.title, systemImage: chat.chatMode.systemImage)
-                .labelStyle(.titleAndIcon)
+            composerChipLabel(
+                title: chat.chatMode.title,
+                systemImage: chat.chatMode.systemImage
+            )
         }
-        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
+        .fixedSize()
         .help(chat.chatMode.subtitle)
-        .controlSize(.small)
+        .popover(isPresented: $showModePicker, arrowEdge: .top) {
+            AIModePickerPopover(chat: chat, isPresented: $showModePicker)
+        }
+    }
+
+    private var modelPickerButton: some View {
+        Button {
+            showModelPicker.toggle()
+        } label: {
+            composerChipLabel(
+                title: chat.modelLabel,
+                systemImage: nil
+            )
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
+        .help(chat.modelSubtitleLabel.isEmpty ? chat.modelLabel : "\(chat.modelLabel) · \(chat.modelSubtitleLabel)")
+        .popover(isPresented: $showModelPicker, arrowEdge: .top) {
+            AIModelPickerPopover(chat: chat, isPresented: $showModelPicker)
+        }
+    }
+
+    private func composerChipLabel(title: String, systemImage: String?) -> some View {
+        HStack(spacing: 4) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8, weight: .bold))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+        )
+        .contentShape(Capsule())
     }
 
     private func modeSuggestionBanner(_ suggestion: AIModeSuggestion) -> some View {

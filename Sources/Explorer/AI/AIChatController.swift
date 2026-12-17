@@ -30,6 +30,8 @@ final class AIChatController: ObservableObject {
             UserDefaults.standard.set(autoSwitchChatMode, forKey: AppPreferences.AI.autoSwitchChatMode)
         }
     }
+    /// 面板手动选中的模型；`nil` 表示跟随当前任务模式的默认槽。
+    @Published private(set) var modelOverride: AIModelRef?
 
     let sessions: AISessionStore
     let providers: AIProviderStore
@@ -68,11 +70,29 @@ final class AIChatController: ObservableObject {
     }
 
     var modelLabel: String {
-        if let pair = providers.resolvedModel(for: chatMode.preferredSlot)
-            ?? providers.resolvedModel(for: .global) {
-            return "\(pair.0.displayName) / \(pair.1.displayName)"
+        if let pair = effectiveModelPair {
+            return pair.1.displayName
         }
         return L10n.AI.Chat.noModel
+    }
+
+    var modelSubtitleLabel: String {
+        guard let pair = effectiveModelPair else { return "" }
+        return pair.0.displayName
+    }
+
+    /// 当前发送将使用的供应商 + 模型。
+    var effectiveModelPair: (AIProviderConfig, AIModelConfig)? {
+        if let modelOverride, let pair = providers.lookup(modelOverride) {
+            return pair
+        }
+        return providers.resolvedModel(for: chatMode.preferredSlot)
+            ?? providers.resolvedModel(for: .global)
+    }
+
+    var effectiveModelRef: AIModelRef? {
+        guard let pair = effectiveModelPair else { return nil }
+        return AIModelRef(providerID: pair.0.id, modelConfigID: pair.1.id)
     }
 
     var canSend: Bool {
@@ -139,7 +159,18 @@ final class AIChatController: ObservableObject {
 
     func setChatMode(_ mode: AIChatMode) {
         chatMode = mode
+        // 换模式后回到该模式默认槽，避免旧覆盖模型「粘」在错误任务上。
+        modelOverride = nil
         clearModeSuggestion()
+    }
+
+    func selectModel(providerID: UUID, modelConfigID: UUID) {
+        modelOverride = AIModelRef(providerID: providerID, modelConfigID: modelConfigID)
+        objectWillChange.send()
+    }
+
+    func clearModelOverride() {
+        modelOverride = nil
     }
 
     func clearModeSuggestion() {
@@ -151,9 +182,7 @@ final class AIChatController: ObservableObject {
     func acceptModeSuggestionAndSend() {
         guard let suggestion = modeSuggestion else { return }
         let deferred = deferredSend
-        chatMode = suggestion.recommended
-        modeSuggestion = nil
-        deferredSend = nil
+        setChatMode(suggestion.recommended)
         if let deferred {
             sendDraft(
                 cwd: deferred.cwd,
@@ -267,7 +296,7 @@ final class AIChatController: ObservableObject {
             attachments: pendingAttachments
            ) {
             if autoSwitchChatMode {
-                chatMode = suggestion.recommended
+                setChatMode(suggestion.recommended)
                 autoSwitchNotice = L10n.AI.Mode.autoSwitched(suggestion.recommended.title)
             } else {
                 modeSuggestion = suggestion
@@ -280,9 +309,7 @@ final class AIChatController: ObservableObject {
             }
         }
 
-        let pair = providers.resolvedModel(for: chatMode.preferredSlot)
-            ?? providers.resolvedModel(for: .global)
-        guard let pair else {
+        guard let pair = effectiveModelPair else {
             errorMessage = L10n.AI.Chat.errorNoProvider
             return
         }

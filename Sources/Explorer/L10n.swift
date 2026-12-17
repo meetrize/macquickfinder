@@ -800,6 +800,15 @@ enum L10n {
             }
         }
 
+        enum ModelPicker {
+            static var searchPlaceholder: String {
+                ModuleLocalization.localized("ai.model_picker.search_placeholder", bundle: .module)
+            }
+            static var empty: String {
+                ModuleLocalization.localized("ai.model_picker.empty", bundle: .module)
+            }
+        }
+
         enum Mode {
             static var ask: String { ModuleLocalization.localized("ai.mode.ask", bundle: .module) }
             static var analyze: String { ModuleLocalization.localized("ai.mode.analyze", bundle: .module) }

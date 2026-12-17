@@ -132,6 +132,7 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Mode.switchAndSend, "ai.mode.switch_and_send")
         XCTAssertNotEqual(L10n.Settings.AI.autoSwitchChatMode, "settings.ai.auto_switch_chat_mode")
         XCTAssertNotEqual(L10n.AI.Attachment.spreadsheetExtracted, "ai.attachment.spreadsheet_extracted")
+        XCTAssertNotEqual(L10n.AI.ModelPicker.searchPlaceholder, "ai.model_picker.search_placeholder")
 
 
         XCTAssertNotEqual(L10n.Dock.Output.showTerminal, "dock.output.new_bottom_panel")
