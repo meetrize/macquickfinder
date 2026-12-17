@@ -66,7 +66,53 @@ final class AILocalActionResultParserTests: XCTestCase {
         """
         let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
         XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertFalse(parsed.needsObservationSynthesis)
         XCTAssertEqual(parsed.blocks.first?.outcome, .ok)
+    }
+
+    func testSuccessfulShellWithStdoutNeedsSynthesis() {
+        let sample = """
+        [MeoFind shell]
+        $ df -h / /Volumes/SSD4T
+        exit: 0
+        --- output ---
+        Filesystem Size Used Avail Capacity Mounted on
+        /dev/disk3s1s1 228Gi 13Gi 107Gi 11% /
+        /dev/disk5s1 3.7Ti 1.2Ti 2.6Ti 32% /Volumes/SSD4T
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertTrue(parsed.needsObservationSynthesis)
+        XCTAssertEqual(parsed.blocks.first?.outcome, .ok)
+    }
+
+    func testSuccessfulOpenWithPageNeedsSynthesis() {
+        let sample = """
+        [MeoFind open]
+        url: http://localhost:8765/
+        status: loaded
+        title: 文件列表
+        --- page ---
+        名称
+        size.txt
+        12 B
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertTrue(parsed.needsObservationSynthesis)
+    }
+
+    func testAttentionBlocksSynthesis() {
+        let sample = """
+        [MeoFind shell]
+        $ python3 app.py
+        exit: 0
+        --- output ---
+        启动失败（端口 8765 可能已被占用）: [Errno 48] Address already in use
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertTrue(parsed.needsAIIntervention)
+        XCTAssertFalse(parsed.needsObservationSynthesis)
     }
 
     func testAttentionHeuristicPortInUse() {
@@ -111,6 +157,7 @@ final class AILocalActionResultParserTests: XCTestCase {
         let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
         XCTAssertEqual(parsed.blocks[0].outcome, .ok)
         XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertTrue(parsed.needsObservationSynthesis)
     }
 
     @MainActor

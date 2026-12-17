@@ -47,39 +47,19 @@ struct AILocalActionResultView: View {
                 }
             }
 
-            if showsContinueButton, result.needsAIIntervention, !chat.isStreaming {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let reason = result.attentionReasons.first {
-                        Text(L10n.AI.Actions.localAttentionHint(reason))
-                            .font(.system(size: 10))
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if chat.didExhaustPreviewVerifyAutoRounds {
-                        Text(L10n.AI.Actions.localAutoRetryExhausted(
-                            AIChatController.maxPreviewVerifyAutoRounds
-                        ))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                    } else if chat.previewVerifyAutoRound > 0 {
-                        Text(L10n.AI.Actions.localAutoRetryProgress(
-                            chat.previewVerifyAutoRound,
-                            AIChatController.maxPreviewVerifyAutoRounds
-                        ))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                    }
-                    Button(L10n.AI.Actions.askAIContinue) {
-                        chat.continueFromLocalActionResult(
-                            message,
-                            cwd: cwd,
-                            selectedPaths: selectedPaths,
-                            isAutomatic: false
-                        )
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .tint(.orange)
+            if showsContinueButton, !chat.isStreaming {
+                if result.needsAIIntervention {
+                    continueFooter(
+                        kind: .repair,
+                        hint: result.attentionReasons.first.map(L10n.AI.Actions.localAttentionHint),
+                        tint: .orange
+                    )
+                } else if result.needsObservationSynthesis {
+                    continueFooter(
+                        kind: .synthesize,
+                        hint: nil,
+                        tint: .accentColor
+                    )
                 }
             }
         }
@@ -93,6 +73,52 @@ struct AILocalActionResultView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(headerStatusColor(result).opacity(0.35), lineWidth: 1)
         )
+    }
+
+    @ViewBuilder
+    private func continueFooter(
+        kind: AIChatController.LocalActionContinueKind,
+        hint: String?,
+        tint: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let hint, !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if chat.didExhaustPreviewVerifyAutoRounds {
+                Text(L10n.AI.Actions.localAutoRetryExhausted(
+                    AIChatController.maxPreviewVerifyAutoRounds
+                ))
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            } else if chat.previewVerifyAutoRound > 0 {
+                Text(L10n.AI.Actions.localAutoRetryProgress(
+                    chat.previewVerifyAutoRound,
+                    AIChatController.maxPreviewVerifyAutoRounds
+                ))
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            }
+            Button(
+                kind == .synthesize
+                    ? L10n.AI.Actions.askAISynthesize
+                    : L10n.AI.Actions.askAIContinue
+            ) {
+                chat.continueFromLocalActionResult(
+                    message,
+                    cwd: cwd,
+                    selectedPaths: selectedPaths,
+                    isAutomatic: false,
+                    kind: kind
+                )
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .tint(tint)
+        }
     }
 
     // MARK: - Block cards

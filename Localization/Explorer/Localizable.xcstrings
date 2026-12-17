@@ -23325,6 +23325,57 @@
         }
       }
     },
+    "ai.actions.ask_ai_synthesize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask AI to summarize results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 AI 解读结果"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_synthesize_display": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize local results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据本机结果解读"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_synthesize_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local action results are below (and already in the conversation). Answer the user's original question in clear natural language—use a short table or bullet points when helpful. Do NOT dump the raw output again. Only emit a new ```meofind-actions``` block if you still need more data; otherwise just give the final answer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下面是本机执行结果（对话历史中也有）。请用清晰的自然语言直接回答用户最初的问题；适合时用简短表格或要点。不要整段重复原始输出。仅在仍缺数据时再输出 ```meofind-actions```；否则只给最终答案。"
+          }
+        }
+      }
+    },
     "ai.actions.local_status_needs_attention": {
       "extractionState": "manual",
       "localizations": {
@@ -24793,13 +24844,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files and run commands in this cwd via MeoFind. When the user asks to create/change files, run a command, or open a preview URL, include a fenced ```meofind-actions``` JSON array (preferred) or objects. Supported ops: rename, move, mkdir, delete, write, shell, open. Examples: {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}; {\"op\":\"shell\",\"command\":\"python3 app.py\"}; {\"op\":\"open\",\"url\":\"http://localhost:8765/\"}. Paths may be absolute or relative to cwd. Do NOT tell the user to copy commands into Terminal — emit shell/open actions for MeoFind to run after confirmation."
+            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files and run commands in this cwd via MeoFind. When the user asks to create/change files, run a command, open a preview URL, tag, archive, or navigate the file list, include a fenced ```meofind-actions``` JSON array (preferred) or objects. Supported ops: rename, move, copy, duplicate, mkdir, trash, delete, write, tag, untag, archive, extract, navigate, select, reveal, shell, open. Prefer trash over delete. Prefer structured copy/tag/archive over shell when possible. Examples: {\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}; {\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}; {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}; {\"op\":\"shell\",\"command\":\"python3 app.py\"}; {\"op\":\"open\",\"url\":\"http://localhost:8765/\"}; {\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}. Paths may be absolute or relative to cwd. Do NOT tell the user to copy commands into Terminal — emit shell/open/actions for MeoFind to run after confirmation. For lookup questions (disk space, listings, command output), emit actions first; after MeoFind returns local results, give a friendly final answer and do not dump raw stdout."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件，并让 MeoFind 执行命令、打开浏览器。当用户要求改文件、运行命令或预览网页时，请输出 ```meofind-actions``` JSON（优先数组）。支持 op：rename、move、mkdir、delete、write、shell、open。示例：{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}；{\"op\":\"shell\",\"command\":\"python3 app.py\"}；{\"op\":\"open\",\"url\":\"http://localhost:8765/\"}。路径可为绝对路径或相对 cwd。不要让用户自己去终端复制命令——请输出 shell/open，由用户在 MeoFind 确认后执行。"
+            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件，并让 MeoFind 执行命令、打开浏览器、打标签、压缩或跳转文件列表。当用户要求改文件、运行命令、预览网页、标签/压缩或导航选中时，请输出 ```meofind-actions``` JSON（优先数组）。支持 op：rename、move、copy、duplicate、mkdir、trash、delete、write、tag、untag、archive、extract、navigate、select、reveal、shell、open。删除优先用 trash。能用结构化 copy/tag/archive 时不要用 shell。示例：{\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}；{\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}；{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}；{\"op\":\"shell\",\"command\":\"python3 app.py\"}；{\"op\":\"open\",\"url\":\"http://localhost:8765/\"}；{\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}。路径可为绝对路径或相对 cwd。不要让用户自己去终端复制命令——请输出 shell/open/actions，由用户在 MeoFind 确认后执行。查询类问题（磁盘空间、列表、命令输出）请先输出 actions；待本机返回结果后再给出友好最终答案，勿整段复述原始 stdout。"
           }
         }
       }
@@ -25089,6 +25140,754 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏 API Key"
+          }
+        }
+      }
+    },
+    "ai.actions.op.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制"
+          }
+        }
+      }
+    },
+    "ai.actions.op.copy_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制"
+          }
+        }
+      }
+    },
+    "ai.actions.op.duplicate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建副本"
+          }
+        }
+      }
+    },
+    "ai.actions.op.duplicate_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已创建副本"
+          }
+        }
+      }
+    },
+    "ai.actions.op.trash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Trash"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到废纸篓"
+          }
+        }
+      }
+    },
+    "ai.actions.op.trash_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to Trash"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移到废纸篓"
+          }
+        }
+      }
+    },
+    "ai.actions.op.tag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加标签"
+          }
+        }
+      }
+    },
+    "ai.actions.op.tag_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagged"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加标签"
+          }
+        }
+      }
+    },
+    "ai.actions.op.untag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Tags"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除标签"
+          }
+        }
+      }
+    },
+    "ai.actions.op.untag_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags Removed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移除标签"
+          }
+        }
+      }
+    },
+    "ai.actions.op.archive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "压缩"
+          }
+        }
+      }
+    },
+    "ai.actions.op.archive_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compressed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已压缩"
+          }
+        }
+      }
+    },
+    "ai.actions.op.extract": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解压"
+          }
+        }
+      }
+    },
+    "ai.actions.op.extract_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extracted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解压"
+          }
+        }
+      }
+    },
+    "ai.actions.op.navigate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开目录"
+          }
+        }
+      }
+    },
+    "ai.actions.op.navigate_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已打开目录"
+          }
+        }
+      }
+    },
+    "ai.actions.op.select": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选中"
+          }
+        }
+      }
+    },
+    "ai.actions.op.select_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选中"
+          }
+        }
+      }
+    },
+    "ai.actions.op.reveal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal in Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示"
+          }
+        }
+      }
+    },
+    "ai.actions.op.reveal_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revealed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 Finder 中显示"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename a file or folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重命名文件或文件夹"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.move": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move into another path"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移动到另一路径"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy file or folder to a destination"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制文件或文件夹到目标路径"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.duplicate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate in the same folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在同目录创建副本"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.mkdir": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a directory"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建目录"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.trash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Trash (preferred)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到废纸篓（推荐）"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as trash — moves to Trash"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与 trash 相同，移到废纸篓"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.write": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create or overwrite a text file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建或覆盖文本文件"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.tag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Finder tags (merged)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加 Finder 标签（合并）"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.untag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove tags; empty tags clears all"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除标签；tags 为空则清空"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.archive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compress paths into a zip"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将路径压缩为 zip"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.extract": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract an archive"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解压归档"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.navigate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a folder in MeoFind"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 MeoFind 中打开目录"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.select": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select paths in the file list"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在文件列表中选中路径"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.reveal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal in Finder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中显示"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.shell": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run a shell command in Output"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Output 中执行 shell 命令"
+          }
+        }
+      }
+    },
+    "ai.actions.catalog.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a URL or local path"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 URL 或本地路径"
+          }
+        }
+      }
+    },
+    "ai.actions.no_explorer_window": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Explorer window is open to navigate or select."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可用的资源管理器窗口，无法跳转或选中。"
+          }
+        }
+      }
+    },
+    "ai.actions.target_exists %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target already exists: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标已存在：%@"
+          }
+        }
+      }
+    },
+    "ai.actions.tag_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to update Finder tags."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 Finder 标签失败。"
+          }
+        }
+      }
+    },
+    "settings.ai.local_actions_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local Actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机操作"
+          }
+        }
+      }
+    },
+    "settings.ai.local_actions_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in meofind-actions the model can suggest. Users confirm before running. This is not MCP; third-party tool servers are not supported yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型可通过 meofind-actions 建议的内置本机操作，需用户确认后执行。这不是 MCP；暂不支持第三方工具服务器。"
+          }
+        }
+      }
+    },
+    "settings.ai.local_actions_destructive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destructive"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破坏性"
+          }
+        }
+      }
+    },
+    "settings.ai.local_actions_fields %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fields: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字段：%@"
           }
         }
       }

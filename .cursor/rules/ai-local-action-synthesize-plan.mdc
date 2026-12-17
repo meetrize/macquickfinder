@@ -1,0 +1,30 @@
+---
+description: AI 本机执行结果解读（成功后回流合成）；实现 LAS-01~LAS-08 时必须遵循
+alwaysApply: false
+---
+
+# AI 本机结果解读 — Cursor 开发计划规则
+
+当用户或任务涉及 **本机结果解读**、**Observation Synthesis**、**LAS-0x**、或 `ai-local-action-synthesize` 时，按本规则执行。
+
+## 权威文档
+
+| 文档 | 用途 |
+|------|------|
+| [docs/ai-local-action-synthesize-plan.md](../../docs/ai-local-action-synthesize-plan.md) | Issue、验收、顺序 |
+| [docs/ai-assistant-plan.md](../../docs/ai-assistant-plan.md) | P7 总表入口 |
+
+## 自动推进
+
+1. 打开 plan，找第一个未勾选的 LAS Issue，按序实现，勿跳步。  
+2. `swift build` + 相关 `swift test`。  
+3. 勾选 plan；用户未要求不提交。  
+4. 继续下一 Issue，直到 LAS-08 或阻塞。  
+
+## 硬约束
+
+- **不要**改 `meofind-actions` JSON 协议本身（阶段 A）。  
+- 成功解读与失败修复必须用**不同 prompt**；禁止成功路径要求「用 meofind-actions 修复」。  
+- 自动解读消息不得伪装成用户长气泡（`hiddenFromUI`）。  
+- write/mutate 成功默认不回流；仅 shell/open 等观察类。  
+- 新 UI 文案走 i18n 规则（xcstrings → compile → L10n → L10nTests）。  

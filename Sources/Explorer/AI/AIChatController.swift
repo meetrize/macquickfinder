@@ -131,13 +131,21 @@ final class AIChatController: ObservableObject {
         return (hasText || !pendingAttachments.isEmpty) && !isStreaming
     }
 
-    /// 预览/本机结果自动验证追问上限（本阶段写死）。
+    /// 本机结果自动追问上限（失败修复 + 成功解读共用）。
     static let maxPreviewVerifyAutoRounds = 3
 
-    /// 当前会话已自动追问次数（达上限后停在「让 AI 继续」）。
+    /// 当前会话已自动追问次数（达上限后停在手动按钮）。
     @Published private(set) var previewVerifyAutoRound: Int = 0
     /// 已用尽自动追问，UI 可提示「已自动重试 N 次」。
     @Published private(set) var didExhaustPreviewVerifyAutoRounds: Bool = false
+    /// 已自动跟进过的 localAction，防止同结果重入。
+    private var autoContinuedLocalActionIDs: Set<UUID> = []
+
+    /// 本机结果跟进意图：修复失败 vs 成功后解读。
+    enum LocalActionContinueKind: Equatable, Sendable {
+        case repair
+        case synthesize
+    }
 
     /// 将「应用建议」的本机执行摘要写入当前会话（`localAction`，非用户泡）。
     func appendActionResultSummary(
@@ -166,21 +174,29 @@ final class AIChatController: ObservableObject {
             content: wrapped,
             messageStatus: status
         )
-        if !parsed.needsAIIntervention {
+        let followKind: LocalActionContinueKind
+        if parsed.needsAIIntervention {
+            followKind = .repair
+        } else if parsed.needsObservationSynthesis {
+            followKind = .synthesize
+        } else {
             previewVerifyAutoRound = 0
             didExhaustPreviewVerifyAutoRounds = false
             return
         }
         guard allowAutoVerifyContinue, !isStreaming else { return }
+        guard !autoContinuedLocalActionIDs.contains(message.id) else { return }
         if previewVerifyAutoRound < Self.maxPreviewVerifyAutoRounds {
             previewVerifyAutoRound += 1
             didExhaustPreviewVerifyAutoRounds = false
+            autoContinuedLocalActionIDs.insert(message.id)
             Task { @MainActor in
                 self.continueFromLocalActionResult(
                     message,
                     cwd: cwd,
                     selectedPaths: selectedPaths,
-                    isAutomatic: true
+                    isAutomatic: true,
+                    kind: followKind
                 )
             }
         } else {
@@ -188,33 +204,49 @@ final class AIChatController: ObservableObject {
         }
     }
 
-    /// 用本机失败/跳过摘要发起新一轮用户提问，让模型干预。
+    /// 用本机结果发起新一轮：失败修复或成功解读。
     func continueFromLocalActionResult(
         _ message: AIChatMessage,
         cwd: String = "",
         selectedPaths: [String] = [],
-        isAutomatic: Bool = false
+        isAutomatic: Bool = false,
+        kind: LocalActionContinueKind = .repair
     ) {
         guard message.role == .localAction else { return }
         guard !isStreaming else { return }
-        // 手动点「继续」：开启新的自动验证额度。
+        // 手动点「继续 / 解读」：开启新的自动额度。
         if !isAutomatic {
             previewVerifyAutoRound = 0
             didExhaustPreviewVerifyAutoRounds = false
         }
-        let prompt = L10n.AI.Actions.askAIContinuePrompt + "\n\n" + message.content
-        draft = prompt
+        let instruction: String
+        let displayOverride: String?
+        let hideBubble: Bool
+        switch kind {
+        case .repair:
+            instruction = L10n.AI.Actions.askAIContinuePrompt + "\n\n" + message.content
+            displayOverride = isAutomatic ? L10n.AI.Actions.askAIContinue : nil
+            hideBubble = isAutomatic
+        case .synthesize:
+            instruction = L10n.AI.Actions.askAISynthesizePrompt + "\n\n" + message.content
+            displayOverride = L10n.AI.Actions.askAISynthesizeDisplay
+            hideBubble = isAutomatic
+        }
+        draft = instruction
         sendDraft(
             cwd: cwd,
             selectedPaths: selectedPaths,
             skipModeAdvise: true,
-            preserveVerifyRound: true
+            preserveVerifyRound: true,
+            displayPromptOverride: displayOverride,
+            hiddenFromUI: hideBubble
         )
     }
 
     func resetPreviewVerifyAutoRounds() {
         previewVerifyAutoRound = 0
         didExhaustPreviewVerifyAutoRounds = false
+        autoContinuedLocalActionIDs.removeAll()
     }
 
     // MARK: - 应用建议状态（跨面板重建保留，避免切标签重复自动执行）
@@ -522,7 +554,9 @@ final class AIChatController: ObservableObject {
         selectedPaths: [String] = [],
         skipPrivacyPrompt: Bool = false,
         skipModeAdvise: Bool = false,
-        preserveVerifyRound: Bool = false
+        preserveVerifyRound: Bool = false,
+        displayPromptOverride: String? = nil,
+        hiddenFromUI: Bool = false
     ) {
         if !preserveVerifyRound {
             resetPreviewVerifyAutoRounds()
@@ -596,12 +630,17 @@ final class AIChatController: ObservableObject {
             return nil
         }
 
-        var displayPrompt = text
-        if displayPrompt.isEmpty && !attachmentsSnapshot.isEmpty {
+        // wire 正文用完整 draft；UI 可用短 display（自动解读/修复跟进）。
+        var displayPrompt = displayPromptOverride?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if displayPrompt?.isEmpty != false {
+            displayPrompt = text
+        }
+        if displayPrompt?.isEmpty == true && !attachmentsSnapshot.isEmpty {
             displayPrompt = L10n.AI.Chat.defaultAttachmentPrompt
         }
+        let resolvedDisplay = displayPrompt ?? text
 
-        var userContent = displayPrompt
+        var userContent = text.isEmpty ? resolvedDisplay : text
         if !textBlocks.isEmpty {
             let context = textBlocks.joined(separator: "\n\n---\n\n")
             userContent = context + "\n\n" + userContent
@@ -634,13 +673,14 @@ final class AIChatController: ObservableObject {
             role: .user,
             content: userContent,
             attachmentNames: attachmentsSnapshot.map(\.displayName),
-            displayPrompt: displayPrompt,
+            displayPrompt: resolvedDisplay,
             contextMeta: AIMessageContextMeta(
                 cwd: cwd,
                 selectedSummary: selectedSummary,
                 modeTitle: chatMode.title,
                 includesProtocolHint: true
-            )
+            ),
+            hiddenFromUI: hiddenFromUI ? true : nil
         )
         sessions.appendMessage(userMessage, to: sessionID)
 

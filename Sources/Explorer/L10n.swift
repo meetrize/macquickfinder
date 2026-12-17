@@ -392,6 +392,24 @@ enum L10n {
             static var requireActionApprovalFooter: String {
                 ModuleLocalization.localized("settings.ai.require_action_approval_footer", bundle: .module)
             }
+            static var localActionsSection: String {
+                ModuleLocalization.localized("settings.ai.local_actions_section", bundle: .module)
+            }
+            static var localActionsFooter: String {
+                ModuleLocalization.localized("settings.ai.local_actions_footer", bundle: .module)
+            }
+            static var localActionsDestructive: String {
+                ModuleLocalization.localized("settings.ai.local_actions_destructive", bundle: .module)
+            }
+            static func localActionsFields(_ fields: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.local_actions_fields %@",
+                        bundle: .module
+                    ),
+                    fields
+                )
+            }
             static var defaultGlobal: String { ModuleLocalization.localized("settings.ai.default_global", bundle: .module) }
             static var defaultVision: String { ModuleLocalization.localized("settings.ai.default_vision", bundle: .module) }
             static var defaultCode: String { ModuleLocalization.localized("settings.ai.default_code", bundle: .module) }
@@ -1130,6 +1148,15 @@ enum L10n {
             static var askAIContinuePrompt: String {
                 ModuleLocalization.localized("ai.actions.ask_ai_continue_prompt", bundle: .module)
             }
+            static var askAISynthesize: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_synthesize", bundle: .module)
+            }
+            static var askAISynthesizePrompt: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_synthesize_prompt", bundle: .module)
+            }
+            static var askAISynthesizeDisplay: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_synthesize_display", bundle: .module)
+            }
             static var localStatusOK: String {
                 ModuleLocalization.localized("ai.actions.local_status_ok", bundle: .module)
             }
@@ -1234,40 +1261,27 @@ enum L10n {
             }
 
             static func opLabel(_ op: AIFileActionSuggestion.Op, done: Bool) -> String {
-                switch (op, done) {
-                case (.write, false):
-                    return ModuleLocalization.localized("ai.actions.op.write", bundle: .module)
-                case (.write, true):
-                    return ModuleLocalization.localized("ai.actions.op.write_done", bundle: .module)
-                case (.rename, false):
-                    return ModuleLocalization.localized("ai.actions.op.rename", bundle: .module)
-                case (.rename, true):
-                    return ModuleLocalization.localized("ai.actions.op.rename_done", bundle: .module)
-                case (.move, false):
-                    return ModuleLocalization.localized("ai.actions.op.move", bundle: .module)
-                case (.move, true):
-                    return ModuleLocalization.localized("ai.actions.op.move_done", bundle: .module)
-                case (.mkdir, false):
-                    return ModuleLocalization.localized("ai.actions.op.mkdir", bundle: .module)
-                case (.mkdir, true):
-                    return ModuleLocalization.localized("ai.actions.op.mkdir_done", bundle: .module)
-                case (.delete, false):
-                    return ModuleLocalization.localized("ai.actions.op.delete", bundle: .module)
-                case (.delete, true):
-                    return ModuleLocalization.localized("ai.actions.op.delete_done", bundle: .module)
-                case (.shell, false):
-                    return ModuleLocalization.localized("ai.actions.op.shell", bundle: .module)
-                case (.shell, true):
-                    return ModuleLocalization.localized("ai.actions.op.shell_done", bundle: .module)
-                case (.open, false):
-                    return ModuleLocalization.localized("ai.actions.op.open", bundle: .module)
-                case (.open, true):
-                    return ModuleLocalization.localized("ai.actions.op.open_done", bundle: .module)
-                case (.unknown, false):
-                    return ModuleLocalization.localized("ai.actions.op.unknown", bundle: .module)
-                case (.unknown, true):
-                    return ModuleLocalization.localized("ai.actions.op.unknown_done", bundle: .module)
-                }
+                let suffix = done ? "_done" : ""
+                let key = "ai.actions.op.\(op.rawValue)\(suffix)"
+                return ModuleLocalization.localizedFromTable(key, bundle: .module)
+            }
+
+            static var noExplorerWindow: String {
+                ModuleLocalization.localized("ai.actions.no_explorer_window", bundle: .module)
+            }
+
+            static func targetExists(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.actions.target_exists %@",
+                        bundle: .module
+                    ),
+                    name
+                )
+            }
+
+            static var tagFailed: String {
+                ModuleLocalization.localized("ai.actions.tag_failed", bundle: .module)
             }
         }
 

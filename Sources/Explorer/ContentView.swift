@@ -34,6 +34,48 @@ extension ContentView {
         loadItems()
     }
 
+    /// 仅 key 主窗处理 AI navigate/select，避免多窗抢焦点。
+    private var shouldHandleAIActionNavigation: Bool {
+        guard windowSceneKind == .main || windowSceneKind == .folder else { return false }
+        guard let hostWindow else { return false }
+        return hostWindow.isKeyWindow || NSApp.keyWindow == nil
+    }
+
+    /// AI `select`：跳到共同父目录并选中路径集合。
+    private func applyAIActionSelect(paths: [String]) {
+        guard !paths.isEmpty else { return }
+        activePaneID = .primary
+        let parents = paths.map { ($0 as NSString).deletingLastPathComponent }
+        let targetDirectory = ExternalSelectionPathMatcher.standardizedPath(parents[0])
+        let standardizedPaths = paths.map { ExternalSelectionPathMatcher.standardizedPath($0) }
+
+        if ExternalSelectionPathMatcher.standardizedPath(path) != targetDirectory {
+            pendingExternalSelectionPath = standardizedPaths.first
+            path = targetDirectory
+            loadItems()
+        }
+
+        // 列表就绪后尽量一次选中全部；未命中的等 load 后由首条 pending 兜底。
+        DispatchQueue.main.async {
+            let ids = Set(
+                standardizedPaths.compactMap { candidate in
+                    ExternalSelectionPathMatcher.matchingItem(
+                        in: self.items,
+                        selectionPath: candidate
+                    )?.id
+                }
+            )
+            if !ids.isEmpty {
+                self.selection = ids
+                self.pendingExternalSelectionPath = nil
+                self.fileListFocusToken &+= 1
+            } else {
+                self.pendingExternalSelectionPath = standardizedPaths.first
+                self.scheduleExternalSelectionRetry()
+            }
+        }
+    }
+
     func applyExternalNavigationTarget(_ target: ExternalNavigationTarget) {
         pendingExternalSelectionPath = target.selectionPath.map {
             ExternalSelectionPathMatcher.standardizedPath($0)
@@ -1187,6 +1229,19 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .findInFolderRequested)) { _ in
             focusFindInFolder()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .aiActionNavigate)) { notification in
+            guard shouldHandleAIActionNavigation else { return }
+            guard let raw = AIActionNavigationBridge.path(from: notification) else { return }
+            let target = ExternalSelectionPathMatcher.standardizedPath(raw)
+            activePaneID = .primary
+            navigateToDirectory(target)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .aiActionSelect)) { notification in
+            guard shouldHandleAIActionNavigation else { return }
+            let paths = AIActionNavigationBridge.paths(from: notification)
+                .map { ExternalSelectionPathMatcher.standardizedPath($0) }
+            applyAIActionSelect(paths: paths)
         }
         .onChange(of: contentSearchSession.filter) { filter in
             persistContentSearchFilter(filter)

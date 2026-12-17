@@ -120,23 +120,44 @@ enum ArchiveOperations {
     ) {
         let files = selectableItems(from: items)
         guard !files.isEmpty else { return }
-
         let destination = uniqueArchiveDestination(for: files, in: directory)
+        compress(
+            items: files,
+            to: destination,
+            workingDirectory: directory,
+            onComplete: onComplete
+        )
+    }
+
+    /// 压到指定 zip 路径（调用方保证不存在；用于 AI actions）。
+    @MainActor
+    static func compress(
+        items: [FileItem],
+        to destination: URL,
+        workingDirectory: URL,
+        onComplete: @escaping (Result<URL, Error>) -> Void
+    ) {
+        let files = selectableItems(from: items)
+        guard !files.isEmpty else {
+            onComplete(.failure(ArchiveOperationsError.unsupportedArchive))
+            return
+        }
+
         let itemURLs = files.map(\.url)
         let command = ArchiveCommandBuilder.makeCompressCommand(
             itemURLs: itemURLs,
             destinationZip: destination,
-            sourceDirectory: directory
+            sourceDirectory: workingDirectory
         )
         let displayCommand = compressDisplayCommand(itemCount: files.count, destination: destination)
         let estimatedBytes = estimatedByteCount(for: files)
-        let volumePaths = volumePaths(for: files, baseDirectory: directory)
+        let volumePaths = volumePaths(for: files, baseDirectory: workingDirectory)
         let containsDirectory = files.contains(where: \.isDirectory)
 
         ArchiveTaskRunner.run(
             displayCommand: displayCommand,
             shellCommand: command,
-            workingDirectory: directory.path,
+            workingDirectory: workingDirectory.path,
             jobTitle: L10n.Archive.jobCompress,
             estimatedBytes: estimatedBytes,
             volumePaths: volumePaths,

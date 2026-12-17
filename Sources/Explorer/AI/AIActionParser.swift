@@ -113,13 +113,43 @@ enum AIActionParser {
             path = item["url"] as? String
         }
 
+        let paths = stringArray(from: item, keys: ["paths", "files", "items"])
+        let tags = stringArray(from: item, keys: ["tags", "tag"])
+
         return AIFileActionSuggestion(
             op: op,
             from: item["from"] as? String,
             to: item["to"] as? String,
             path: path,
-            content: content
+            content: content,
+            paths: paths.isEmpty ? nil : paths,
+            tags: tags.isEmpty ? nil : tags
         )
+    }
+
+    private static func stringArray(from item: [String: Any], keys: [String]) -> [String] {
+        for key in keys {
+            if let arr = item[key] as? [String] {
+                return arr
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+            }
+            if let arr = item[key] as? [Any] {
+                let strings = arr.compactMap { value -> String? in
+                    if let s = value as? String {
+                        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                        return t.isEmpty ? nil : t
+                    }
+                    return nil
+                }
+                if !strings.isEmpty { return strings }
+            }
+            if let single = item[key] as? String {
+                let t = single.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !t.isEmpty { return [t] }
+            }
+        }
+        return []
     }
 
     /// 跳过空白；也跳过 JSON 值之间的逗号（容错 `[a] ,[b]` 之外的 `},{` 并列）。

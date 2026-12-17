@@ -136,9 +136,16 @@ enum AIActionApplier {
             return try await runShellAndWait(command: item.shellCommand, cwd: cwd)
         case .open:
             return try await openTargetAndWait(item.openTarget, cwd: cwd)
-        case .rename, .move, .mkdir, .write, .delete, .unknown:
+        case .archive:
+            return try await runArchiveCompress(item, cwd: cwd)
+        case .extract:
+            return try await runArchiveExtract(item, cwd: cwd)
+        case .rename, .move, .copy, .duplicate, .mkdir, .write, .delete, .trash,
+             .tag, .untag, .navigate, .select, .reveal:
             try performFileOp(item, cwd: cwd)
             return successSummary(for: item)
+        case .unknown:
+            throw ApplyError.unsupported
         }
     }
 
@@ -163,8 +170,14 @@ enum AIActionApplier {
             } else {
                 guard NSWorkspace.shared.open(url) else { throw ApplyError.openFailed }
             }
-        case .rename, .move, .mkdir, .write, .delete, .unknown:
+        case .archive, .extract:
+            // 异步 Job；同步入口仅标记不支持，请走 apply/executeSequentially。
+            throw ApplyError.unsupported
+        case .rename, .move, .copy, .duplicate, .mkdir, .write, .delete, .trash,
+             .tag, .untag, .navigate, .select, .reveal:
             try performFileOp(item, cwd: cwd)
+        case .unknown:
+            throw ApplyError.unsupported
         }
     }
 
@@ -196,6 +209,10 @@ enum AIActionApplier {
                 dest = dest.appendingPathComponent(source.lastPathComponent)
             }
             try fm.moveItem(at: source, to: dest)
+        case .copy:
+            try performCopy(item, cwd: cwd)
+        case .duplicate:
+            try performDuplicate(item, cwd: cwd)
         case .mkdir:
             let path = resolve(item.path ?? item.to, cwd: cwd)
             guard !path.isEmpty else { throw ApplyError.invalidPaths }
@@ -225,18 +242,208 @@ enum AIActionApplier {
             let body = item.content ?? ""
             guard let data = body.data(using: .utf8) else { throw ApplyError.invalidPaths }
             try data.write(to: url, options: [.atomic])
-        case .delete:
+        case .delete, .trash:
             let path = resolve(item.path ?? item.from, cwd: cwd)
             guard !path.isEmpty else { throw ApplyError.invalidPaths }
             try fm.trashItem(
                 at: URL(fileURLWithPath: path),
                 resultingItemURL: nil
             )
-        case .shell, .open:
-            throw ApplyError.unsupported
-        case .unknown:
+        case .tag:
+            try performTag(item, cwd: cwd, merging: true)
+        case .untag:
+            try performTag(item, cwd: cwd, merging: false)
+        case .navigate:
+            let path = resolve(item.path ?? item.to ?? item.from, cwd: cwd)
+            guard !path.isEmpty else { throw ApplyError.invalidPaths }
+            var target = path
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: path, isDirectory: &isDir), !isDir.boolValue {
+                target = (path as NSString).deletingLastPathComponent
+            }
+            try AIActionNavigationBridge.requestNavigate(path: target)
+        case .select:
+            let rawPaths = item.paths?.isEmpty == false
+                ? (item.paths ?? [])
+                : item.resolvedPaths
+            let resolved = rawPaths.map { resolve($0, cwd: cwd) }.filter { !$0.isEmpty }
+            guard !resolved.isEmpty else { throw ApplyError.invalidPaths }
+            try AIActionNavigationBridge.requestSelect(paths: resolved)
+        case .reveal:
+            let rawPaths = item.paths?.isEmpty == false
+                ? (item.paths ?? [])
+                : item.resolvedPaths
+            let resolved = rawPaths.map { resolve($0, cwd: cwd) }.filter { !$0.isEmpty }
+            guard !resolved.isEmpty else { throw ApplyError.invalidPaths }
+            try AIActionNavigationBridge.reveal(paths: resolved)
+        case .shell, .open, .archive, .extract, .unknown:
             throw ApplyError.unsupported
         }
+    }
+
+    private static func performCopy(_ item: AIFileActionSuggestion, cwd: String) throws {
+        let fm = FileManager.default
+        let from = resolve(item.from ?? item.path, cwd: cwd)
+        let to = resolve(item.to, cwd: cwd)
+        guard !from.isEmpty, !to.isEmpty else { throw ApplyError.invalidPaths }
+        let source = URL(fileURLWithPath: from)
+        var dest = URL(fileURLWithPath: to)
+        var isDir: ObjCBool = false
+        if fm.fileExists(atPath: dest.path, isDirectory: &isDir), isDir.boolValue {
+            dest = dest.appendingPathComponent(source.lastPathComponent)
+        }
+        if fm.fileExists(atPath: dest.path) {
+            throw ApplyError.targetExists(dest.lastPathComponent)
+        }
+        let parent = dest.deletingLastPathComponent()
+        if !fm.fileExists(atPath: parent.path) {
+            try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        }
+        try fm.copyItem(at: source, to: dest)
+    }
+
+    private static func performDuplicate(_ item: AIFileActionSuggestion, cwd: String) throws {
+        let fm = FileManager.default
+        let path = resolve(item.path ?? item.from, cwd: cwd)
+        guard !path.isEmpty else { throw ApplyError.invalidPaths }
+        let source = URL(fileURLWithPath: path)
+        guard fm.fileExists(atPath: path) else { throw ApplyError.invalidPaths }
+        let dest = uniqueDuplicateURL(for: source)
+        try fm.copyItem(at: source, to: dest)
+    }
+
+    private static func uniqueDuplicateURL(for source: URL) -> URL {
+        let directory = source.deletingLastPathComponent()
+        let name = source.lastPathComponent
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        let copyBase = "\(base) copy"
+        let firstName = ext.isEmpty ? copyBase : "\(copyBase).\(ext)"
+        var candidate = directory.appendingPathComponent(firstName)
+        if !FileManager.default.fileExists(atPath: candidate.path) {
+            return candidate
+        }
+        var counter = 2
+        while true {
+            let numbered = ext.isEmpty ? "\(copyBase) \(counter)" : "\(copyBase) \(counter).\(ext)"
+            candidate = directory.appendingPathComponent(numbered)
+            if !FileManager.default.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+            counter += 1
+        }
+    }
+
+    private static func performTag(
+        _ item: AIFileActionSuggestion,
+        cwd: String,
+        merging: Bool
+    ) throws {
+        let path = resolve(item.path ?? item.from, cwd: cwd)
+        guard !path.isEmpty else { throw ApplyError.invalidPaths }
+        let url = URL(fileURLWithPath: path)
+        guard FileManager.default.fileExists(atPath: path) else { throw ApplyError.invalidPaths }
+
+        let incoming = (item.tags ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        let existing = (try? url.resourceValues(forKeys: [.tagNamesKey]).tagNames) ?? []
+
+        let next: [String]
+        if merging {
+            guard !incoming.isEmpty else { throw ApplyError.invalidPaths }
+            var seen = Set(existing.map { $0.lowercased() })
+            var merged = existing
+            for tag in incoming where !seen.contains(tag.lowercased()) {
+                merged.append(tag)
+                seen.insert(tag.lowercased())
+            }
+            next = merged
+        } else if incoming.isEmpty {
+            next = []
+        } else {
+            let remove = Set(incoming.map { $0.lowercased() })
+            next = existing.filter { !remove.contains($0.lowercased()) }
+        }
+
+        do {
+            try FinderMetadataWriter.setTags(for: url, tags: next)
+        } catch {
+            throw ApplyError.tagFailed(error.localizedDescription)
+        }
+    }
+
+    private static func runArchiveCompress(
+        _ item: AIFileActionSuggestion,
+        cwd: String
+    ) async throws -> String {
+        let rawPaths = item.paths?.isEmpty == false
+            ? (item.paths ?? [])
+            : item.resolvedPaths
+        let resolved = rawPaths.map { resolve($0, cwd: cwd) }.filter { !$0.isEmpty }
+        guard !resolved.isEmpty else { throw ApplyError.invalidPaths }
+
+        let items = FileItem.resolveSelection(ids: Set(resolved), from: [])
+        guard !items.isEmpty else { throw ApplyError.invalidPaths }
+
+        let workingDirectory = URL(fileURLWithPath: cwd.isEmpty ? items[0].url.deletingLastPathComponent().path : cwd)
+        let destination: URL
+        if let to = item.to?.trimmingCharacters(in: .whitespacesAndNewlines), !to.isEmpty {
+            let destPath = resolve(to, cwd: cwd)
+            destination = URL(fileURLWithPath: destPath)
+            if FileManager.default.fileExists(atPath: destination.path) {
+                throw ApplyError.targetExists(destination.lastPathComponent)
+            }
+        } else {
+            destination = ArchiveOperations.uniqueArchiveDestination(for: items, in: workingDirectory)
+        }
+
+        let resultURL: URL = try await withCheckedThrowingContinuation { continuation in
+            Task { @MainActor in
+                ArchiveOperations.compress(
+                    items: items,
+                    to: destination,
+                    workingDirectory: workingDirectory
+                ) { result in
+                    continuation.resume(with: result)
+                }
+            }
+        }
+        return "[MeoFind archive]\n\(resultURL.path)\nstatus: ok"
+    }
+
+    private static func runArchiveExtract(
+        _ item: AIFileActionSuggestion,
+        cwd: String
+    ) async throws -> String {
+        let archivePath = resolve(item.path ?? item.from, cwd: cwd)
+        guard !archivePath.isEmpty else { throw ApplyError.invalidPaths }
+        let archives = FileItem.resolveSelection(ids: [archivePath], from: [])
+        guard let archive = archives.first, ArchiveOperations.isArchive(archive) else {
+            throw ApplyError.invalidPaths
+        }
+
+        let mode: ArchiveExtractMode
+        if let to = item.to?.trimmingCharacters(in: .whitespacesAndNewlines), !to.isEmpty {
+            mode = .destination(URL(fileURLWithPath: resolve(to, cwd: cwd)))
+        } else {
+            mode = .here
+        }
+
+        let urls: [URL] = try await withCheckedThrowingContinuation { continuation in
+            Task { @MainActor in
+                ArchiveOperations.extract(
+                    archives: [archive],
+                    mode: mode,
+                    navigateIntoResult: false
+                ) { result in
+                    continuation.resume(with: result)
+                }
+            }
+        }
+        let detail = urls.map(\.path).joined(separator: "\n")
+        return "[MeoFind extract]\n\(detail)\nstatus: ok"
     }
 
     private static func runShellAndWait(command: String, cwd: String) async throws -> String {
@@ -460,6 +667,8 @@ enum AIActionApplier {
         case openFailedDetail(String)
         case openTimedOut
         case shellFailed(String)
+        case targetExists(String)
+        case tagFailed(String)
 
         var errorDescription: String? {
             switch self {
@@ -471,6 +680,10 @@ enum AIActionApplier {
             case .openTimedOut: return L10n.AI.Actions.openTimedOut
             case .shellFailed(let detail):
                 return detail.isEmpty ? L10n.AI.Actions.shellFailed : detail
+            case .targetExists(let name):
+                return L10n.AI.Actions.targetExists(name)
+            case .tagFailed(let message):
+                return message.isEmpty ? L10n.AI.Actions.tagFailed : message
             }
         }
     }

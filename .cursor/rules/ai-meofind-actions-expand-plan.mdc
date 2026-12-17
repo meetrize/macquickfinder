@@ -1,0 +1,30 @@
+---
+description: 扩展 meofind-actions 通用文件管理；实现 MFA-01~MFA-12 时必须遵循
+alwaysApply: false
+---
+
+# 扩展 meofind-actions — Cursor 开发计划规则
+
+当用户或任务涉及 **meofind-actions 扩展**、**本机操作 Catalog**、**MFA-0x**、或 `ai-meofind-actions-expand` 时，按本规则执行。
+
+## 权威文档
+
+| 文档 | 用途 |
+|------|------|
+| [docs/ai-meofind-actions-expand-plan.md](../../docs/ai-meofind-actions-expand-plan.md) | Issue、验收、顺序 |
+| [docs/ai-assistant-plan.md](../../docs/ai-assistant-plan.md) | P7 总表入口 |
+
+## 自动推进
+
+1. 打开 plan，找第一个未勾选的 MFA Issue，按序实现，勿跳步。  
+2. `swift build` + 相关 `swift test`。  
+3. 勾选 plan；用户未要求不提交。  
+4. 继续下一 Issue，直到 MFA-12 或阻塞。  
+
+## 硬约束
+
+- 新 op 必须写入 `AIActionCatalog`（单一真相），并同步 Parser / Applier / opLabel / isDestructive。  
+- `delete` 保持废纸篓语义；`trash` 为推荐名。  
+- 设置页只读目录，不做逐 op 开关；勿称为 MCP。  
+- 新 UI 文案走 i18n 规则（xcstrings → compile → L10n → L10nTests）。  
+- 优先复用 `FileManager` / `FinderMetadataWriter` / `ArchiveOperations` / 现有外部导航，勿另起平行管道。

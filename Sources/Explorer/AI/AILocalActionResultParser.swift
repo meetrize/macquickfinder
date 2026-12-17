@@ -44,6 +44,8 @@ enum AILocalActionResultParser {
     struct Parsed: Equatable, Sendable {
         var blocks: [Block]
         var needsAIIntervention: Bool
+        /// 成功且含观察类输出（shell stdout / open pageText），适合再打一轮友好解读。
+        var needsObservationSynthesis: Bool
         var attentionReasons: [String]
     }
 
@@ -106,12 +108,39 @@ enum AILocalActionResultParser {
         }()
         let needsIntervention = statusNeedsHelp
             || blocks.contains { $0.outcome == .failed || $0.outcome == .needsAttention || $0.outcome == .skipped }
+        let needsSynthesis = !needsIntervention
+            && blocks.contains(where: hasObservationalPayload)
 
         return Parsed(
             blocks: blocks,
             needsAIIntervention: needsIntervention,
+            needsObservationSynthesis: needsSynthesis,
             attentionReasons: attentionReasons
         )
+    }
+
+    /// shell 有实质 stdout，或 open 有页面正文 → 值得让模型提炼答案。
+    static func hasObservationalPayload(_ block: Block) -> Bool {
+        switch block.kind {
+        case .shell:
+            guard block.outcome == .ok, !block.stillRunning else { return false }
+            if let range = block.raw.range(of: "--- output ---") {
+                let after = block.raw[range.upperBound...]
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                return after.count >= 8
+            }
+            let trimmed = block.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 8 else { return false }
+            // 排除仅含命令/exit 元数据、无真实输出的块
+            if trimmed.hasPrefix("$ "), !trimmed.contains("\n") { return false }
+            return true
+        case .open:
+            guard block.outcome == .ok else { return false }
+            let page = (block.pageText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return page.count >= 8
+        case .write, .other:
+            return false
+        }
     }
 
     // MARK: - Split

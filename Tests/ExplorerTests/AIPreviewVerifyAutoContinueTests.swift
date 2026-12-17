@@ -50,7 +50,7 @@ final class AIPreviewVerifyAutoContinueTests: XCTestCase {
         XCTAssertTrue(chat.didExhaustPreviewVerifyAutoRounds)
     }
 
-    func testSuccessResetsAutoVerifyRounds() async {
+    func testMutateSuccessResetsAutoVerifyRounds() async {
         let chat = AIChatController.shared
         chat.newSession()
         chat.resetPreviewVerifyAutoRounds()
@@ -84,6 +84,32 @@ final class AIPreviewVerifyAutoContinueTests: XCTestCase {
         )
 
         XCTAssertEqual(chat.previewVerifyAutoRound, 0)
+        XCTAssertFalse(chat.didExhaustPreviewVerifyAutoRounds)
+    }
+
+    func testObservationalShellSuccessAutoSynthesizeIncrementsRound() async {
+        let chat = AIChatController.shared
+        chat.newSession()
+        chat.resetPreviewVerifyAutoRounds()
+        chat.stopStreaming()
+
+        chat.appendActionResultSummary(
+            """
+            [MeoFind shell]
+            $ df -h /
+            exit: 0
+            --- output ---
+            Filesystem Size Used Avail Capacity Mounted on
+            /dev/disk3s1s1 228Gi 13Gi 107Gi 11% /
+            """,
+            relatedAssistantMessageID: nil,
+            status: .ok,
+            allowAutoVerifyContinue: true
+        )
+        try? await Task.sleep(nanoseconds: 80_000_000)
+        chat.stopStreaming()
+
+        XCTAssertEqual(chat.previewVerifyAutoRound, 1)
         XCTAssertFalse(chat.didExhaustPreviewVerifyAutoRounds)
     }
 }

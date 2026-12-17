@@ -347,7 +347,9 @@ struct AIPanelView: View {
                     } else {
                         ForEach(chat.activeMessages) { message in
                             Group {
-                                if message.role == .localAction {
+                                if message.hiddenFromUI == true {
+                                    EmptyView()
+                                } else if message.role == .localAction {
                                     // 已挂到对应助手气泡下则跳过；无关联则降级为独立「本机」泡。
                                     if shouldRenderOrphanLocalAction(message) {
                                         orphanLocalActionBubble(message)

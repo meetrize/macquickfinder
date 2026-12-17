@@ -38,6 +38,7 @@ struct AISettingsTab: View {
                 defaultsSection
                 chatModeSettingsSection
                 actionApprovalSection
+                localActionsSection
                 usageSection
                 toolsSection
             }
@@ -444,6 +445,44 @@ struct AISettingsTab: View {
             Text(L10n.Settings.AI.actionApprovalSection)
         } footer: {
             Text(L10n.Settings.AI.requireActionApprovalFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var localActionsSection: some View {
+        Section {
+            ForEach(AIActionCatalog.entries) { entry in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(entry.op.rawValue)
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        if entry.isDestructive {
+                            Text(L10n.Settings.AI.localActionsDestructive)
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(Color.orange.opacity(0.15))
+                                )
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    Text(AIActionCatalog.summary(for: entry.op))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(L10n.Settings.AI.localActionsFields(entry.fields))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.vertical, 2)
+            }
+        } header: {
+            Text(L10n.Settings.AI.localActionsSection)
+        } footer: {
+            Text(L10n.Settings.AI.localActionsFooter)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

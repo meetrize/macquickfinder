@@ -93,6 +93,54 @@ struct AIActionParserTests {
         #expect(actions[1].op == .open)
         #expect(actions[1].openTarget == "http://localhost:8765/")
     }
+
+    @Test func parsesExpandedFileManagementOpsAndAliases() {
+        let markdown = """
+        ```meofind-actions
+        [
+          {"op":"copy","from":"a.txt","to":"b/a.txt"},
+          {"op":"duplicate","path":"a.txt"},
+          {"op":"trash","path":"old.txt"},
+          {"op":"tag","path":"doc.pdf","tags":["合同","重要"]},
+          {"op":"untag","path":"doc.pdf","tags":["临时"]},
+          {"op":"compress","paths":["a.txt","b.txt"],"to":"bundle.zip"},
+          {"op":"unzip","path":"bundle.zip","to":"out"},
+          {"op":"cd","path":"/tmp/demo"},
+          {"op":"select","paths":["/tmp/demo/a.txt","/tmp/demo/b.txt"]},
+          {"op":"reveal_in_finder","path":"/tmp/demo/a.txt"}
+        ]
+        ```
+        """
+        let actions = AIActionParser.parseSuggestions(from: markdown)
+        #expect(actions.count == 10)
+        #expect(actions[0].op == .copy)
+        #expect(actions[1].op == .duplicate)
+        #expect(actions[2].op == .trash)
+        #expect(actions[3].op == .tag)
+        #expect(actions[3].tags == ["合同", "重要"])
+        #expect(actions[4].op == .untag)
+        #expect(actions[5].op == .archive)
+        #expect(actions[5].paths == ["a.txt", "b.txt"])
+        #expect(actions[5].to == "bundle.zip")
+        #expect(actions[6].op == .extract)
+        #expect(actions[7].op == .navigate)
+        #expect(actions[8].op == .select)
+        #expect(actions[8].paths?.count == 2)
+        #expect(actions[9].op == .reveal)
+    }
+}
+
+struct AIActionCatalogTests {
+    @Test func coversAllSupportedOps() {
+        let catalogOps = Set(AIActionCatalog.entries.map(\.op))
+        let supported = Set(AIFileActionSuggestion.Op.supportedCases)
+        #expect(catalogOps == supported)
+        for entry in AIActionCatalog.entries {
+            #expect(entry.isDestructive == AIFileActionSuggestion(op: entry.op).isDestructive)
+            #expect(!entry.fields.isEmpty)
+            #expect(!AIActionCatalog.summary(for: entry.op).hasPrefix("ai.actions.catalog."))
+        }
+    }
 }
 
 struct AIActionApplierWriteTests {
@@ -116,6 +164,65 @@ struct AIActionApplierWriteTests {
             encoding: .utf8
         )
         #expect(written == "print('hello')\n")
+    }
+
+    @MainActor
+    @Test func copiesAndDuplicatesUnderCwd() throws {
+        let fm = FileManager.default
+        let cwd = fm.temporaryDirectory
+            .appendingPathComponent("meofind-ai-copy-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: cwd, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: cwd) }
+
+        let source = cwd.appendingPathComponent("a.txt")
+        try "hello\n".write(to: source, atomically: true, encoding: .utf8)
+        try fm.createDirectory(at: cwd.appendingPathComponent("backup"), withIntermediateDirectories: true)
+
+        let copyResult = AIActionApplier.execute(
+            [AIFileActionSuggestion(op: .copy, from: "a.txt", to: "backup")],
+            cwd: cwd.path
+        )
+        #expect(copyResult.first?.status == .applied)
+        #expect(fm.fileExists(atPath: cwd.appendingPathComponent("backup/a.txt").path))
+
+        let dupResult = AIActionApplier.execute(
+            [AIFileActionSuggestion(op: .duplicate, path: "a.txt")],
+            cwd: cwd.path
+        )
+        #expect(dupResult.first?.status == .applied)
+        #expect(fm.fileExists(atPath: cwd.appendingPathComponent("a copy.txt").path))
+
+        let conflict = AIActionApplier.execute(
+            [AIFileActionSuggestion(op: .copy, from: "a.txt", to: "backup/a.txt")],
+            cwd: cwd.path
+        )
+        guard case .failed = conflict.first?.status else {
+            return #expect(Bool(false), "expected copy conflict failure")
+        }
+    }
+
+    @MainActor
+    @Test func mkdirThenTrash() throws {
+        let fm = FileManager.default
+        let cwd = fm.temporaryDirectory
+            .appendingPathComponent("meofind-ai-trash-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: cwd, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: cwd) }
+
+        let mkdir = AIActionApplier.execute(
+            [AIFileActionSuggestion(op: .mkdir, path: "nested/dir")],
+            cwd: cwd.path
+        )
+        #expect(mkdir.first?.status == .applied)
+
+        let file = cwd.appendingPathComponent("nested/dir/x.txt")
+        try "x".write(to: file, atomically: true, encoding: .utf8)
+        let trash = AIActionApplier.execute(
+            [AIFileActionSuggestion(op: .trash, path: "nested/dir/x.txt")],
+            cwd: cwd.path
+        )
+        #expect(trash.first?.status == .applied)
+        #expect(!fm.fileExists(atPath: file.path))
     }
 }
 

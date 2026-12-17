@@ -55,6 +55,8 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
     var relatedAssistantMessageID: UUID?
     /// `localAction`：整链结果状态。
     var localActionStatus: AILocalActionStatus?
+    /// 自动解读等系统跟进：仍进 wire，UI 列表跳过（旧会话缺省为 false）。
+    var hiddenFromUI: Bool?
 
     init(
         id: UUID = UUID(),
@@ -68,7 +70,8 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
         displayPrompt: String? = nil,
         contextMeta: AIMessageContextMeta? = nil,
         relatedAssistantMessageID: UUID? = nil,
-        localActionStatus: AILocalActionStatus? = nil
+        localActionStatus: AILocalActionStatus? = nil,
+        hiddenFromUI: Bool? = nil
     ) {
         self.id = id
         self.role = role
@@ -82,6 +85,7 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
         self.contextMeta = contextMeta
         self.relatedAssistantMessageID = relatedAssistantMessageID
         self.localActionStatus = localActionStatus
+        self.hiddenFromUI = hiddenFromUI
     }
 
     /// 构建发给模型的请求消息：`localAction` 映射为 user 文本（多数 API 不认自定义 role）。
@@ -187,8 +191,10 @@ struct AIChatSession: Codable, Identifiable, Equatable, Sendable {
         if !trimmed.isEmpty, !Self.looksLikeRawContextTitle(trimmed) {
             return trimmed
         }
-        // 忽略本机执行回执，避免标题变成「[MeoFind 动作结果]…」
-        if let firstUser = messages.first(where: { $0.role == .user }) {
+        // 忽略本机执行回执与隐藏跟进泡，避免标题变成「[MeoFind 动作结果]…」
+        if let firstUser = messages.first(where: {
+            $0.role == .user && $0.hiddenFromUI != true
+        }) {
             let auto = Self.makeAutoTitle(from: firstUser)
             return auto.isEmpty ? L10n.AI.Chat.newSession : auto
         }
