@@ -9,11 +9,48 @@ struct AIChatServiceTests {
         #expect(AIOpenAIStreamParser.contentDelta(fromSSEData: "[DONE]") == nil)
     }
 
+    @Test func openAIStreamParserReadsReasoningContent() {
+        let payload = #"{"choices":[{"delta":{"reasoning_content":"先分析需求"}}]}"#
+        let delta = AIOpenAIStreamParser.delta(fromSSEData: payload)
+        #expect(delta?.reasoning == "先分析需求")
+        #expect(delta?.content.isEmpty == true)
+    }
+
     @Test func anthropicStreamParserReadsTextDelta() {
         let payload = #"{"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}"#
         #expect(AIAnthropicStreamParser.textDelta(fromSSEData: payload) == "Hi")
         let other = #"{"type":"message_start"}"#
         #expect(AIAnthropicStreamParser.textDelta(fromSSEData: other) == nil)
+    }
+
+    @Test func anthropicStreamParserReadsThinkingDelta() {
+        let payload = #"{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"hmm"}}"#
+        let delta = AIAnthropicStreamParser.delta(fromSSEData: payload)
+        #expect(delta?.reasoning == "hmm")
+        #expect(delta?.content.isEmpty == true)
+    }
+}
+
+struct AIThinkingExtractorTests {
+    @Test func splitsClosedThinkFence() {
+        let split = AIThinkingExtractor.split("<think>plan</think>\n答案")
+        #expect(split.hasThinkingFence)
+        #expect(split.thinking == "plan")
+        #expect(split.answer == "答案")
+    }
+
+    @Test func openFenceTreatsRemainderAsThinking() {
+        let split = AIThinkingExtractor.split("<think>还在想")
+        #expect(split.hasThinkingFence)
+        #expect(split.thinking == "还在想")
+        #expect(split.answer.isEmpty)
+    }
+
+    @Test func capsPreviewToTail() {
+        let long = String(repeating: "a", count: 3_000)
+        let capped = AIThinkingExtractor.clippedTail(long)
+        #expect(capped.count == AIThinkingExtractor.maxPreviewCharacters)
+        #expect(capped.hasSuffix("aaa"))
     }
 }
 

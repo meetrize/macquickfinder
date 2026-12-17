@@ -20,6 +20,10 @@ final class AIChatController: ObservableObject {
     /// 短暂提示（如自动切换模式），由 UI 以消息框展示并自动消失。
     @Published private(set) var toastMessage: String?
     @Published private(set) var streamingAssistantID: UUID?
+    /// 当前流式回复的思考预览（有长度上限，不落盘；结束后清空）。
+    @Published private(set) var streamingReasoningPreview: String = ""
+    /// 本次流式开始时间（用于「思考中」等待态计时）。
+    @Published private(set) var streamStartedAt: Date?
     private var toastDismissTask: Task<Void, Never>?
     @Published var chatMode: AIChatMode {
         didSet {
@@ -171,6 +175,24 @@ final class AIChatController: ObservableObject {
         streamTask = nil
         isStreaming = false
         streamingAssistantID = nil
+        clearStreamingPreviewState()
+    }
+
+    private func clearStreamingPreviewState() {
+        streamingReasoningPreview = ""
+        streamStartedAt = nil
+    }
+
+    private func appendReasoningPreview(_ chunk: String) {
+        guard !chunk.isEmpty else { return }
+        streamingReasoningPreview = AIThinkingExtractor.cappedPreview(
+            existing: streamingReasoningPreview,
+            appending: chunk
+        )
+    }
+
+    private func replaceReasoningPreview(_ text: String) {
+        streamingReasoningPreview = AIThinkingExtractor.clippedTail(text)
     }
 
     func setChatMode(_ mode: AIChatMode) {
@@ -432,6 +454,8 @@ final class AIChatController: ObservableObject {
         )
         sessions.appendMessage(assistantMessage, to: sessionID)
         streamingAssistantID = assistantID
+        streamingReasoningPreview = ""
+        streamStartedAt = Date()
         isStreaming = true
 
         var history = (sessions.session(id: sessionID)?.messages ?? [])
@@ -444,6 +468,7 @@ final class AIChatController: ObservableObject {
         streamTask = Task { [weak self] in
             guard let self else { return }
             var assembled = ""
+            var lastPublishedContentCount = 0
             do {
                 try await AIChatService.streamCompletion(
                     provider: provider,
@@ -452,18 +477,40 @@ final class AIChatController: ObservableObject {
                     messages: history
                 ) { delta in
                     Task { @MainActor in
-                        assembled += delta
-                        let shouldPersist = assembled.count < 32 || assembled.count % 80 == 0
+                        if !delta.reasoning.isEmpty {
+                            self.appendReasoningPreview(delta.reasoning)
+                        }
+                        if !delta.content.isEmpty {
+                            assembled += delta.content
+                        }
+                        guard !delta.content.isEmpty || assembled.isEmpty else { return }
+
+                        let split = AIThinkingExtractor.split(assembled)
+                        if split.hasThinkingFence, !split.thinking.isEmpty {
+                            self.replaceReasoningPreview(split.thinking)
+                        }
+                        let displayContent = split.hasThinkingFence ? split.answer : assembled
+                        guard !displayContent.isEmpty else { return }
+
+                        // 正文更新节流，降低列表刷新频率；思考预览走独立 @Published（有长度上限）。
+                        let grew = displayContent.count - lastPublishedContentCount
+                        let shouldPublish = displayContent.count < 48 || grew >= 20
+                        guard shouldPublish else { return }
+                        lastPublishedContentCount = displayContent.count
+
+                        let shouldPersist = displayContent.count < 32 || displayContent.count % 80 == 0
                         self.sessions.updateMessage(
                             id: assistantID,
                             in: sessionID,
-                            content: assembled,
+                            content: displayContent,
                             persistToDisk: shouldPersist
                         )
                     }
                 }
                 await MainActor.run {
-                    if assembled.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let finalSplit = AIThinkingExtractor.split(assembled)
+                    let finalContent = finalSplit.hasThinkingFence ? finalSplit.answer : assembled
+                    if finalContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         self.sessions.updateMessage(
                             id: assistantID,
                             in: sessionID,
@@ -473,7 +520,7 @@ final class AIChatController: ObservableObject {
                         self.sessions.updateMessage(
                             id: assistantID,
                             in: sessionID,
-                            content: assembled,
+                            content: finalContent,
                             persistToDisk: true
                         )
                     }
@@ -482,28 +529,50 @@ final class AIChatController: ObservableObject {
                         providerName: provider.displayName,
                         modelID: model.modelID,
                         promptChars: promptChars,
-                        completionChars: assembled.count
+                        completionChars: finalContent.count
                     )
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
+                    self.clearStreamingPreviewState()
                 }
             } catch is CancellationError {
                 await MainActor.run {
+                    let finalSplit = AIThinkingExtractor.split(assembled)
+                    let finalContent = finalSplit.hasThinkingFence ? finalSplit.answer : assembled
+                    if !finalContent.isEmpty {
+                        self.sessions.updateMessage(
+                            id: assistantID,
+                            in: sessionID,
+                            content: finalContent,
+                            persistToDisk: true
+                        )
+                    }
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
+                    self.clearStreamingPreviewState()
                 }
             } catch {
                 await MainActor.run {
                     let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-                    if assembled.isEmpty {
+                    let finalSplit = AIThinkingExtractor.split(assembled)
+                    let finalContent = finalSplit.hasThinkingFence ? finalSplit.answer : assembled
+                    if finalContent.isEmpty {
                         self.sessions.updateMessage(id: assistantID, in: sessionID, content: message)
+                    } else {
+                        self.sessions.updateMessage(
+                            id: assistantID,
+                            in: sessionID,
+                            content: finalContent,
+                            persistToDisk: true
+                        )
                     }
                     self.errorMessage = message
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
+                    self.clearStreamingPreviewState()
                 }
             }
         }

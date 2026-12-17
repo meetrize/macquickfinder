@@ -95,18 +95,21 @@ enum AICLIRequestHandler {
                 messages: history
             ) { delta in
                 let snapshot = buffer.append(delta)
-                onDelta(delta)
+                if !delta.content.isEmpty {
+                    onDelta(delta.content)
+                }
                 Task { @MainActor in
-                    let shouldPersist = snapshot.count < 32 || snapshot.count % 80 == 0
+                    let display = AIThinkingExtractor.answerOnly(snapshot)
+                    let shouldPersist = display.count < 32 || display.count % 80 == 0
                     sessions.updateMessage(
                         id: assistantID,
                         in: session.id,
-                        content: snapshot,
+                        content: display,
                         persistToDisk: shouldPersist
                     )
                 }
             }
-            var finalText = buffer.snapshot()
+            var finalText = AIThinkingExtractor.answerOnly(buffer.snapshot())
             if finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 finalText = L10n.AI.Chat.errorEmptyResponse
             }
@@ -156,10 +159,13 @@ private final class StreamTextBuffer: @unchecked Sendable {
     private let lock = NSLock()
     private var text = ""
 
-    func append(_ delta: String) -> String {
+    func append(_ delta: AIStreamDelta) -> String {
         lock.lock()
         defer { lock.unlock() }
-        text += delta
+        // CLI 回传以正文为主；思考过程不写入会话落盘。
+        if !delta.content.isEmpty {
+            text += delta.content
+        }
         return text
     }
 

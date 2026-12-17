@@ -106,6 +106,10 @@
 "ai.chat.send" = "发送";
 "ai.chat.send_context" = "发送上下文";
 "ai.chat.stop" = "停止";
+"ai.chat.thinking_done" = "思考过程";
+"ai.chat.thinking_elapsed %lld" = "%lld 秒";
+"ai.chat.thinking_live" = "思考过程";
+"ai.chat.thinking_waiting" = "正在思考…";
 "ai.chat.workspace_context %@ %@" = "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件。当用户要求创建或改文件时，请输出 ```meofind-actions``` JSON 代码块。支持 op：rename、move、mkdir、delete、write。写文件示例：{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}。路径可为绝对路径或相对 cwd。不要声称无法访问磁盘——用户确认后由 MeoFind 执行。";
 "ai.chat.workspace_no_selection" = "（无）";
 "ai.compare.menu" = "AI 对比差异";

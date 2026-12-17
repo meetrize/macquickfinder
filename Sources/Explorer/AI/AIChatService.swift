@@ -32,12 +32,13 @@ enum AIChatServiceError: Error, LocalizedError, Equatable {
 
 enum AIChatService {
     /// 流式补全；`onDelta` 可能在后台线程调用，调用方需自行切主线程更新 UI。
+    /// 增量可能含 `content` 与/或 `reasoning`（推理模型思考过程）。
     static func streamCompletion(
         provider: AIProviderConfig,
         model: AIModelConfig,
         apiKey: String?,
         messages: [AIChatRequestMessage],
-        onDelta: @escaping @Sendable (String) -> Void
+        onDelta: @escaping @Sendable (AIStreamDelta) -> Void
     ) async throws {
         if provider.kind.requiresAPIKey {
             let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -78,7 +79,7 @@ enum AIChatService {
         model: AIModelConfig,
         apiKey: String?,
         messages: [AIChatRequestMessage],
-        onDelta: @escaping @Sendable (String) -> Void
+        onDelta: @escaping @Sendable (AIStreamDelta) -> Void
     ) async throws {
         let base = trimmedBase(provider.baseURL)
         guard let url = URL(string: base + "/chat/completions") else {
@@ -101,8 +102,8 @@ enum AIChatService {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         try await streamSSE(request: request) { event in
-            if let content = AIOpenAIStreamParser.contentDelta(fromSSEData: event), !content.isEmpty {
-                onDelta(content)
+            if let delta = AIOpenAIStreamParser.delta(fromSSEData: event), !delta.isEmpty {
+                onDelta(delta)
             }
         }
     }
@@ -114,7 +115,7 @@ enum AIChatService {
         model: AIModelConfig,
         apiKey: String,
         messages: [AIChatRequestMessage],
-        onDelta: @escaping @Sendable (String) -> Void
+        onDelta: @escaping @Sendable (AIStreamDelta) -> Void
     ) async throws {
         let base = trimmedBase(provider.baseURL)
         guard let url = URL(string: base + "/v1/messages") else {
@@ -154,8 +155,8 @@ enum AIChatService {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         try await streamSSE(request: request) { event in
-            if let text = AIAnthropicStreamParser.textDelta(fromSSEData: event), !text.isEmpty {
-                onDelta(text)
+            if let delta = AIAnthropicStreamParser.delta(fromSSEData: event), !delta.isEmpty {
+                onDelta(delta)
             }
         }
     }
@@ -166,7 +167,7 @@ enum AIChatService {
         provider: AIProviderConfig,
         model: AIModelConfig,
         messages: [AIChatRequestMessage],
-        onDelta: @escaping @Sendable (String) -> Void
+        onDelta: @escaping @Sendable (AIStreamDelta) -> Void
     ) async throws {
         let base = trimmedBase(provider.baseURL)
         guard let url = URL(string: base + "/api/chat") else {
@@ -194,10 +195,19 @@ enum AIChatService {
                   let data = line.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             else { return }
-            if let message = json["message"] as? [String: Any],
-               let content = message["content"] as? String,
-               !content.isEmpty {
-                onDelta(content)
+            var delta = AIStreamDelta()
+            if let message = json["message"] as? [String: Any] {
+                if let content = message["content"] as? String {
+                    delta.content = content
+                }
+                if let thinking = message["thinking"] as? String {
+                    delta.reasoning = thinking
+                } else if let reasoning = message["reasoning"] as? String {
+                    delta.reasoning = reasoning
+                }
+            }
+            if !delta.isEmpty {
+                onDelta(delta)
             }
         }
     }
@@ -314,7 +324,7 @@ enum AIStreamByteLineReader {
 }
 
 enum AIOpenAIStreamParser {
-    static func contentDelta(fromSSEData payload: String) -> String? {
+    static func delta(fromSSEData payload: String) -> AIStreamDelta? {
         guard payload != "[DONE]",
               let data = payload.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -322,27 +332,57 @@ enum AIOpenAIStreamParser {
               let first = choices.first
         else { return nil }
 
-        if let delta = first["delta"] as? [String: Any],
-           let content = delta["content"] as? String {
-            return content
+        var result = AIStreamDelta()
+        if let delta = first["delta"] as? [String: Any] {
+            if let content = delta["content"] as? String {
+                result.content = content
+            }
+            if let reasoning = delta["reasoning_content"] as? String {
+                result.reasoning = reasoning
+            } else if let reasoning = delta["reasoning"] as? String {
+                result.reasoning = reasoning
+            }
+        } else if let message = first["message"] as? [String: Any] {
+            if let content = message["content"] as? String {
+                result.content = content
+            }
+            if let reasoning = message["reasoning_content"] as? String {
+                result.reasoning = reasoning
+            } else if let reasoning = message["reasoning"] as? String {
+                result.reasoning = reasoning
+            }
         }
-        if let message = first["message"] as? [String: Any],
-           let content = message["content"] as? String {
-            return content
-        }
-        return nil
+        return result.isEmpty ? nil : result
+    }
+
+    /// 兼容旧测试：仅取正文增量。
+    static func contentDelta(fromSSEData payload: String) -> String? {
+        let content = delta(fromSSEData: payload)?.content ?? ""
+        return content.isEmpty ? nil : content
     }
 }
 
 enum AIAnthropicStreamParser {
-    static func textDelta(fromSSEData payload: String) -> String? {
+    static func delta(fromSSEData payload: String) -> AIStreamDelta? {
         guard let data = payload.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = json["type"] as? String,
               type == "content_block_delta",
-              let delta = json["delta"] as? [String: Any],
-              let text = delta["text"] as? String
+              let delta = json["delta"] as? [String: Any]
         else { return nil }
-        return text
+
+        var result = AIStreamDelta()
+        if let text = delta["text"] as? String {
+            result.content = text
+        }
+        if let thinking = delta["thinking"] as? String {
+            result.reasoning = thinking
+        }
+        return result.isEmpty ? nil : result
+    }
+
+    static func textDelta(fromSSEData payload: String) -> String? {
+        let content = delta(fromSSEData: payload)?.content ?? ""
+        return content.isEmpty ? nil : content
     }
 }

@@ -805,6 +805,21 @@ enum L10n {
             static var inputPlaceholder: String { ModuleLocalization.localized("ai.chat.input_placeholder", bundle: .module) }
             static var inputHint: String { ModuleLocalization.localized("ai.chat.input_hint", bundle: .module) }
             static var emptyHint: String { ModuleLocalization.localized("ai.chat.empty_hint", bundle: .module) }
+            static var thinkingWaiting: String {
+                ModuleLocalization.localized("ai.chat.thinking_waiting", bundle: .module)
+            }
+            static var thinkingLive: String {
+                ModuleLocalization.localized("ai.chat.thinking_live", bundle: .module)
+            }
+            static var thinkingDone: String {
+                ModuleLocalization.localized("ai.chat.thinking_done", bundle: .module)
+            }
+            static func thinkingElapsed(_ seconds: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.thinking_elapsed %lld", bundle: .module),
+                    Int64(seconds)
+                )
+            }
             static var roleUser: String { ModuleLocalization.localized("ai.chat.role_user", bundle: .module) }
             static var roleAssistant: String { ModuleLocalization.localized("ai.chat.role_assistant", bundle: .module) }
             static var copyRaw: String { ModuleLocalization.localized("ai.chat.copy_raw", bundle: .module) }

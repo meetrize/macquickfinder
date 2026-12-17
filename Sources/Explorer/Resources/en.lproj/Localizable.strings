@@ -106,6 +106,10 @@
 "ai.chat.send" = "Send";
 "ai.chat.send_context" = "Sent context";
 "ai.chat.stop" = "Stop";
+"ai.chat.thinking_done" = "Thought process";
+"ai.chat.thinking_elapsed %lld" = "%llds";
+"ai.chat.thinking_live" = "Thinking";
+"ai.chat.thinking_waiting" = "Thinking…";
 "ai.chat.workspace_context %@ %@" = "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files in this cwd via MeoFind. When the user asks to create or change files, include a fenced ```meofind-actions``` JSON block. Supported ops: rename, move, mkdir, delete, write. For write use {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}. Paths may be absolute or relative to cwd. Do not say you cannot access the disk — the user will confirm and MeoFind will apply the actions.";
 "ai.chat.workspace_no_selection" = "(none)";
 "ai.compare.menu" = "AI Compare Diff";

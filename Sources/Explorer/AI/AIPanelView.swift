@@ -444,11 +444,11 @@ struct AIPanelView: View {
                         if message.showsInjectedContextDisclosure {
                             userInjectedContextDisclosure(message)
                         }
-                    } else if message.content.isEmpty, isStreamingAssistant {
-                        ProgressView()
-                            .controlSize(.small)
                     } else {
-                        AIMarkdownView(markdown: message.content)
+                        assistantMessageBody(
+                            message: message,
+                            isStreamingAssistant: isStreamingAssistant
+                        )
                     }
                 }
 
@@ -481,6 +481,38 @@ struct AIPanelView: View {
                     .fill(isUser ? Color.accentColor.opacity(0.14) : Color(nsColor: .controlBackgroundColor))
             )
             if !isUser { Spacer(minLength: 24) }
+        }
+    }
+
+    @ViewBuilder
+    private func assistantMessageBody(
+        message: AIChatMessage,
+        isStreamingAssistant: Bool
+    ) -> some View {
+        let reasoning = isStreamingAssistant ? chat.streamingReasoningPreview : ""
+
+        VStack(alignment: .leading, spacing: 8) {
+            if !reasoning.isEmpty {
+                AIThinkingPreviewView(
+                    text: reasoning,
+                    isLive: isStreamingAssistant && message.content.isEmpty,
+                    startedAt: isStreamingAssistant ? chat.streamStartedAt : nil
+                )
+            }
+
+            if message.content.isEmpty {
+                if isStreamingAssistant, reasoning.isEmpty {
+                    AIStreamingWaitingView(startedAt: chat.streamStartedAt)
+                }
+            } else if isStreamingAssistant {
+                // 流式中用纯文本，避免每帧 Markdown 解析占 CPU/内存。
+                Text(message.content)
+                    .font(.system(size: 12))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                AIMarkdownView(markdown: message.content)
+            }
         }
     }
 
