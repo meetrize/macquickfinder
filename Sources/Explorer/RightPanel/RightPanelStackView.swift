@@ -151,21 +151,25 @@ struct RightPanelStackView: View {
                         .frame(maxWidth: .infinity)
                         .clipShape(Rectangle())
 
-                    if index < kinds.count - 1,
-                       shouldShowStackBoundary(upper: kinds[index], lower: kinds[index + 1]) {
+                    if index < kinds.count - 1 {
                         let upper = kinds[index]
                         let lower = kinds[index + 1]
-                        let upperHeight = heights[index]
-                        let regionHeight = upperHeight + dividerThickness + heights[index + 1]
-                        stackBoundaryDivider(
-                            upper: upper,
-                            lower: lower,
-                            upperHeight: upperHeight,
-                            regionHeight: regionHeight,
-                            effective: effective,
-                            totalHeight: totalHeight,
-                            boundaryIndex: index
-                        )
+                        // 任一侧折叠时仍保留细线，避免下方面板上缘「消失」。
+                        if canResizeStackBoundary(upper: upper, lower: lower) {
+                            let upperHeight = heights[index]
+                            let regionHeight = upperHeight + dividerThickness + heights[index + 1]
+                            stackBoundaryDivider(
+                                upper: upper,
+                                lower: lower,
+                                upperHeight: upperHeight,
+                                regionHeight: regionHeight,
+                                effective: effective,
+                                totalHeight: totalHeight,
+                                boundaryIndex: index
+                            )
+                        } else {
+                            stackStaticSeparator(height: dividerThickness)
+                        }
                     }
                 }
             }
@@ -352,18 +356,19 @@ struct RightPanelStackView: View {
     }
 
     private func stackDividerBudget(kinds: [PanelKind], dividerThickness: CGFloat) -> CGFloat {
-        guard kinds.count > 1 else { return 0 }
-        var count = 0
-        for index in 0..<(kinds.count - 1) {
-            if shouldShowStackBoundary(upper: kinds[index], lower: kinds[index + 1]) {
-                count += 1
-            }
-        }
-        return CGFloat(count) * dividerThickness
+        // 面板之间始终占一条分隔（可拖或静态细线），折叠后也不去掉上缘线。
+        CGFloat(max(0, kinds.count - 1)) * dividerThickness
     }
 
-    private func shouldShowStackBoundary(upper: PanelKind, lower: PanelKind) -> Bool {
+    private func canResizeStackBoundary(upper: PanelKind, lower: PanelKind) -> Bool {
         !isCollapsed(upper) && !isCollapsed(lower)
+    }
+
+    private func stackStaticSeparator(height: CGFloat) -> some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(height: height)
+            .frame(maxWidth: .infinity)
     }
 
     private func isCollapsed(_ kind: PanelKind) -> Bool {
@@ -522,7 +527,8 @@ struct RightPanelStackView: View {
                 }
             )
             .verticalResizeDividerChrome()
-        } else if isFixedStackKind(upper) || isFixedStackKind(lower) {
+        } else if (isFixedStackKind(upper) || isFixedStackKind(lower)),
+                  canResizeStackBoundary(upper: upper, lower: lower) {
             // 与 AI/Output 相邻：拖动调整固定段高度。
             let fixedKind = isFixedStackKind(lower) ? lower : upper
             let fixedIsLower = isFixedStackKind(lower)
@@ -560,9 +566,7 @@ struct RightPanelStackView: View {
             )
             .verticalResizeDividerChrome()
         } else {
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor))
-                .frame(height: dividerThickness)
+            stackStaticSeparator(height: dividerThickness)
         }
     }
 
