@@ -23,14 +23,22 @@ struct AIPanelView: View {
     /// 递增后强制消息列表滚到最新。
     @State private var scrollBottomTrigger: UInt = 0
 
+    /// 右侧堆叠：顶栏与 Preview/Snippets 同高，会话按钮并入标题栏。
+    private var isStackChrome: Bool { chromeDensity == .full }
+
     var body: some View {
         VStack(spacing: 0) {
-            if chromeDensity.showsKindTitle || chromeDensity.showsCollapseAndClose {
-                topBar
+            if isStackChrome {
+                stackTopBar
+                Divider()
+            } else {
+                if chromeDensity.showsKindTitle || chromeDensity.showsCollapseAndClose {
+                    embeddedTopBar
+                    Divider()
+                }
+                sessionToolbar
                 Divider()
             }
-            sessionToolbar
-            Divider()
             messageList
             if let suggestion = chat.modeSuggestion {
                 modeSuggestionBanner(suggestion)
@@ -121,7 +129,72 @@ struct AIPanelView: View {
 
     // MARK: - Chrome
 
-    private var topBar: some View {
+    /// 堆叠：与 Preview/Snippets 同高的单行顶栏（会话操作并入）。
+    private var stackTopBar: some View {
+        HStack(spacing: RightPanelChromeMetrics.spacing) {
+            if chromeDensity.showsKindTitle {
+                Label(L10n.Dock.Panel.ai, systemImage: "sparkles")
+                    .font(.callout)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                    .labelStyle(.titleAndIcon)
+                    .layoutPriority(0)
+            }
+
+            sessionPickerButton(compact: true)
+                .layoutPriority(2)
+
+            Spacer(minLength: 0)
+
+            stackChromeIconButton(systemName: "plus", help: L10n.AI.Chat.newSession) {
+                chat.newSession()
+            }
+            stackChromeIconButton(systemName: "clock", help: L10n.AI.History.open) {
+                showHistory = true
+            }
+            stackChromeIconButton(
+                systemName: "trash",
+                help: L10n.AI.Chat.deleteSession,
+                disabled: chat.activeSessionID == nil || chat.isStreaming
+            ) {
+                chat.deleteActiveSession()
+            }
+
+            if chromeDensity.showsCollapseAndClose {
+                stackChromeIconButton(systemName: "xmark", help: L10n.Dock.Trailing.closeTab) {
+                    showAI = false
+                }
+                .layoutPriority(10)
+            }
+        }
+        .frame(height: PanelTopBarMetrics.contentHeight)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .padding(.horizontal, RightPanelChromeMetrics.horizontalPadding)
+        .padding(.vertical, PanelTopBarMetrics.verticalPadding)
+    }
+
+    private func stackChromeIconButton(
+        systemName: String,
+        help: String,
+        disabled: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+        }
+        .buttonStyle(.borderless)
+        .frame(
+            width: RightPanelChromeMetrics.iconButtonWidth,
+            height: PanelTopBarMetrics.contentHeight
+        )
+        .contentShape(Rectangle())
+        .disabled(disabled)
+        .help(help)
+    }
+
+    /// 标签/底栏嵌入：矮顶栏（仅标题与关闭）。
+    private var embeddedTopBar: some View {
         HStack(spacing: 8) {
             if chromeDensity.showsKindTitle {
                 Label(L10n.Dock.Panel.ai, systemImage: "sparkles")
@@ -136,7 +209,10 @@ struct AIPanelView: View {
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .semibold))
-                        .frame(width: OutputPanelMetrics.titleBarIconWidth, height: OutputPanelMetrics.titleBarHeight)
+                        .frame(
+                            width: OutputPanelMetrics.titleBarIconWidth,
+                            height: OutputPanelMetrics.titleBarHeight
+                        )
                 }
                 .buttonStyle(.plain)
                 .help(L10n.Dock.Trailing.closeTab)
@@ -157,32 +233,7 @@ struct AIPanelView: View {
             .buttonStyle(.borderless)
             .help(L10n.AI.Chat.newSession)
 
-            Button {
-                showSessionPicker.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    if chat.activeSession?.pinned == true {
-                        Image(systemName: "pin.fill")
-                            .font(.system(size: 9))
-                    }
-                    Text(chat.activeSession?.displayTitle ?? L10n.AI.Chat.newSession)
-                        .font(.system(size: 11, weight: .medium))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .buttonStyle(.plain)
-            .popover(isPresented: $showSessionPicker, arrowEdge: .bottom) {
-                AISessionPickerPopover(
-                    chat: chat,
-                    sessions: sessions,
-                    isPresented: $showSessionPicker,
-                    onRename: { promptRenameActiveSession() },
-                    onOpenHistory: { showHistory = true }
-                )
-            }
+            sessionPickerButton(compact: false)
 
             Spacer(minLength: 0)
 
@@ -206,6 +257,36 @@ struct AIPanelView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.65))
+    }
+
+    private func sessionPickerButton(compact: Bool) -> some View {
+        Button {
+            showSessionPicker.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                if chat.activeSession?.pinned == true {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9))
+                }
+                Text(chat.activeSession?.displayTitle ?? L10n.AI.Chat.newSession)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: compact ? 140 : .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $showSessionPicker, arrowEdge: .bottom) {
+            AISessionPickerPopover(
+                chat: chat,
+                sessions: sessions,
+                isPresented: $showSessionPicker,
+                onRename: { promptRenameActiveSession() },
+                onOpenHistory: { showHistory = true }
+            )
+        }
     }
 
     private func promptRenameActiveSession() {

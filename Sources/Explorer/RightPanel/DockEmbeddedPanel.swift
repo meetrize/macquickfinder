@@ -36,6 +36,17 @@ struct DockEmbeddedPanel: View {
     var onRevealGitPath: (String) -> Void
 
     var body: some View {
+        panelBody
+            .background {
+                // 堆叠态：统一白底，避免 Preview/Snippets 等透出窗口灰底。
+                if chromeDensity == .full {
+                    Color(nsColor: .textBackgroundColor)
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var panelBody: some View {
         switch kind {
         case .preview:
             FilePreviewView(
