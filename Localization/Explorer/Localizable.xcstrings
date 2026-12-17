@@ -23461,6 +23461,91 @@
         }
       }
     },
+    "ai.chat.workspace_context %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files in this cwd via MeoFind. When the user asks to create or change files, include a fenced ```meofind-actions``` JSON block. Supported ops: rename, move, mkdir, delete, write. For write use {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}. Paths may be absolute or relative to cwd. Do not say you cannot access the disk — the user will confirm and MeoFind will apply the actions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件。当用户要求创建或改文件时，请输出 ```meofind-actions``` JSON 代码块。支持 op：rename、move、mkdir、delete、write。写文件示例：{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}。路径可为绝对路径或相对 cwd。不要声称无法访问磁盘——用户确认后由 MeoFind 执行。"
+          }
+        }
+      }
+    },
+    "ai.chat.workspace_no_selection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(none)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（无）"
+          }
+        }
+      }
+    },
+    "ai.actions.overwrite_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overwrite File?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "覆盖已有文件？"
+          }
+        }
+      }
+    },
+    "ai.actions.overwrite_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overwrite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "覆盖"
+          }
+        }
+      }
+    },
+    "ai.actions.overwrite_message %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” already exists. Overwrite it with the AI suggestion?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」已存在。要用 AI 建议覆盖它吗？"
+          }
+        }
+      }
+    },
     "settings.ai.chat_mode_section": {
       "extractionState": "manual",
       "localizations": {

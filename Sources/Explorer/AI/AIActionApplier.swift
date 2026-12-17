@@ -90,6 +90,28 @@ enum AIActionApplier {
                 at: URL(fileURLWithPath: path),
                 withIntermediateDirectories: true
             )
+        case .write:
+            let path = resolve(item.path ?? item.to, cwd: cwd)
+            guard !path.isEmpty else { throw ApplyError.invalidPaths }
+            let url = URL(fileURLWithPath: path)
+            let parent = url.deletingLastPathComponent()
+            if !fm.fileExists(atPath: parent.path) {
+                try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+            }
+            if fm.fileExists(atPath: path) {
+                let alert = NSAlert()
+                alert.messageText = L10n.AI.Actions.overwriteTitle
+                alert.informativeText = L10n.AI.Actions.overwriteMessage(url.lastPathComponent)
+                alert.alertStyle = .warning
+                alert.addButton(withTitle: L10n.AI.Actions.overwriteConfirm)
+                alert.addButton(withTitle: L10n.Action.cancel)
+                guard alert.runModal() == .alertFirstButtonReturn else {
+                    throw ApplyError.cancelled
+                }
+            }
+            let body = item.content ?? ""
+            guard let data = body.data(using: .utf8) else { throw ApplyError.invalidPaths }
+            try data.write(to: url, options: [.atomic])
         case .delete:
             let path = resolve(item.path ?? item.from, cwd: cwd)
             guard !path.isEmpty else { throw ApplyError.invalidPaths }
@@ -116,11 +138,13 @@ enum AIActionApplier {
     private enum ApplyError: LocalizedError {
         case invalidPaths
         case unsupported
+        case cancelled
 
         var errorDescription: String? {
             switch self {
             case .invalidPaths: return L10n.AI.Actions.invalidPaths
             case .unsupported: return L10n.AI.Actions.unsupportedOp
+            case .cancelled: return L10n.AI.Actions.statusSkipped
             }
         }
     }

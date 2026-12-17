@@ -794,6 +794,21 @@ enum L10n {
             static var defaultAttachmentPrompt: String {
                 ModuleLocalization.localized("ai.chat.default_attachment_prompt", bundle: .module)
             }
+
+            static var workspaceNoSelection: String {
+                ModuleLocalization.localized("ai.chat.workspace_no_selection", bundle: .module)
+            }
+
+            static func workspaceContext(cwd: String, selectedSummary: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.chat.workspace_context %@ %@",
+                        bundle: .module
+                    ),
+                    cwd.isEmpty ? "(unknown)" : cwd,
+                    selectedSummary
+                )
+            }
             static var errorNoProvider: String { ModuleLocalization.localized("ai.chat.error_no_provider", bundle: .module) }
             static var errorMissingKey: String { ModuleLocalization.localized("ai.chat.error_missing_key", bundle: .module) }
             static var errorInvalidURL: String { ModuleLocalization.localized("ai.chat.error_invalid_url", bundle: .module) }
@@ -934,6 +949,22 @@ enum L10n {
             }
             static var unsupportedOp: String {
                 ModuleLocalization.localized("ai.actions.unsupported_op", bundle: .module)
+            }
+            static var overwriteTitle: String {
+                ModuleLocalization.localized("ai.actions.overwrite_title", bundle: .module)
+            }
+            static var overwriteConfirm: String {
+                ModuleLocalization.localized("ai.actions.overwrite_confirm", bundle: .module)
+            }
+
+            static func overwriteMessage(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.actions.overwrite_message %@",
+                        bundle: .module
+                    ),
+                    name
+                )
             }
             static var statusApplied: String {
                 ModuleLocalization.localized("ai.actions.status_applied", bundle: .module)

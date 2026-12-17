@@ -46,6 +46,9 @@
 "ai.actions.confirm_message %lld" = "将执行 %lld 条文件操作建议（可能重命名、移动或删除）。是否继续？";
 "ai.actions.confirm_title" = "应用 AI 建议？";
 "ai.actions.invalid_paths" = "建议中的路径无效。";
+"ai.actions.overwrite_confirm" = "覆盖";
+"ai.actions.overwrite_message %@" = "「%@」已存在。要用 AI 建议覆盖它吗？";
+"ai.actions.overwrite_title" = "覆盖已有文件？";
 "ai.actions.status_applied" = "已应用";
 "ai.actions.status_failed %@" = "失败：%@";
 "ai.actions.status_skipped" = "已跳过";
@@ -84,6 +87,8 @@
 "ai.chat.role_user" = "你";
 "ai.chat.send" = "发送";
 "ai.chat.stop" = "停止";
+"ai.chat.workspace_context %@ %@" = "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件。当用户要求创建或改文件时，请输出 ```meofind-actions``` JSON 代码块。支持 op：rename、move、mkdir、delete、write。写文件示例：{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}。路径可为绝对路径或相对 cwd。不要声称无法访问磁盘——用户确认后由 MeoFind 执行。";
+"ai.chat.workspace_no_selection" = "（无）";
 "ai.compare.menu" = "AI 对比差异";
 "ai.compare.prompt %@ %@" = "请对比这两个项目：差异、风险、若冗余建议保留哪一个。如需重命名/移动，可用 meofind-actions。\nA：%@\nB：%@";
 "ai.directory.ask_menu" = "在此向 AI 提问";

@@ -370,9 +370,13 @@ final class AIChatController: ObservableObject {
             userContent = context + "\n\n" + userContent
         }
 
-        // 模式提示注入，帮助模型按任务类型回答（轻量，不做二次调用）。
+        // 注入工作区 cwd + 任务模式 + 可写文件约定，避免模型误以为无法访问本地目录。
+        let workspaceHint = L10n.AI.Chat.workspaceContext(
+            cwd: cwd,
+            selectedSummary: Self.selectedSummary(for: selectedPaths, attachments: attachmentsSnapshot)
+        )
         let modeHint = L10n.AI.Mode.systemHint(chatMode.title)
-        userContent = modeHint + "\n\n" + userContent
+        userContent = workspaceHint + "\n\n" + modeHint + "\n\n" + userContent
 
         draft = ""
         pendingAttachments = []
@@ -480,5 +484,24 @@ final class AIChatController: ObservableObject {
                 }
             }
         }
+    }
+
+    private static func selectedSummary(
+        for selectedPaths: [String],
+        attachments: [AIPendingAttachment]
+    ) -> String {
+        let names: [String]
+        if !selectedPaths.isEmpty {
+            names = selectedPaths.map { ($0 as NSString).lastPathComponent }
+        } else if !attachments.isEmpty {
+            names = attachments.map(\.displayName)
+        } else {
+            return L10n.AI.Chat.workspaceNoSelection
+        }
+        if names.count <= 6 {
+            return names.joined(separator: ", ")
+        }
+        let head = names.prefix(6).joined(separator: ", ")
+        return "\(head) … (+\(names.count - 6))"
     }
 }

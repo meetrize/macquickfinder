@@ -28,6 +28,43 @@ struct AIActionParserTests {
         let json = #"[{"op":"teleport","from":"x"}]"#
         #expect(AIActionParser.decodeActions(json).isEmpty)
     }
+
+    @Test func parsesWriteOpWithContent() {
+        let markdown = """
+        ```meofind-actions
+        [{"op":"write","path":"hello.py","content":"print('hello')\\n"}]
+        ```
+        """
+        let actions = AIActionParser.parseSuggestions(from: markdown)
+        #expect(actions.count == 1)
+        #expect(actions[0].op == .write)
+        #expect(actions[0].path == "hello.py")
+        #expect(actions[0].content == "print('hello')\n")
+    }
+}
+
+struct AIActionApplierWriteTests {
+    @MainActor
+    @Test func writesRelativePathUnderCwd() throws {
+        let cwd = FileManager.default.temporaryDirectory
+            .appendingPathComponent("meofind-ai-write-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: cwd, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: cwd) }
+
+        let suggestion = AIFileActionSuggestion(
+            op: .write,
+            path: "hello.py",
+            content: "print('hello')\n"
+        )
+        let result = AIActionApplier.apply([suggestion], cwd: cwd.path)
+        #expect(result.first?.status == .applied)
+
+        let written = try String(
+            contentsOf: cwd.appendingPathComponent("hello.py"),
+            encoding: .utf8
+        )
+        #expect(written == "print('hello')\n")
+    }
 }
 
 struct AISlashCommandTests {

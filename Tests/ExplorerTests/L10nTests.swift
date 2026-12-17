@@ -139,6 +139,12 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Chat.copyRaw, "ai.chat.copy_raw")
         XCTAssertNotEqual(L10n.AI.Chat.copiedRaw, "ai.chat.copied_raw")
         XCTAssertNotEqual(L10n.AI.Chat.copyRawHelp, "ai.chat.copy_raw_help")
+        XCTAssertNotEqual(
+            L10n.AI.Chat.workspaceContext(cwd: "/tmp", selectedSummary: "a.py"),
+            "ai.chat.workspace_context %@ %@"
+        )
+        XCTAssertNotEqual(L10n.AI.Chat.workspaceNoSelection, "ai.chat.workspace_no_selection")
+        XCTAssertNotEqual(L10n.AI.Actions.overwriteTitle, "ai.actions.overwrite_title")
         XCTAssertNotEqual(L10n.AI.Attachment.spreadsheetExtracted, "ai.attachment.spreadsheet_extracted")
         XCTAssertNotEqual(L10n.AI.ModelPicker.searchPlaceholder, "ai.model_picker.search_placeholder")
         XCTAssertNotEqual(L10n.Settings.AI.apiKeySaved, "settings.ai.api_key_saved")

@@ -46,6 +46,9 @@
 "ai.actions.confirm_message %lld" = "Apply %lld selected file operation(s)? This may rename, move, or delete files.";
 "ai.actions.confirm_title" = "Apply AI suggestions?";
 "ai.actions.invalid_paths" = "Invalid path in suggestion.";
+"ai.actions.overwrite_confirm" = "Overwrite";
+"ai.actions.overwrite_message %@" = "“%@” already exists. Overwrite it with the AI suggestion?";
+"ai.actions.overwrite_title" = "Overwrite File?";
 "ai.actions.status_applied" = "Applied";
 "ai.actions.status_failed %@" = "Failed: %@";
 "ai.actions.status_skipped" = "Skipped";
@@ -84,6 +87,8 @@
 "ai.chat.role_user" = "You";
 "ai.chat.send" = "Send";
 "ai.chat.stop" = "Stop";
+"ai.chat.workspace_context %@ %@" = "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files in this cwd via MeoFind. When the user asks to create or change files, include a fenced ```meofind-actions``` JSON block. Supported ops: rename, move, mkdir, delete, write. For write use {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}. Paths may be absolute or relative to cwd. Do not say you cannot access the disk — the user will confirm and MeoFind will apply the actions.";
+"ai.chat.workspace_no_selection" = "(none)";
 "ai.compare.menu" = "AI Compare Diff";
 "ai.compare.prompt %@ %@" = "Compare these two items and summarize differences, risks, and which to keep if redundant. Reply with optional meofind-actions if renames/moves help.\nA: %@\nB: %@";
 "ai.directory.ask_menu" = "Ask AI about This Folder";

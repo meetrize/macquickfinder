@@ -7,10 +7,17 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
         case move
         case mkdir
         case delete
+        case write
         case unknown
 
         init(raw: String) {
-            self = Op(rawValue: raw.lowercased()) ?? .unknown
+            let normalized = raw.lowercased()
+            switch normalized {
+            case "write", "create", "create_file", "write_file":
+                self = .write
+            default:
+                self = Op(rawValue: normalized) ?? .unknown
+            }
         }
     }
 
@@ -26,6 +33,8 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
     var from: String?
     var to: String?
     var path: String?
+    /// `write` 操作的文件正文。
+    var content: String?
     var selected: Bool
     var status: ApplyStatus
 
@@ -35,6 +44,7 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
         from: String? = nil,
         to: String? = nil,
         path: String? = nil,
+        content: String? = nil,
         selected: Bool = true,
         status: ApplyStatus = .pending
     ) {
@@ -43,6 +53,7 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
         self.from = from
         self.to = to
         self.path = path
+        self.content = content
         self.selected = selected
         self.status = status
     }
@@ -57,6 +68,10 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
             return "mkdir \(path ?? to ?? "?")"
         case .delete:
             return "delete \(path ?? from ?? "?")"
+        case .write:
+            let target = path ?? to ?? "?"
+            let bytes = content?.utf8.count ?? 0
+            return "write \(target) (\(bytes) bytes)"
         case .unknown:
             return "unknown"
         }
@@ -65,7 +80,7 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
     var isDestructive: Bool {
         switch op {
         case .delete, .move: return true
-        case .rename, .mkdir, .unknown: return false
+        case .rename, .mkdir, .write, .unknown: return false
         }
     }
 }

@@ -43,7 +43,8 @@ enum AIActionParser {
                 op: op,
                 from: item["from"] as? String,
                 to: item["to"] as? String,
-                path: item["path"] as? String
+                path: item["path"] as? String,
+                content: item["content"] as? String
             )
         }
     }
