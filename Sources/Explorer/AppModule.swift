@@ -62,10 +62,12 @@ struct FileCommands: Commands {
     private var isTextFieldEditing: Bool { textFieldEditing == true }
     private var isPreviewTextSelectionActive: Bool { previewTextSelectionActive == true }
     private var isPreviewTextEditing: Bool { previewTextEditActive == true }
+    /// 运行时探测：AI 气泡选区 / 自定义 NSTextView 等未必能及时写入 FocusedValue。
+    private var isTextInputFirstResponder: Bool { TextEditingCommands.isTextInputFirstResponder() }
     
     var body: some Commands {
         CommandGroup(replacing: .pasteboard) {
-            if isTextFieldEditing {
+            if isTextFieldEditing || isTextInputFirstResponder {
                 TextEditingCommands.pasteboardButtons()
             } else if isPreviewTextEditing {
                 Button(L10n.Preview.TextEdit.save) {
@@ -77,22 +79,34 @@ struct FileCommands: Commands {
                 TextEditingCommands.previewSelectionButtons()
             } else {
                 Button(L10n.Action.cut) {
-                    handlers?.cut?()
+                    if TextEditingCommands.isTextInputFirstResponder() {
+                        TextEditingCommands.send(#selector(NSText.cut(_:)))
+                    } else {
+                        handlers?.cut?()
+                    }
                 }
                 .keyboardShortcut("x", modifiers: .command)
-                .disabled(!(handlers?.canCut ?? false))
+                .disabled(!((handlers?.canCut ?? false) || TextEditingCommands.isTextInputFirstResponder()))
                 
                 Button(L10n.Action.copy) {
-                    handlers?.copy?()
+                    if TextEditingCommands.isTextInputFirstResponder() {
+                        TextEditingCommands.send(#selector(NSText.copy(_:)))
+                    } else {
+                        handlers?.copy?()
+                    }
                 }
                 .keyboardShortcut("c", modifiers: .command)
-                .disabled(!(handlers?.canCopy ?? false))
+                .disabled(!((handlers?.canCopy ?? false) || TextEditingCommands.isTextInputFirstResponder()))
                 
                 Button(L10n.Action.paste) {
-                    handlers?.paste?()
+                    if TextEditingCommands.isTextInputFirstResponder() {
+                        TextEditingCommands.send(#selector(NSText.paste(_:)))
+                    } else {
+                        handlers?.paste?()
+                    }
                 }
                 .keyboardShortcut("v", modifiers: .command)
-                .disabled(!(handlers?.canPaste ?? false))
+                .disabled(!((handlers?.canPaste ?? false) || TextEditingCommands.isTextInputFirstResponder()))
             }
         }
         

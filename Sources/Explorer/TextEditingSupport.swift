@@ -44,6 +44,16 @@ enum TextEditingCommands {
         return textView.isFieldEditor
     }
 
+    /// `NSTextView` / 可编辑或可选 `NSTextField` 为第一响应者时，编辑快捷键应交给文本而非文件列表。
+    static func isTextInputFirstResponder(in window: NSWindow? = NSApp.keyWindow) -> Bool {
+        guard let responder = window?.firstResponder else { return false }
+        if responder is NSTextView { return true }
+        if let field = responder as? NSTextField {
+            return field.isEditable || field.isSelectable
+        }
+        return false
+    }
+
     static func editSelector(for event: NSEvent) -> Selector? {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         guard flags.contains(.command), !flags.contains(.control), !flags.contains(.option) else {
@@ -192,6 +202,46 @@ struct FieldEditorTextEditingKeyMonitor: NSViewRepresentable {
 
         private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
             guard TextEditingCommands.isFieldEditorFirstResponder() else { return event }
+            guard TextEditingCommands.performEditAction(for: event) else { return event }
+            return nil
+        }
+
+        deinit {
+            if let monitor {
+                NSEvent.removeMonitor(monitor)
+            }
+        }
+    }
+}
+
+/// 当 `NSTextView` / 可选文本框为第一响应者时拦截 ⌘A/C/V/X/Z。
+/// 用于 AI 气泡 `.textSelection`、自定义 `NSTextView` 等：避免被文件列表的剪贴板 Command 抢走。
+struct TextInputEditingKeyMonitor: NSViewRepresentable {
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context: Context) -> PassThroughKeyMonitorNSView {
+        let view = PassThroughKeyMonitorNSView()
+        context.coordinator.install(on: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: PassThroughKeyMonitorNSView, context: Context) {}
+
+    final class Coordinator {
+        private var monitor: Any?
+
+        func install(on view: NSView) {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self else { return event }
+                return self.handleKeyDown(event)
+            }
+        }
+
+        private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
+            guard TextEditingCommands.isTextInputFirstResponder() else { return event }
             guard TextEditingCommands.performEditAction(for: event) else { return event }
             return nil
         }

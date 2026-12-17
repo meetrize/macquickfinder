@@ -123,6 +123,10 @@ struct AIChatComposerField: NSViewRepresentable {
                     self.onSubmit()
                     return nil
                 }
+                // ⌘A/C/V/X/Z：先于文件列表剪贴板 Command 处理
+                if TextEditingCommands.performEditAction(for: event) {
+                    return nil
+                }
                 return event
             }
         }

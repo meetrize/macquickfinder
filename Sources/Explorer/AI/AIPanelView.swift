@@ -72,6 +72,8 @@ struct AIPanelView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(nsColor: .textBackgroundColor))
+        // 气泡 `.textSelection` / 输入框为第一响应者时，拦截 ⌘A/C/V/X/Z，避免被文件剪贴板 Command 吃掉。
+        .background(TextInputEditingKeyMonitor())
         .onAppear {
             sessions.reloadFromDisk()
             chat.ensureSession()
