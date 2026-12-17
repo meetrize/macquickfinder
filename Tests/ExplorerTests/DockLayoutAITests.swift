@@ -29,14 +29,46 @@ struct DockLayoutAITests {
         #expect(count == 1)
     }
 
-    @Test func moveAIToTrailingForcesTabs() {
+    @Test func moveAIToTrailingKeepsStackMode() {
         let store = WindowDockLayoutStore(defaults: makeDefaults("AI.moveTrail"))
+        #expect(store.trailingHostMode == .stack)
         _ = store.focusOrCreate(.ai, defaultRegion: .bottom)
         #expect(store.moveKind(.ai, to: .trailing))
         #expect(store.isInTrailing(.ai))
-        #expect(store.trailingHostMode == .tabs)
+        #expect(store.trailingHostMode == .stack)
+        #expect(store.trailingOrderedKinds.contains(.ai))
         #expect(store.moveKind(.ai, to: .bottom))
         #expect(store.isInBottom(.ai))
+    }
+
+    @Test func tabsToStackPreservesPreviewThenAIOrder() {
+        let store = WindowDockLayoutStore(defaults: makeDefaults("AI.tabsStackOrder"))
+        store.setShowSnippets(false)
+        store.setShowGit(false)
+        store.setTrailingHostMode(.tabs)
+        #expect(store.trailingOrderedKinds == [.preview])
+        _ = store.focusOrCreate(.ai, defaultRegion: .trailing)
+        #expect(store.trailingHostMode == .tabs)
+        let orderBefore = store.trailingOrderedKinds
+        #expect(orderBefore == [.preview, .ai])
+        store.setTrailingHostMode(.stack)
+        #expect(store.trailingHostMode == .stack)
+        #expect(store.trailingOrderedKinds == [.preview, .ai])
+        #expect(store.trailingOrderedKinds == orderBefore)
+    }
+
+    @Test func reorderTrailingAIAbovePreviewSurvivesStackMode() {
+        let store = WindowDockLayoutStore(defaults: makeDefaults("AI.reorderStack"))
+        store.setShowSnippets(false)
+        store.setShowGit(false)
+        store.setTrailingHostMode(.tabs)
+        _ = store.focusOrCreate(.ai, defaultRegion: .trailing)
+        let previewID = store.document.instanceID(for: .preview)!
+        let aiID = store.document.instanceID(for: .ai)!
+        store.reorderTrailing(orderedIDs: [aiID, previewID])
+        #expect(store.trailingOrderedKinds == [.ai, .preview])
+        store.setTrailingHostMode(.stack)
+        #expect(store.trailingOrderedKinds == [.ai, .preview])
     }
 
     @Test func aiAloneOnTrailingKeepsRightPanelVisible() {

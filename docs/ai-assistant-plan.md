@@ -124,7 +124,7 @@
 | 风险 | 缓解 |
 |------|------|
 | AI 与 Output 职责混淆 | AI 独立 `PanelKind`；Output 只保留「让 AI 解释」跳转 |
-| 右侧 stack 高度公式不含 AI | 进 trailing 强制 tabs（与 Output 一致）或单独 `preferredSize` |
+| 右侧 stack 高度公式不含 AI | 已支持：AI 可进 stack，按标签顺序堆叠并预留 `preferredSize.heightPoints` |
 | 多进程写 SQLite | WAL 模式 + 短事务；CLI 只做 INSERT |
 | GUI App PATH 与终端不一致 | CLI 自包含，不依赖用户 shell 里的 `claude` |
 | 批量 AI 成本 | §7.22 队列限速 + §7.9 用量提示 |

@@ -113,7 +113,7 @@ extension WindowDockLayoutStore {
         case .trailing:
             appendToTrailing(id, in: &doc, preferTabs: instance.kind.forcesTrailingTabs)
             if instance.kind.forcesTrailingTabs {
-                // Output / AI 进右侧时强制 tabs，避免 stack 高度算法不含此类面板。
+                // Output 进右侧时强制 tabs。
                 let ids = trailingOrderedIDs(in: doc)
                 doc.trailing.hostMode = .tabs
                 doc.trailing.tabs = PanelTabGroup(orderedIDs: ids, selectedID: id)

@@ -36,11 +36,12 @@ enum PanelKind: String, Codable, CaseIterable, Identifiable, Sendable {
     /// Output 全局实例上限（v0.1：Dock 单实例；Job 仍可多开）。
     static let maxOutputInstances = 1
 
-    /// 进入右侧时强制 tabs（stack 高度算法不含此类面板）。
+    /// 进入右侧时是否强制 tabs。
+    /// Output 仍强制 tabs（终端更适合单页）；AI 允许 stack，与 Preview 等按标签顺序上下堆叠。
     var forcesTrailingTabs: Bool {
         switch self {
-        case .output, .ai: return true
-        case .preview, .snippets, .git: return false
+        case .output: return true
+        case .preview, .snippets, .git, .ai: return false
         }
     }
 }

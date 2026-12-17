@@ -157,6 +157,20 @@ final class WindowDockLayoutStore: ObservableObject {
         replaceDocument(doc)
     }
 
+    /// AI / Output 等在 stack 中的偏好高度（points）；无记录时返回 nil。
+    func preferredHeightPoints(for kind: PanelKind) -> Double? {
+        guard let id = document.instanceID(for: kind) else { return nil }
+        return document.instance(for: id)?.preferredSize.heightPoints
+    }
+
+    func setPreferredHeightPoints(_ height: Double, for kind: PanelKind) {
+        var doc = document
+        guard let id = doc.instanceID(for: kind), var instance = doc.instance(for: id) else { return }
+        instance.preferredSize.heightPoints = height
+        doc.upsertInstance(instance)
+        replaceDocument(doc)
+    }
+
     func setPreviewContentCollapsed(_ collapsed: Bool) {
         setCollapsed(.preview, collapsed)
     }

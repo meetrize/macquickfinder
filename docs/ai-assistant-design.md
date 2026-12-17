@@ -405,7 +405,7 @@ Output 面板里某次 Shell/Snippet 执行失败（非零退出码）时，在 
 
 ### 7.19 预览与 AI 并排（不再单独做特殊布局）
 
-用户若希望「左边看文件、右边问 AI」：用现有 Dock 把 **AI 移到右侧**，与 Preview 同处 trailing tabs（或底部分栏一列终端一列 AI）。  
+用户若希望「左边看文件、右边问 AI」：用现有 Dock 把 **AI 移到右侧**，与 Preview 同处 trailing（tabs 或按标签顺序 stack；或底部分栏一列终端一列 AI）。  
 **首版不**再实现「预览旁永久 AI 分栏」或「右侧第三块专用 AI chrome」；那是 Dock 已覆盖的能力。
 
 ### 7.20 剪贴板与「粘贴为上下文」

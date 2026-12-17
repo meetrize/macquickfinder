@@ -325,7 +325,7 @@ Preview / AI 进非默认区仅通过「移到右侧/底部」或拖放等显式
 
 - [x] `PanelKind.ai` + `isSingleton == true`；`DockStableInstanceID.ai` 稳定 UUID
 - [x] `DockLayoutValidator`：单例校验覆盖 `ai`（`isSingleton` 含 ai）
-- [x] `focusOrCreate` / `moveKind` / 默认落点 `.bottom`；进 trailing 时 tabs（`forcesTrailingTabs`）
+- [x] `focusOrCreate` / `moveKind` / 默认落点 `.bottom`；AI 可进 trailing stack（仅 Output 仍 `forcesTrailingTabs`）
 - [x] `DockEmbeddedPanel`：`case .ai` → `AIPanelView`（占位文案）
 - [x] 工具栏 / 菜单「显示 AI」、快捷键 `⌘⇧I` → `toggleAIPanel` / `focusOrCreate(.ai)`
 - [x] 标签文案 i18n（`dock.panel.ai` / `menu.show_ai` 等）+ `compile_localizations.sh`
