@@ -490,38 +490,23 @@ final class ExplorerWindowLayoutState: ObservableObject {
 
     func toggleOutputPanel() {
         if dockStore.hasVisibleOutput {
-            if dockStore.isInTrailing(.output) {
-                dockStore.closeKind(.output)
-            }
-            if dockStore.isBottomDockVisible && dockStore.bottomOrderedKinds.contains(.output) {
-                // 底部还有其它面板时只关掉 Output；否则整区隐藏。
-                if dockStore.bottomOrderedKinds.allSatisfy({ $0 == .output }) {
-                    isBottomDockVisible = false
-                } else {
-                    dockStore.closeKind(.output)
-                }
-            }
+            // 关掉标签本身；宿主空则 refreshRegionVisibility 隐藏底栏，勿只藏区留休眠槽。
+            dockStore.closeKind(.output)
             syncOutputVisibilityFromDockStore()
         } else {
-            _ = focusOrCreatePanel(.output, defaultRegion: .bottom)
+            let region = dockStore.document.preferredRegion(for: .output) ?? .bottom
+            _ = focusOrCreatePanel(.output, defaultRegion: region)
         }
     }
 
     func toggleAIPanel() {
         if dockStore.hasVisibleAI {
-            if dockStore.isInTrailing(.ai) {
-                dockStore.closeKind(.ai)
-            }
-            if dockStore.isBottomDockVisible && dockStore.bottomOrderedKinds.contains(.ai) {
-                if dockStore.bottomOrderedKinds.allSatisfy({ $0 == .ai }) {
-                    isBottomDockVisible = false
-                } else {
-                    dockStore.closeKind(.ai)
-                }
-            }
+            // 只关 AI 标签；不经由 isBottomDockVisible→setOutputPanelVisible，避免把终端 ensure 回来。
+            dockStore.closeKind(.ai)
             syncOutputVisibilityFromDockStore()
         } else {
-            _ = focusOrCreatePanel(.ai, defaultRegion: .bottom)
+            let region = dockStore.document.preferredRegion(for: .ai) ?? .bottom
+            _ = focusOrCreatePanel(.ai, defaultRegion: region)
         }
     }
 

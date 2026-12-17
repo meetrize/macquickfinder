@@ -72,8 +72,63 @@ struct DockLayoutAITests {
         #expect(layout.hasVisibleAI)
         #expect(layout.isBottomDockVisible)
         #expect(layout.dockStore.isInBottom(.ai))
+        #expect(layout.dockStore.bottomOrderedKinds == [.ai])
         layout.toggleAIPanel()
         #expect(!layout.hasVisibleAI)
+        #expect(!layout.isBottomDockVisible)
+        #expect(layout.dockStore.bottomOrderedKinds.isEmpty)
+        #expect(!layout.dockStore.hasVisibleOutput)
+    }
+
+    @Test func toggleAIDoesNotResurrectDormantOutput() {
+        let layout = ExplorerWindowLayoutState(defaults: makeDefaults("AI.noDormantOut"))
+        _ = layout.focusOrCreatePanel(.output, defaultRegion: .bottom)
+        #expect(layout.hasVisibleOutput)
+        // 模拟旧路径：只藏底栏、终端仍占宿主槽。
+        var doc = layout.dockStore.document
+        doc.bottom.isVisible = false
+        layout.dockStore.replaceDocument(doc)
+        #expect(!layout.dockStore.isBottomDockVisible)
+        #expect(layout.dockStore.document.bottom.tabs?.orderedIDs.contains(DockStableInstanceID.output) == true)
+
+        layout.toggleAIPanel()
+        #expect(layout.hasVisibleAI)
+        #expect(layout.dockStore.bottomOrderedKinds == [.ai])
+        #expect(!layout.dockStore.bottomOrderedKinds.contains(.output))
+
+        layout.toggleAIPanel()
+        #expect(!layout.hasVisibleAI)
+        #expect(!layout.isBottomDockVisible)
+        #expect(layout.dockStore.bottomOrderedKinds.isEmpty)
+    }
+
+    @Test func toggleAIReopensLastRegion() {
+        let layout = ExplorerWindowLayoutState(defaults: makeDefaults("AI.lastRegion"))
+        layout.toggleAIPanel()
+        #expect(layout.dockStore.isInBottom(.ai))
+        #expect(layout.dockStore.moveKind(.ai, to: .trailing))
+        #expect(layout.dockStore.isInTrailing(.ai))
+        layout.toggleAIPanel()
+        #expect(!layout.hasVisibleAI)
+        #expect(layout.dockStore.document.preferredRegion(for: .ai) == .trailing)
+
+        layout.toggleAIPanel()
+        #expect(layout.hasVisibleAI)
+        #expect(layout.dockStore.isInTrailing(.ai))
+        #expect(!layout.dockStore.isInBottom(.ai))
+    }
+
+    @Test func openingPreviewPreservesTrailingAITab() {
+        let store = WindowDockLayoutStore(defaults: makeDefaults("AI.previewKeepsAI"))
+        store.setShowPreview(false)
+        store.setShowSnippets(false)
+        store.setShowGit(false)
+        _ = store.focusOrCreate(.ai, defaultRegion: .trailing)
+        #expect(store.trailingOrderedKinds == [.ai])
+        store.setShowPreview(true)
+        #expect(store.trailingOrderedKinds.contains(.ai))
+        #expect(store.trailingOrderedKinds.contains(.preview))
+        #expect(store.isInTrailing(.ai))
     }
 
     @Test func oldLayoutWithoutAIStillLoads() {

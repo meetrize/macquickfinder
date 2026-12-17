@@ -291,15 +291,18 @@ final class WindowDockLayoutStore: ObservableObject {
 
     func setOutputPanelVisible(_ visible: Bool) {
         var doc = document
-        ensureOutputInstance(in: &doc)
-        doc.bottom.isVisible = visible
         if visible {
-            if doc.bottom.tabs == nil {
+            // 仅「显示终端」时挂载 Output；隐藏底栏不得顺带 ensure，否则会把休眠终端塞回标签槽。
+            ensureOutputInstance(in: &doc)
+            if doc.bottom.tabs == nil || (doc.bottom.tabs?.orderedIDs.isEmpty ?? true) {
                 doc.bottom.tabs = PanelTabGroup(
                     orderedIDs: [DockStableInstanceID.output],
                     selectedID: DockStableInstanceID.output
                 )
             }
+            doc.bottom.isVisible = true
+        } else {
+            doc.bottom.isVisible = false
         }
         replaceDocument(doc)
     }
@@ -486,7 +489,22 @@ final class WindowDockLayoutStore: ObservableObject {
         }
 
         let desiredIDs = Set(desired.map(\.1))
-        var ordered: [PanelInstanceID] = previousOrder.filter { desiredIDs.contains($0) }
+        // Preview/Snippets/Git 由本函数同步；Output / AI 等其它 trailing 标签须保留，
+        // 否则工具栏开预览会整表重写右侧顺序，把已在右侧的 AI 顶掉。
+        var ordered: [PanelInstanceID] = []
+        for id in previousOrder {
+            if desiredIDs.contains(id) {
+                ordered.append(id)
+                continue
+            }
+            guard let kind = doc.instance(for: id)?.kind else { continue }
+            switch kind {
+            case .preview, .snippets, .git:
+                continue
+            case .output, .ai:
+                ordered.append(id)
+            }
+        }
         for (_, id) in desired where !ordered.contains(id) {
             ordered.append(id)
         }

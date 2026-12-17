@@ -37,6 +37,13 @@ struct DockTabChip<ContextMenuContent: View>: View {
             Rectangle()
                 .fill(isSelected ? Color(nsColor: .windowBackgroundColor) : Color(nsColor: .controlBackgroundColor))
         )
+        // 底边强调线：右/底宿主共用，选中态一眼可辨，不挤占标题区。
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(isSelected ? Color.accentColor : Color.clear)
+                .frame(height: 2)
+                .accessibilityHidden(true)
+        }
         .dockDropHighlight(isDropTargeted, cornerRadius: 0)
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
@@ -45,6 +52,7 @@ struct DockTabChip<ContextMenuContent: View>: View {
         .contextMenu {
             contextMenuContent()
         }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

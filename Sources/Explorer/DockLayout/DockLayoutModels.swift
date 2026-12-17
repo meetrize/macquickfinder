@@ -197,6 +197,8 @@ struct WindowDockLayout: Codable, Equatable, Sendable {
     var lastTrailingDesired: TrailingDesiredSnapshot
     /// 关闭态面板的尺寸缓存（旧文档缺字段时视为 default）。
     var trailingSizeCache: DockTrailingSizeCache?
+    /// 各 kind 上次所在区域（关闭后再打开时优先落点；旧文档缺字段视为空）。
+    var lastPreferredRegionByKind: [String: DockRegionID]?
 
     static let currentSchemaVersion = 1
     static let defaultMaxBottomColumns = 2
@@ -204,6 +206,16 @@ struct WindowDockLayout: Codable, Equatable, Sendable {
     var resolvedTrailingSizeCache: DockTrailingSizeCache {
         get { trailingSizeCache ?? .default }
         set { trailingSizeCache = newValue }
+    }
+
+    func preferredRegion(for kind: PanelKind) -> DockRegionID? {
+        lastPreferredRegionByKind?[kind.rawValue]
+    }
+
+    mutating func rememberPreferredRegion(_ region: DockRegionID, for kind: PanelKind) {
+        var map = lastPreferredRegionByKind ?? [:]
+        map[kind.rawValue] = region
+        lastPreferredRegionByKind = map
     }
 
     func instance(for id: PanelInstanceID) -> PanelInstance? {
@@ -314,7 +326,8 @@ extension WindowDockLayout {
             rightPanelAutoHide: true,
             maxBottomColumns: defaultMaxBottomColumns,
             lastTrailingDesired: .default,
-            trailingSizeCache: .default
+            trailingSizeCache: .default,
+            lastPreferredRegionByKind: nil
         )
     }
 }

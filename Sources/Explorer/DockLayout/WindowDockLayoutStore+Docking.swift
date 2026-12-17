@@ -127,6 +127,7 @@ extension WindowDockLayoutStore {
             appendToBottom(id, in: &doc, select: true)
         }
 
+        doc.rememberPreferredRegion(region, for: instance.kind)
         refreshRegionVisibility(&doc)
         replaceDocument(doc)
         return true
@@ -203,9 +204,13 @@ extension WindowDockLayoutStore {
                 doc.trailing.stack = nil
             }
         case .bottom:
-            // Preview 默认不落底；调用方应传 trailing。若显式要求 bottom 则允许。
+            // 底部隐藏时清掉休眠标签（常见为隐藏态 Output），避免「只开 AI」却带出终端。
+            if !doc.bottom.isVisible {
+                clearBottomHostSlots(in: &doc)
+            }
             appendToBottom(id, in: &doc, select: true)
         }
+        doc.rememberPreferredRegion(defaultRegion, for: kind)
         refreshRegionVisibility(&doc)
         replaceDocument(doc)
         return .created
@@ -232,8 +237,12 @@ extension WindowDockLayoutStore {
                         doc.trailing.tabs = PanelTabGroup(orderedIDs: ids, selectedID: id)
                         doc.trailing.stack = nil
                     case .bottom:
+                        if !doc.bottom.isVisible {
+                            clearBottomHostSlots(in: &doc)
+                        }
                         appendToBottom(id, in: &doc, select: true)
                     }
+                    doc.rememberPreferredRegion(region, for: .output)
                     refreshRegionVisibility(&doc)
                     replaceDocument(doc)
                 }
@@ -256,8 +265,12 @@ extension WindowDockLayoutStore {
             doc.trailing.tabs = PanelTabGroup(orderedIDs: ids, selectedID: id)
             doc.trailing.stack = nil
         case .bottom:
+            if !doc.bottom.isVisible {
+                clearBottomHostSlots(in: &doc)
+            }
             appendToBottom(id, in: &doc, select: true)
         }
+        doc.rememberPreferredRegion(region, for: .output)
         refreshRegionVisibility(&doc)
         replaceDocument(doc)
         return .created
@@ -332,6 +345,9 @@ extension WindowDockLayoutStore {
 
     func closeInstance(_ id: PanelInstanceID) {
         var doc = document
+        if let kind = doc.instance(for: id)?.kind, let region = region(ofInstance: id) {
+            doc.rememberPreferredRegion(region, for: kind)
+        }
         removeFromAllHosts(id: id, in: &doc)
         doc.instances.removeValue(forKey: id.uuidString)
         refreshRegionVisibility(&doc)
