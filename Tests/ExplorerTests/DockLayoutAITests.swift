@@ -71,6 +71,19 @@ struct DockLayoutAITests {
         #expect(store.trailingOrderedKinds == [.ai, .preview])
     }
 
+    @Test func aiPreferredHeightPointsPersistInStack() {
+        let store = WindowDockLayoutStore(defaults: makeDefaults("AI.heightPersist"))
+        store.setShowSnippets(false)
+        store.setShowGit(false)
+        _ = store.focusOrCreate(.ai, defaultRegion: .trailing)
+        store.setTrailingHostMode(.stack)
+        #expect(store.preferredHeightPoints(for: .ai) == nil)
+        store.setPreferredHeightPoints(280, for: .ai)
+        #expect(store.preferredHeightPoints(for: .ai) == 280)
+        #expect(store.trailingHostMode == .stack)
+        #expect(store.trailingOrderedKinds.contains(.ai))
+    }
+
     @Test func aiAloneOnTrailingKeepsRightPanelVisible() {
         let layout = ExplorerWindowLayoutState(defaults: makeDefaults("AI.trailAlone"))
         layout.showPreview = false
