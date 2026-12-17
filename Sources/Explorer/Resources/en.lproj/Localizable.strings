@@ -63,6 +63,9 @@
 "ai.attachment.spreadsheet_failed" = "Could not extract spreadsheet text.";
 "ai.attachment.truncated" = "(truncated)";
 "ai.attachment.vision_unavailable" = "Current model may not support vision; image content may be metadata-only. Set a vision default in Settings → AI.";
+"ai.chat.copied_raw" = "Copied";
+"ai.chat.copy_raw" = "Copy Original";
+"ai.chat.copy_raw_help" = "Copy the original Markdown source of this message";
 "ai.chat.default_attachment_prompt" = "Please review the attached files/folders and summarize the key points.";
 "ai.chat.delete_session" = "Delete Chat";
 "ai.chat.empty_hint" = "Configure a provider in Settings → AI, then start chatting.";
@@ -101,6 +104,8 @@
 "ai.history.source_snippet_generic" = "From Snippet";
 "ai.history.title" = "Chat History";
 "ai.history.unpin" = "Unpin";
+"ai.mode.allow_auto_switch" = "Always Auto-switch";
+"ai.mode.allow_auto_switch_help" = "Switch now, and automatically switch modes next time without asking. Change this later in Settings → AI.";
 "ai.mode.analyze" = "Analyze";
 "ai.mode.analyze_subtitle" = "Extract docs & tables";
 "ai.mode.ask" = "Ask";
@@ -947,9 +952,12 @@
 "settings.ai.api_key" = "API Key";
 "settings.ai.api_key_saved" = "API Key saved locally";
 "settings.ai.auto_switch_chat_mode" = "Auto-switch task mode";
-"settings.ai.auto_switch_chat_mode_footer" = "When off, MeoFind asks before switching modes (e.g. Ask → Analyze for spreadsheets). When on, it switches automatically and shows a short notice.";
+"settings.ai.auto_switch_chat_mode_footer" = "Manual: ask before switching (e.g. Ask → Analyze for spreadsheets). Automatic: switch silently and show a short notice. You can also enable Automatic from the suggestion banner.";
 "settings.ai.base_url" = "Base URL";
+"settings.ai.chat_mode_auto" = "Automatic";
+"settings.ai.chat_mode_manual" = "Manual";
 "settings.ai.chat_mode_section" = "Chat Modes";
+"settings.ai.chat_mode_switch_style" = "Mode switching";
 "settings.ai.clear_discovered_selection" = "Clear";
 "settings.ai.custom_model_id" = "Model ID";
 "settings.ai.custom_model_name" = "Display Name";

@@ -368,6 +368,15 @@ enum L10n {
             static var defaultsSection: String { ModuleLocalization.localized("settings.ai.defaults_section", bundle: .module) }
             static var defaultsFooter: String { ModuleLocalization.localized("settings.ai.defaults_footer", bundle: .module) }
             static var chatModeSection: String { ModuleLocalization.localized("settings.ai.chat_mode_section", bundle: .module) }
+            static var chatModeSwitchStyle: String {
+                ModuleLocalization.localized("settings.ai.chat_mode_switch_style", bundle: .module)
+            }
+            static var chatModeManual: String {
+                ModuleLocalization.localized("settings.ai.chat_mode_manual", bundle: .module)
+            }
+            static var chatModeAuto: String {
+                ModuleLocalization.localized("settings.ai.chat_mode_auto", bundle: .module)
+            }
             static var autoSwitchChatMode: String {
                 ModuleLocalization.localized("settings.ai.auto_switch_chat_mode", bundle: .module)
             }
@@ -778,6 +787,9 @@ enum L10n {
             static var emptyHint: String { ModuleLocalization.localized("ai.chat.empty_hint", bundle: .module) }
             static var roleUser: String { ModuleLocalization.localized("ai.chat.role_user", bundle: .module) }
             static var roleAssistant: String { ModuleLocalization.localized("ai.chat.role_assistant", bundle: .module) }
+            static var copyRaw: String { ModuleLocalization.localized("ai.chat.copy_raw", bundle: .module) }
+            static var copiedRaw: String { ModuleLocalization.localized("ai.chat.copied_raw", bundle: .module) }
+            static var copyRawHelp: String { ModuleLocalization.localized("ai.chat.copy_raw_help", bundle: .module) }
             static var noModel: String { ModuleLocalization.localized("ai.chat.no_model", bundle: .module) }
             static var defaultAttachmentPrompt: String {
                 ModuleLocalization.localized("ai.chat.default_attachment_prompt", bundle: .module)
@@ -833,6 +845,12 @@ enum L10n {
                 ModuleLocalization.localized("ai.mode.switch_and_send", bundle: .module)
             }
             static var keepAndSend: String { ModuleLocalization.localized("ai.mode.keep_and_send", bundle: .module) }
+            static var allowAutoSwitch: String {
+                ModuleLocalization.localized("ai.mode.allow_auto_switch", bundle: .module)
+            }
+            static var allowAutoSwitchHelp: String {
+                ModuleLocalization.localized("ai.mode.allow_auto_switch_help", bundle: .module)
+            }
             static var reasonVision: String { ModuleLocalization.localized("ai.mode.reason_vision", bundle: .module) }
             static var reasonCode: String { ModuleLocalization.localized("ai.mode.reason_code", bundle: .module) }
             static var reasonSpreadsheet: String {

@@ -21574,6 +21574,57 @@
         }
       }
     },
+    "ai.chat.copy_raw": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Original"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制原文"
+          }
+        }
+      }
+    },
+    "ai.chat.copied_raw": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制"
+          }
+        }
+      }
+    },
+    "ai.chat.copy_raw_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the original Markdown source of this message"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制本条消息的原始 Markdown 文本"
+          }
+        }
+      }
+    },
     "ai.chat.no_model": {
       "extractionState": "manual",
       "localizations": {
@@ -23206,6 +23257,40 @@
         }
       }
     },
+    "ai.mode.allow_auto_switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always Auto-switch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许自动切换"
+          }
+        }
+      }
+    },
+    "ai.mode.allow_auto_switch_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch now, and automatically switch modes next time without asking. Change this later in Settings → AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即切换并发送，且以后自动切换、不再询问。可在「设置 → AI」中改回手动。"
+          }
+        }
+      }
+    },
     "ai.mode.reason_vision": {
       "extractionState": "manual",
       "localizations": {
@@ -23410,19 +23495,70 @@
         }
       }
     },
+    "settings.ai.chat_mode_switch_style": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode switching"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模式切换"
+          }
+        }
+      }
+    },
+    "settings.ai.chat_mode_manual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动"
+          }
+        }
+      }
+    },
+    "settings.ai.chat_mode_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
     "settings.ai.auto_switch_chat_mode_footer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When off, MeoFind asks before switching modes (e.g. Ask → Analyze for spreadsheets). When on, it switches automatically and shows a short notice."
+            "value": "Manual: ask before switching (e.g. Ask → Analyze for spreadsheets). Automatic: switch silently and show a short notice. You can also enable Automatic from the suggestion banner."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭时：模式不匹配会先确认（例如对话→分析以处理表格）。开启后：按任务特点自动切换并短暂提示。"
+            "value": "手动：模式不匹配时先确认（例如对话→分析以处理表格）。自动：按任务特点静默切换并短暂提示。也可在建议横幅中点「允许自动切换」。"
           }
         }
       }

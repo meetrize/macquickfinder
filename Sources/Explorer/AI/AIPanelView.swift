@@ -18,6 +18,7 @@ struct AIPanelView: View {
     @State private var showModePicker = false
     @State private var showModelPicker = false
     @State private var actionsByMessageID: [UUID: [AIFileActionSuggestion]] = [:]
+    @State private var copiedMessageID: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -251,6 +252,7 @@ struct AIPanelView: View {
     @ViewBuilder
     private func messageBubble(_ message: AIChatMessage) -> some View {
         let isUser = message.role == .user
+        let isStreamingAssistant = !isUser && chat.streamingAssistantID == message.id
         HStack {
             if isUser { Spacer(minLength: 24) }
             VStack(alignment: .leading, spacing: 4) {
@@ -265,18 +267,17 @@ struct AIPanelView: View {
                 Group {
                     if isUser {
                         Text(message.content)
+                            .font(.system(size: 12))
                             .textSelection(.enabled)
-                    } else if message.content.isEmpty, chat.streamingAssistantID == message.id {
+                    } else if message.content.isEmpty, isStreamingAssistant {
                         ProgressView()
                             .controlSize(.small)
                     } else {
-                        AIMarkdownText(text: message.content)
-                            .textSelection(.enabled)
+                        AIMarkdownView(markdown: message.content)
                     }
                 }
-                .font(.system(size: 12))
 
-                if !isUser, chat.streamingAssistantID != message.id {
+                if !isUser, !isStreamingAssistant {
                     let parsed = actionsByMessageID[message.id]
                         ?? AIActionParser.parseSuggestions(from: message.content)
                     if !parsed.isEmpty {
@@ -313,6 +314,10 @@ struct AIPanelView: View {
                         .padding(.top, 4)
                     }
                 }
+
+                if !message.content.isEmpty, !isStreamingAssistant {
+                    messageCopyRawButton(message)
+                }
             }
             .padding(10)
             .background(
@@ -320,6 +325,36 @@ struct AIPanelView: View {
                     .fill(isUser ? Color.accentColor.opacity(0.14) : Color(nsColor: .controlBackgroundColor))
             )
             if !isUser { Spacer(minLength: 24) }
+        }
+    }
+
+    private func messageCopyRawButton(_ message: AIChatMessage) -> some View {
+        let justCopied = copiedMessageID == message.id
+        return Button {
+            copyMessageRaw(message)
+        } label: {
+            Label(
+                justCopied ? L10n.AI.Chat.copiedRaw : L10n.AI.Chat.copyRaw,
+                systemImage: justCopied ? "checkmark" : "doc.on.doc"
+            )
+            .font(.system(size: 10, weight: .medium))
+        }
+        .buttonStyle(.borderless)
+        .controlSize(.mini)
+        .foregroundStyle(justCopied ? Color.green : Color.secondary)
+        .help(L10n.AI.Chat.copyRawHelp)
+        .padding(.top, 2)
+    }
+
+    private func copyMessageRaw(_ message: AIChatMessage) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(message.content, forType: .string)
+        copiedMessageID = message.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            if copiedMessageID == message.id {
+                copiedMessageID = nil
+            }
         }
     }
 
@@ -472,6 +507,13 @@ struct AIPanelView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+
+                Button(L10n.AI.Mode.allowAutoSwitch) {
+                    chat.enableAutoSwitchAndAcceptSuggestion()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help(L10n.AI.Mode.allowAutoSwitchHelp)
             }
         }
         .padding(.horizontal, 10)
@@ -559,20 +601,3 @@ struct AIPanelView: View {
     }
 }
 
-private struct AIMarkdownText: View {
-    let text: String
-
-    var body: some View {
-        Text(attributed)
-    }
-
-    private var attributed: AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(
-            interpretedSyntax: .full
-        )
-        if let value = try? AttributedString(markdown: text, options: options) {
-            return value
-        }
-        return AttributedString(text)
-    }
-}

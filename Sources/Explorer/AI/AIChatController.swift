@@ -193,6 +193,12 @@ final class AIChatController: ObservableObject {
         }
     }
 
+    /// 开启「自动切换」偏好，并按建议切换后发送。
+    func enableAutoSwitchAndAcceptSuggestion() {
+        autoSwitchChatMode = true
+        acceptModeSuggestionAndSend()
+    }
+
     /// 忽略建议，按当前模式发送。
     func dismissModeSuggestionAndSend() {
         let deferred = deferredSend

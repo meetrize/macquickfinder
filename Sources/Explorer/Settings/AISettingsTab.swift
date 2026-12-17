@@ -3,6 +3,7 @@ import SwiftUI
 struct AISettingsTab: View {
     @ObservedObject private var store = AIProviderStore.shared
     @ObservedObject private var usage = AIUsageStore.shared
+    @ObservedObject private var chat = AIChatController.shared
     @State private var selectedProviderID: UUID?
     @State private var apiKeyDraft = ""
     @State private var isAPIKeyVisible = false
@@ -410,13 +411,17 @@ struct AISettingsTab: View {
 
     private var chatModeSettingsSection: some View {
         Section {
-            Toggle(
-                L10n.Settings.AI.autoSwitchChatMode,
-                isOn: Binding(
-                    get: { AIChatController.shared.autoSwitchChatMode },
-                    set: { AIChatController.shared.autoSwitchChatMode = $0 }
+            Picker(
+                L10n.Settings.AI.chatModeSwitchStyle,
+                selection: Binding(
+                    get: { chat.autoSwitchChatMode },
+                    set: { chat.autoSwitchChatMode = $0 }
                 )
-            )
+            ) {
+                Text(L10n.Settings.AI.chatModeManual).tag(false)
+                Text(L10n.Settings.AI.chatModeAuto).tag(true)
+            }
+            .pickerStyle(.segmented)
         } header: {
             Text(L10n.Settings.AI.chatModeSection)
         } footer: {
