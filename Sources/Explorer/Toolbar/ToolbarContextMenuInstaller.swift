@@ -500,13 +500,22 @@ enum ToolbarContextMenuHitTesting {
     }
 
     private static func isInTitlebarToolbarRegion(_ event: NSEvent, in window: NSWindow) -> Bool {
-        guard let root = window.contentView?.superview else { return false }
-        let point = root.convert(event.locationInWindow, from: nil)
-        let titlebarHeight: CGFloat = window.toolbar?.sizeMode == .regular ? 52 : 38
-        guard point.y >= root.bounds.height - titlebarHeight else { return false }
+        // 用系统 contentLayoutRect 划分标题栏/工具栏与内容区，勿用硬编码顶栏高度：
+        // 否则右侧标签栏（贴在内容区顶部）会被误判为工具栏，先弹出「自定义工具栏」。
+        isLocationInTitlebarToolbarRegion(
+            locationInWindow: event.locationInWindow,
+            contentLayoutRect: window.contentLayoutRect
+        )
+    }
 
-        let trafficLightsReservedWidth: CGFloat = 78
-        guard point.x >= trafficLightsReservedWidth else { return false }
+    /// 纯几何判定（可单测）：仅当点击在内容布局矩形之上，且避开红绿灯时，才算标题栏工具栏区。
+    static func isLocationInTitlebarToolbarRegion(
+        locationInWindow: NSPoint,
+        contentLayoutRect: NSRect,
+        trafficLightsReservedWidth: CGFloat = 78
+    ) -> Bool {
+        guard locationInWindow.y > contentLayoutRect.maxY else { return false }
+        guard locationInWindow.x >= trafficLightsReservedWidth else { return false }
         return true
     }
 }
