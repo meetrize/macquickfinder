@@ -5,6 +5,10 @@ struct AISuggestedActionsView: View {
     let cwd: String
     var onApplied: (() -> Void)?
 
+    @ObservedObject private var chat = AIChatController.shared
+    @State private var allowFutureWithoutApproval = false
+    @State private var didAttemptAutoApply = false
+
     private var pendingCount: Int {
         suggestions.filter { $0.selected && $0.status == .pending }.count
     }
@@ -19,24 +23,30 @@ struct AISuggestedActionsView: View {
                     Toggle("", isOn: $item.selected)
                         .labelsHidden()
                         .disabled(item.status != .pending)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.summary)
-                            .font(.system(size: 11, design: .monospaced))
-                            .textSelection(.enabled)
-                        statusLabel(item.status)
-                    }
+                    Text(item.displaySummary)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(statusColor(item.status))
+                        .textSelection(.enabled)
                     Spacer(minLength: 0)
                 }
             }
 
-            HStack {
+            HStack(alignment: .center, spacing: 10) {
                 Button(L10n.AI.Actions.applySelected) {
-                    suggestions = AIActionApplier.apply(suggestions, cwd: cwd)
-                    onApplied?()
+                    applySelected(rememberAllowWithoutApproval: allowFutureWithoutApproval)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(pendingCount == 0)
+
+                if chat.requireActionApproval {
+                    Toggle(isOn: $allowFutureWithoutApproval) {
+                        Text(L10n.AI.Actions.allowWithoutApproval)
+                            .font(.system(size: 10))
+                    }
+                    .toggleStyle(.checkbox)
+                    .help(L10n.AI.Actions.allowWithoutApprovalHelp)
+                }
 
                 if suggestions.contains(where: {
                     if case .applied = $0.status { return true }
@@ -54,25 +64,53 @@ struct AISuggestedActionsView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.accentColor.opacity(0.08))
         )
+        .onAppear {
+            autoApplyIfAllowed()
+        }
+        .onChange(of: chat.requireActionApproval) { requiresApproval in
+            if !requiresApproval {
+                didAttemptAutoApply = false
+                autoApplyIfAllowed()
+            }
+        }
     }
 
-    @ViewBuilder
-    private func statusLabel(_ status: AIFileActionSuggestion.ApplyStatus) -> some View {
+    private func applySelected(rememberAllowWithoutApproval: Bool) {
+        if rememberAllowWithoutApproval {
+            chat.requireActionApproval = false
+            allowFutureWithoutApproval = false
+        }
+        suggestions = AIActionApplier.apply(
+            suggestions,
+            cwd: cwd,
+            requireApproval: chat.requireActionApproval
+        )
+        onApplied?()
+    }
+
+    private func autoApplyIfAllowed() {
+        guard !chat.requireActionApproval else { return }
+        guard !didAttemptAutoApply else { return }
+        guard pendingCount > 0 else { return }
+        didAttemptAutoApply = true
+        suggestions = AIActionApplier.apply(
+            suggestions,
+            cwd: cwd,
+            requireApproval: false
+        )
+        onApplied?()
+    }
+
+    private func statusColor(_ status: AIFileActionSuggestion.ApplyStatus) -> Color {
         switch status {
         case .pending:
-            EmptyView()
+            return Color.accentColor
         case .applied:
-            Text(L10n.AI.Actions.statusApplied)
-                .font(.system(size: 10))
-                .foregroundStyle(.green)
-        case .failed(let message):
-            Text(L10n.AI.Actions.statusFailed(message))
-                .font(.system(size: 10))
-                .foregroundStyle(.red)
+            return Color.green
+        case .failed:
+            return Color.red
         case .skipped:
-            Text(L10n.AI.Actions.statusSkipped)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+            return Color.secondary
         }
     }
 }

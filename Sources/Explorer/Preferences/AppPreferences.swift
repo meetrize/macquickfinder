@@ -177,6 +177,8 @@ enum AppPreferences {
         static let autoSwitchChatMode = "ai.autoSwitchChatMode"
         /// 上次选用的任务模式 rawValue。
         static let lastChatMode = "ai.lastChatMode"
+        /// 应用 AI 文件操作建议前是否需要确认（默认 true；未写入时视为 true）。
+        static let requireActionApproval = "ai.requireActionApproval"
     }
 }
 

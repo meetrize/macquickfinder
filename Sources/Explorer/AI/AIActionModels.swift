@@ -58,24 +58,42 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
         self.status = status
     }
 
-    var summary: String {
+    /// 路径与参数部分（不含操作动词）。
+    var targetDetail: String {
         switch op {
         case .rename:
-            return "rename \(from ?? "?") → \(to ?? "?")"
+            return "\(from ?? "?") → \(to ?? "?")"
         case .move:
-            return "move \(from ?? "?") → \(to ?? "?")"
+            return "\(from ?? "?") → \(to ?? "?")"
         case .mkdir:
-            return "mkdir \(path ?? to ?? "?")"
+            return path ?? to ?? "?"
         case .delete:
-            return "delete \(path ?? from ?? "?")"
+            return path ?? from ?? "?"
         case .write:
             let target = path ?? to ?? "?"
             let bytes = content?.utf8.count ?? 0
-            return "write \(target) (\(bytes) bytes)"
+            return "\(target) \(L10n.AI.Actions.bytesLabel(bytes))"
         case .unknown:
-            return "unknown"
+            return path ?? from ?? to ?? "?"
         }
     }
+
+    /// 单行展示：状态动词在前，后跟路径（如「写入 path」/「已写入 path」）。
+    var displaySummary: String {
+        switch status {
+        case .pending:
+            return "\(L10n.AI.Actions.opLabel(op, done: false)) \(targetDetail)"
+        case .applied:
+            return "\(L10n.AI.Actions.opLabel(op, done: true)) \(targetDetail)"
+        case .skipped:
+            return "\(L10n.AI.Actions.statusSkipped) \(targetDetail)"
+        case .failed(let message):
+            return "\(L10n.AI.Actions.statusFailed(message)) \(targetDetail)"
+        }
+    }
+
+    /// 兼容旧调用；等同 `displaySummary`。
+    var summary: String { displaySummary }
 
     var isDestructive: Bool {
         switch op {

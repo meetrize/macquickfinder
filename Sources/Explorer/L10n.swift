@@ -383,6 +383,15 @@ enum L10n {
             static var autoSwitchChatModeFooter: String {
                 ModuleLocalization.localized("settings.ai.auto_switch_chat_mode_footer", bundle: .module)
             }
+            static var actionApprovalSection: String {
+                ModuleLocalization.localized("settings.ai.action_approval_section", bundle: .module)
+            }
+            static var requireActionApproval: String {
+                ModuleLocalization.localized("settings.ai.require_action_approval", bundle: .module)
+            }
+            static var requireActionApprovalFooter: String {
+                ModuleLocalization.localized("settings.ai.require_action_approval_footer", bundle: .module)
+            }
             static var defaultGlobal: String { ModuleLocalization.localized("settings.ai.default_global", bundle: .module) }
             static var defaultVision: String { ModuleLocalization.localized("settings.ai.default_vision", bundle: .module) }
             static var defaultCode: String { ModuleLocalization.localized("settings.ai.default_code", bundle: .module) }
@@ -974,6 +983,12 @@ enum L10n {
             static var applySelected: String {
                 ModuleLocalization.localized("ai.actions.apply_selected", bundle: .module)
             }
+            static var allowWithoutApproval: String {
+                ModuleLocalization.localized("ai.actions.allow_without_approval", bundle: .module)
+            }
+            static var allowWithoutApprovalHelp: String {
+                ModuleLocalization.localized("ai.actions.allow_without_approval_help", bundle: .module)
+            }
             static var appliedHint: String {
                 ModuleLocalization.localized("ai.actions.applied_hint", bundle: .module)
             }
@@ -1021,6 +1036,42 @@ enum L10n {
                     format: ModuleLocalization.localizedFromTable("ai.actions.status_failed %@", bundle: .module),
                     detail
                 )
+            }
+
+            static func bytesLabel(_ count: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.actions.bytes %lld", bundle: .module),
+                    Int64(count)
+                )
+            }
+
+            static func opLabel(_ op: AIFileActionSuggestion.Op, done: Bool) -> String {
+                switch (op, done) {
+                case (.write, false):
+                    return ModuleLocalization.localized("ai.actions.op.write", bundle: .module)
+                case (.write, true):
+                    return ModuleLocalization.localized("ai.actions.op.write_done", bundle: .module)
+                case (.rename, false):
+                    return ModuleLocalization.localized("ai.actions.op.rename", bundle: .module)
+                case (.rename, true):
+                    return ModuleLocalization.localized("ai.actions.op.rename_done", bundle: .module)
+                case (.move, false):
+                    return ModuleLocalization.localized("ai.actions.op.move", bundle: .module)
+                case (.move, true):
+                    return ModuleLocalization.localized("ai.actions.op.move_done", bundle: .module)
+                case (.mkdir, false):
+                    return ModuleLocalization.localized("ai.actions.op.mkdir", bundle: .module)
+                case (.mkdir, true):
+                    return ModuleLocalization.localized("ai.actions.op.mkdir_done", bundle: .module)
+                case (.delete, false):
+                    return ModuleLocalization.localized("ai.actions.op.delete", bundle: .module)
+                case (.delete, true):
+                    return ModuleLocalization.localized("ai.actions.op.delete_done", bundle: .module)
+                case (.unknown, false):
+                    return ModuleLocalization.localized("ai.actions.op.unknown", bundle: .module)
+                case (.unknown, true):
+                    return ModuleLocalization.localized("ai.actions.op.unknown_done", bundle: .module)
+                }
             }
         }
 

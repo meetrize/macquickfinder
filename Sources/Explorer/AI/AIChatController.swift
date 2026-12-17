@@ -33,6 +33,12 @@ final class AIChatController: ObservableObject {
             UserDefaults.standard.set(autoSwitchChatMode, forKey: AppPreferences.AI.autoSwitchChatMode)
         }
     }
+    /// 应用「应用建议」前是否需要确认；关闭后自动应用且跳过非破坏性确认。
+    @Published var requireActionApproval: Bool {
+        didSet {
+            UserDefaults.standard.set(requireActionApproval, forKey: AppPreferences.AI.requireActionApproval)
+        }
+    }
     /// 面板手动选中的模型；`nil` 表示跟随当前任务模式的默认槽。
     @Published private(set) var modelOverride: AIModelRef?
 
@@ -58,6 +64,13 @@ final class AIChatController: ObservableObject {
             self.chatMode = .ask
         }
         self.autoSwitchChatMode = UserDefaults.standard.bool(forKey: AppPreferences.AI.autoSwitchChatMode)
+        if UserDefaults.standard.object(forKey: AppPreferences.AI.requireActionApproval) == nil {
+            self.requireActionApproval = true
+        } else {
+            self.requireActionApproval = UserDefaults.standard.bool(
+                forKey: AppPreferences.AI.requireActionApproval
+            )
+        }
         if let first = sessions.sessions.first {
             activeSessionID = first.id
         }

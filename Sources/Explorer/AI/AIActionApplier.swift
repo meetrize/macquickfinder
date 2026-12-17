@@ -5,39 +5,29 @@ import Foundation
 enum AIActionApplier {
     static func apply(
         _ suggestions: [AIFileActionSuggestion],
-        cwd: String
+        cwd: String,
+        requireApproval: Bool = true
     ) -> [AIFileActionSuggestion] {
         let selected = suggestions.filter { $0.selected && $0.status == .pending }
         guard !selected.isEmpty else { return suggestions }
 
-        if selected.contains(where: \.isDestructive) {
-            let ok = DestructiveActionConfirmer.confirmDestructiveSnippet(
-                title: L10n.AI.Actions.confirmTitle,
-                message: L10n.AI.Actions.confirmMessage(selected.count)
-            )
-            guard ok else {
-                return suggestions.map { item in
-                    var copy = item
-                    if copy.selected && copy.status == .pending {
-                        copy.status = .skipped
-                    }
-                    return copy
-                }
-            }
-        } else {
-            let alert = NSAlert()
-            alert.messageText = L10n.AI.Actions.confirmTitle
-            alert.informativeText = L10n.AI.Actions.confirmMessage(selected.count)
-            alert.alertStyle = .informational
-            alert.addButton(withTitle: L10n.Action.ok)
-            alert.addButton(withTitle: L10n.Action.cancel)
-            guard alert.runModal() == .alertFirstButtonReturn else {
-                return suggestions.map { item in
-                    var copy = item
-                    if copy.selected && copy.status == .pending {
-                        copy.status = .skipped
-                    }
-                    return copy
+        let needsConfirm = requireApproval || selected.contains(where: \.isDestructive)
+        if needsConfirm {
+            if selected.contains(where: \.isDestructive) {
+                let ok = DestructiveActionConfirmer.confirmDestructiveSnippet(
+                    title: L10n.AI.Actions.confirmTitle,
+                    message: L10n.AI.Actions.confirmMessage(selected.count)
+                )
+                guard ok else { return markSelectedSkipped(suggestions) }
+            } else {
+                let alert = NSAlert()
+                alert.messageText = L10n.AI.Actions.confirmTitle
+                alert.informativeText = L10n.AI.Actions.confirmMessage(selected.count)
+                alert.alertStyle = .informational
+                alert.addButton(withTitle: L10n.Action.ok)
+                alert.addButton(withTitle: L10n.Action.cancel)
+                guard alert.runModal() == .alertFirstButtonReturn else {
+                    return markSelectedSkipped(suggestions)
                 }
             }
         }
@@ -52,6 +42,18 @@ enum AIActionApplier {
                 next.status = .failed(error.localizedDescription)
             }
             return next
+        }
+    }
+
+    private static func markSelectedSkipped(
+        _ suggestions: [AIFileActionSuggestion]
+    ) -> [AIFileActionSuggestion] {
+        suggestions.map { item in
+            var copy = item
+            if copy.selected && copy.status == .pending {
+                copy.status = .skipped
+            }
+            return copy
         }
     }
 

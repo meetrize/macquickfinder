@@ -37,6 +37,7 @@ struct AISettingsTab: View {
                 }
                 defaultsSection
                 chatModeSettingsSection
+                actionApprovalSection
                 usageSection
                 toolsSection
             }
@@ -426,6 +427,23 @@ struct AISettingsTab: View {
             Text(L10n.Settings.AI.chatModeSection)
         } footer: {
             Text(L10n.Settings.AI.autoSwitchChatModeFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var actionApprovalSection: some View {
+        Section {
+            Toggle(
+                L10n.Settings.AI.requireActionApproval,
+                isOn: Binding(
+                    get: { chat.requireActionApproval },
+                    set: { chat.requireActionApproval = $0 }
+                )
+            )
+        } header: {
+            Text(L10n.Settings.AI.actionApprovalSection)
+        } footer: {
+            Text(L10n.Settings.AI.requireActionApprovalFooter)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
