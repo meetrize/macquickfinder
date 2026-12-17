@@ -204,8 +204,8 @@ final class JobStore: ObservableObject {
         flushStderrStreamTail(jobID: jobID)
         guard let idx = jobs.firstIndex(where: { $0.id == jobID }) else { return }
         if jobs[idx].status == .running {
-            if let process = jobs[idx].process, process.isRunning {
-                process.terminate()
+            if let process = jobs[idx].process {
+                JobProcessTermination.terminate(process)
             }
         }
         jobs[idx].process = nil
@@ -216,6 +216,21 @@ final class JobStore: ObservableObject {
         dispatchGitCompletion(jobID: jobID, status: .cancelled)
         dispatchJobCompletion(jobID: jobID, status: .cancelled)
         pumpQueue()
+    }
+
+    /// 关闭终端/输出面板时：终止所有运行中进程并清空 Job（不负责改 dock 布局）。
+    func terminateAndClearAllJobs() {
+        pendingShellRuns.removeAll()
+        for job in jobs where job.status == .running {
+            if let process = job.process {
+                JobProcessTermination.terminate(process)
+            }
+            dispatchArchiveCompletion(jobID: job.id, status: .cancelled)
+            dispatchGitCompletion(jobID: job.id, status: .cancelled)
+            dispatchJobCompletion(jobID: job.id, status: .cancelled)
+        }
+        jobs.removeAll()
+        selectedJobID = nil
     }
 
     /// 注册 Job 结束回调（终态只触发一次）。若 Job 已结束则立即回调。
@@ -301,28 +316,16 @@ final class JobStore: ObservableObject {
 
     /// 关闭全部 Job（不隐藏输出面板）。
     func removeAllJobs() {
-        pendingShellRuns.removeAll()
-        for job in jobs where job.status == .running {
-            if let process = job.process, process.isRunning {
-                process.terminate()
-            }
-        }
-        jobs.removeAll()
-        selectedJobID = nil
+        terminateAndClearAllJobs()
         closeOutputPanel(clearJobs: false)
     }
 
     /// 关闭输出面板；可选是否清空 Job 列表（总关闭按钮会取消运行中任务并清空）。
     func closeOutputPanel(clearJobs: Bool = true) {
-        pendingShellRuns.removeAll()
         if clearJobs {
-            for job in jobs where job.status == .running {
-                if let process = job.process, process.isRunning {
-                    process.terminate()
-                }
-            }
-            jobs.removeAll()
-            selectedJobID = nil
+            terminateAndClearAllJobs()
+        } else {
+            pendingShellRuns.removeAll()
         }
         if let layout = ActiveWindowLayoutCenter.shared.keyWindowLayout {
             ActiveWindowLayoutCenter.shared.hideOutputPanel(on: layout)
@@ -494,6 +497,7 @@ final class JobStore: ObservableObject {
         ProcessOutputStreamer.attach(to: process, jobID: jobID)
         do {
             try process.run()
+            JobProcessTermination.adoptOwnProcessGroup(process)
             markRunning(jobID: jobID, process: process)
         } catch {
             markFailed(jobID: jobID, message: error.localizedDescription)
@@ -546,6 +550,7 @@ final class JobStore: ObservableObject {
         ProcessOutputStreamer.attach(to: process, jobID: jobID)
         do {
             try process.run()
+            JobProcessTermination.adoptOwnProcessGroup(process)
             markRunning(jobID: jobID, process: process)
         } catch {
             markFailed(jobID: jobID, message: error.localizedDescription)
@@ -602,9 +607,8 @@ final class JobStore: ObservableObject {
 
     private func terminateProcess(for jobID: UUID) {
         guard let idx = jobs.firstIndex(where: { $0.id == jobID }),
-              let process = jobs[idx].process,
-              process.isRunning else { return }
-        process.terminate()
+              let process = jobs[idx].process else { return }
+        JobProcessTermination.terminate(process)
     }
 
     /// 将旧版独立 stderr 缓冲并入 stdout 时间线（避免错误信息堆在后续命令下方）。

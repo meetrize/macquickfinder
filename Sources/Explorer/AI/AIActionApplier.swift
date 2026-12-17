@@ -70,7 +70,9 @@ enum AIActionApplier {
             AIChatController.shared.appendActionResultSummary(
                 summaries.joined(separator: "\n\n"),
                 relatedAssistantMessageID: relatedAssistantMessageID,
-                status: localActionStatus(from: results)
+                status: localActionStatus(from: results),
+                cwd: cwd,
+                allowAutoVerifyContinue: true
             )
         }
         return results
@@ -304,11 +306,17 @@ enum AIActionApplier {
                 timeout: openLoadTimeout
             )
             switch result {
-            case .succeeded(let title, let finalURL):
+            case .succeeded(let title, let finalURL, let pageText):
+                var detail = "title: \(title)\nfinal: \(finalURL.absoluteString)"
+                if pageText.isEmpty {
+                    detail += "\npage_text: unavailable"
+                } else {
+                    detail += "\n--- page ---\n\(pageText)"
+                }
                 return openSummary(
                     requested: url.absoluteString,
                     status: "loaded",
-                    detail: "title: \(title)\nfinal: \(finalURL.absoluteString)"
+                    detail: detail
                 )
             case .failed(let message):
                 throw ApplyError.openFailedDetail(message)

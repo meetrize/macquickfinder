@@ -344,14 +344,19 @@ extension WindowDockLayoutStore {
     }
 
     func closeInstance(_ id: PanelInstanceID) {
+        let closedKind = document.instance(for: id)?.kind
         var doc = document
-        if let kind = doc.instance(for: id)?.kind, let region = region(ofInstance: id) {
+        if let kind = closedKind, let region = region(ofInstance: id) {
             doc.rememberPreferredRegion(region, for: kind)
         }
         removeFromAllHosts(id: id, in: &doc)
         doc.instances.removeValue(forKey: id.uuidString)
         refreshRegionVisibility(&doc)
         replaceDocument(doc)
+        // 关掉终端/输出标签时终止仍在跑的 shell（含 AI 本机执行），避免 UI 关掉进程还在。
+        if closedKind == .output, document.instanceID(for: .output) == nil {
+            JobStore.shared.terminateAndClearAllJobs()
+        }
     }
 
     // MARK: - Internals

@@ -41,8 +41,8 @@
 "action.services" = "Services";
 "action.show_finder_info" = "Get Info in Finder";
 "action.show_info" = "Get Info";
-"ai.actions.allow_without_approval" = "Allow applying without approval later";
-"ai.actions.allow_without_approval_help" = "Skip confirmation and auto-apply future suggestions (including shell/open). You can turn approval back on in Settings → AI.";
+"ai.actions.allow_without_approval" = "Allow auto-apply";
+"ai.actions.allow_without_approval_help" = "When on, MeoFind auto-applies suggestions (write/shell/open) without asking. Turn off anytime here or in Settings → AI.";
 "ai.actions.applied_hint" = "Some actions were applied.";
 "ai.actions.apply_selected" = "Apply selected";
 "ai.actions.ask_ai_continue" = "Ask AI to continue";
@@ -53,6 +53,8 @@
 "ai.actions.confirm_title" = "Apply AI suggestions?";
 "ai.actions.invalid_paths" = "Invalid path in suggestion.";
 "ai.actions.local_attention_hint %@" = "Attention: %@";
+"ai.actions.local_auto_retry_exhausted %lld" = "Auto-retried %lld times; click to continue";
+"ai.actions.local_auto_retry_progress %lld %lld" = "Auto-retry %lld of %lld…";
 "ai.actions.local_copy_command" = "Copy command";
 "ai.actions.local_kind_open" = "Open";
 "ai.actions.local_kind_other" = "Action";
@@ -62,6 +64,8 @@
 "ai.actions.local_open_title %@" = "Title: %@";
 "ai.actions.local_open_url_help" = "Open in preview";
 "ai.actions.local_output_expand" = "Show output";
+"ai.actions.local_page_expand" = "Show page text";
+"ai.actions.local_page_unavailable" = "Page text unavailable";
 "ai.actions.local_result_collapse" = "Show less";
 "ai.actions.local_result_expand" = "Show more";
 "ai.actions.local_result_title" = "Local execution";

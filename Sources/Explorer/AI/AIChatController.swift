@@ -131,11 +131,22 @@ final class AIChatController: ObservableObject {
         return (hasText || !pendingAttachments.isEmpty) && !isStreaming
     }
 
+    /// 预览/本机结果自动验证追问上限（本阶段写死）。
+    static let maxPreviewVerifyAutoRounds = 3
+
+    /// 当前会话已自动追问次数（达上限后停在「让 AI 继续」）。
+    @Published private(set) var previewVerifyAutoRound: Int = 0
+    /// 已用尽自动追问，UI 可提示「已自动重试 N 次」。
+    @Published private(set) var didExhaustPreviewVerifyAutoRounds: Bool = false
+
     /// 将「应用建议」的本机执行摘要写入当前会话（`localAction`，非用户泡）。
     func appendActionResultSummary(
         _ summary: String,
         relatedAssistantMessageID: UUID?,
-        status: AILocalActionStatus
+        status: AILocalActionStatus,
+        cwd: String = "",
+        selectedPaths: [String] = [],
+        allowAutoVerifyContinue: Bool = false
     ) {
         let trimmed = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -150,19 +161,60 @@ final class AIChatController: ObservableObject {
             localActionStatus: status
         )
         sessions.appendMessage(message, to: sessionID)
+
+        let parsed = AILocalActionResultParser.parse(
+            content: wrapped,
+            messageStatus: status
+        )
+        if !parsed.needsAIIntervention {
+            previewVerifyAutoRound = 0
+            didExhaustPreviewVerifyAutoRounds = false
+            return
+        }
+        guard allowAutoVerifyContinue, !isStreaming else { return }
+        if previewVerifyAutoRound < Self.maxPreviewVerifyAutoRounds {
+            previewVerifyAutoRound += 1
+            didExhaustPreviewVerifyAutoRounds = false
+            Task { @MainActor in
+                self.continueFromLocalActionResult(
+                    message,
+                    cwd: cwd,
+                    selectedPaths: selectedPaths,
+                    isAutomatic: true
+                )
+            }
+        } else {
+            didExhaustPreviewVerifyAutoRounds = true
+        }
     }
 
     /// 用本机失败/跳过摘要发起新一轮用户提问，让模型干预。
     func continueFromLocalActionResult(
         _ message: AIChatMessage,
         cwd: String = "",
-        selectedPaths: [String] = []
+        selectedPaths: [String] = [],
+        isAutomatic: Bool = false
     ) {
         guard message.role == .localAction else { return }
         guard !isStreaming else { return }
+        // 手动点「继续」：开启新的自动验证额度。
+        if !isAutomatic {
+            previewVerifyAutoRound = 0
+            didExhaustPreviewVerifyAutoRounds = false
+        }
         let prompt = L10n.AI.Actions.askAIContinuePrompt + "\n\n" + message.content
         draft = prompt
-        sendDraft(cwd: cwd, selectedPaths: selectedPaths, skipModeAdvise: true)
+        sendDraft(
+            cwd: cwd,
+            selectedPaths: selectedPaths,
+            skipModeAdvise: true,
+            preserveVerifyRound: true
+        )
+    }
+
+    func resetPreviewVerifyAutoRounds() {
+        previewVerifyAutoRound = 0
+        didExhaustPreviewVerifyAutoRounds = false
     }
 
     // MARK: - 应用建议状态（跨面板重建保留，避免切标签重复自动执行）
@@ -259,6 +311,7 @@ final class AIChatController: ObservableObject {
         actionApplyAttemptedMessageIDs = []
         actionApplyInFlightMessageIDs = []
         actionAutoApplyEligibleMessageIDs = []
+        resetPreviewVerifyAutoRounds()
     }
 
     func ensureSession() {
@@ -468,8 +521,12 @@ final class AIChatController: ObservableObject {
         cwd: String = "",
         selectedPaths: [String] = [],
         skipPrivacyPrompt: Bool = false,
-        skipModeAdvise: Bool = false
+        skipModeAdvise: Bool = false,
+        preserveVerifyRound: Bool = false
     ) {
+        if !preserveVerifyRound {
+            resetPreviewVerifyAutoRounds()
+        }
         var text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let expanded = AISlashCommand.expandIfNeeded(text, files: selectedPaths, cwd: cwd) {
             text = expanded

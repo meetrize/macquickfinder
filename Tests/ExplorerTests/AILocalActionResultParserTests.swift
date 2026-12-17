@@ -75,4 +75,49 @@ final class AILocalActionResultParserTests: XCTestCase {
         )
         XCTAssertNotNil(hit)
     }
+
+    func testOpenPageTextUnableToReadNeedsAttention() {
+        let sample = """
+        [MeoFind open]
+        url: http://localhost:8765/
+        status: loaded
+        title: 文件列表
+        final: http://localhost:8765/
+        --- page ---
+        文件列表
+        浅色主题 · 本地工作区浏览
+        无法读取这个目录
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertEqual(parsed.blocks.count, 1)
+        XCTAssertEqual(parsed.blocks[0].kind, .open)
+        XCTAssertEqual(parsed.blocks[0].outcome, .needsAttention)
+        XCTAssertTrue(parsed.blocks[0].pageText?.contains("无法读取这个目录") == true)
+        XCTAssertTrue(parsed.blocks[0].attentionReason?.contains("无法读取这个目录") == true)
+        XCTAssertTrue(parsed.needsAIIntervention)
+    }
+
+    func testOpenLoadedHealthyPageDoesNotNeedAttention() {
+        let sample = """
+        [MeoFind open]
+        url: http://localhost:8765/
+        status: loaded
+        title: 文件列表
+        --- page ---
+        名称
+        size.txt
+        12 B
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertEqual(parsed.blocks[0].outcome, .ok)
+        XCTAssertFalse(parsed.needsAIIntervention)
+    }
+
+    @MainActor
+    func testClipPageTextTruncates() {
+        let long = String(repeating: "a", count: AIURLPreviewController.pageTextMaxChars + 50)
+        let clipped = AIURLPreviewController.clipPageText(long)
+        XCTAssertTrue(clipped.contains("more chars"))
+        XCTAssertLessThan(clipped.count, long.count)
+    }
 }

@@ -49,6 +49,7 @@ enum ShellRunner {
 
         do {
             try process.run()
+            JobProcessTermination.adoptOwnProcessGroup(process)
             JobStore.shared.markRunning(jobID: jobID, process: process)
         } catch {
             JobStore.shared.markFailed(jobID: jobID, message: error.localizedDescription)

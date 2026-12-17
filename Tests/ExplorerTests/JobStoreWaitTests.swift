@@ -37,4 +37,35 @@ final class JobStoreWaitTests: XCTestCase {
 
         store.cancel(jobID: jobID)
     }
+
+    func testTerminateAndClearAllJobsKillsRunningProcess() throws {
+        let store = JobStore.shared
+        store.terminateAndClearAllJobs()
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["30"]
+        try process.run()
+        JobProcessTermination.adoptOwnProcessGroup(process)
+
+        let jobID = store.createJob(
+            snippetName: "test-kill",
+            displayCommand: "sleep 30",
+            source: .aiAction,
+            expandedContent: "sleep 30",
+            workingDirectory: NSTemporaryDirectory()
+        )
+        store.markRunning(jobID: jobID, process: process)
+        XCTAssertTrue(process.isRunning)
+
+        store.terminateAndClearAllJobs()
+
+        // SIGTERM 后进程应很快退出；给一点时间让内核回收。
+        let deadline = Date().addingTimeInterval(2)
+        while process.isRunning, Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        XCTAssertFalse(process.isRunning)
+        XCTAssertTrue(store.jobs.isEmpty)
+    }
 }

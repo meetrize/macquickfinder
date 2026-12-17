@@ -6,8 +6,13 @@ import Foundation
 final class AIURLPreviewController: ObservableObject {
     static let shared = AIURLPreviewController()
 
+    /// 页面可见正文截断上限（写入本机摘要）。
+    static let pageTextMaxChars = 3_000
+    /// `didFinish` 后等待前端异步渲染再抓文本。
+    static let pageSettleDelay: TimeInterval = 0.4
+
     enum LoadResult: Equatable {
-        case succeeded(title: String, finalURL: URL)
+        case succeeded(title: String, finalURL: URL, pageText: String)
         case failed(String)
         case timedOut
     }
@@ -15,6 +20,7 @@ final class AIURLPreviewController: ObservableObject {
     @Published private(set) var activeURL: URL?
     @Published private(set) var displayedURL: URL?
     @Published private(set) var pageTitle: String = ""
+    @Published private(set) var lastPageText: String = ""
     @Published private(set) var isLoading = false
     @Published private(set) var lastError: String?
     /// 地址栏文案（可编辑）；导航完成时在未编辑状态下回写。
@@ -92,6 +98,7 @@ final class AIURLPreviewController: ObservableObject {
         activeURL = nil
         displayedURL = nil
         pageTitle = ""
+        lastPageText = ""
         addressBarText = ""
         isLoading = false
         lastError = nil
@@ -99,7 +106,12 @@ final class AIURLPreviewController: ObservableObject {
         loadGeneration += 1
     }
 
-    func reportNavigationFinished(title: String?, url: URL?, generation: Int) {
+    func reportNavigationFinished(
+        title: String?,
+        url: URL?,
+        pageText: String?,
+        generation: Int
+    ) {
         guard generation == loadGeneration else { return }
         let finalURL = url ?? activeURL ?? displayedURL
         displayedURL = finalURL
@@ -111,10 +123,12 @@ final class AIURLPreviewController: ObservableObject {
         if !isEditingAddressBar, let finalURL {
             addressBarText = finalURL.absoluteString
         }
+        let clipped = Self.clipPageText(pageText ?? "")
+        lastPageText = clipped
         isLoading = false
         lastError = nil
         if let finalURL {
-            finishPending(.succeeded(title: pageTitle, finalURL: finalURL))
+            finishPending(.succeeded(title: pageTitle, finalURL: finalURL, pageText: clipped))
         } else {
             finishPending(.failed(L10n.AI.Actions.openFailed))
         }
@@ -127,6 +141,14 @@ final class AIURLPreviewController: ObservableObject {
         finishPending(.failed(message))
     }
 
+    nonisolated static func clipPageText(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if trimmed.count <= pageTextMaxChars { return trimmed }
+        let prefix = String(trimmed.prefix(pageTextMaxChars))
+        return prefix + "\n… (\(trimmed.count - pageTextMaxChars) more chars)"
+    }
+
     private func beginNavigation(to url: URL, waitForResult: Bool) {
         _ = waitForResult
         loadGeneration += 1
@@ -136,6 +158,7 @@ final class AIURLPreviewController: ObservableObject {
             addressBarText = url.absoluteString
         }
         pageTitle = ""
+        lastPageText = ""
         lastError = nil
         isLoading = true
     }

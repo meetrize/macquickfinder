@@ -7,7 +7,6 @@ struct AISuggestedActionsView: View {
     var onApplied: (() -> Void)?
 
     @ObservedObject private var chat = AIChatController.shared
-    @State private var allowFutureWithoutApproval = false
     /// 内联待确认（替代系统弹窗）。
     @State private var awaitingConfirmation = false
     @State private var isApplying = false
@@ -17,6 +16,14 @@ struct AISuggestedActionsView: View {
     }
 
     private var pendingCount: Int { pendingSelected.count }
+
+    /// 「允许自动应用」= 关闭「应用前需要批准」。
+    private var allowAutoApplyBinding: Binding<Bool> {
+        Binding(
+            get: { !chat.requireActionApproval },
+            set: { chat.requireActionApproval = !$0 }
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -61,36 +68,40 @@ struct AISuggestedActionsView: View {
     }
 
     private var actionBar: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Button(L10n.AI.Actions.applySelected) {
-                requestApply(rememberAllowWithoutApproval: allowFutureWithoutApproval)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .disabled(pendingCount == 0 || isApplying)
-
-            if isApplying {
-                ProgressView()
-                    .controlSize(.small)
-            }
-
-            if chat.requireActionApproval {
-                Toggle(isOn: $allowFutureWithoutApproval) {
-                    Text(L10n.AI.Actions.allowWithoutApproval)
-                        .font(.system(size: 10))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 10) {
+                Button(L10n.AI.Actions.applySelected) {
+                    requestApply()
                 }
-                .toggleStyle(.checkbox)
-                .help(L10n.AI.Actions.allowWithoutApprovalHelp)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(pendingCount == 0 || isApplying)
+
+                if isApplying {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+
+                Spacer(minLength: 0)
+
+                if suggestions.contains(where: {
+                    if case .applied = $0.status { return true }
+                    return false
+                }) {
+                    Text(L10n.AI.Actions.appliedHint)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
             }
 
-            if suggestions.contains(where: {
-                if case .applied = $0.status { return true }
-                return false
-            }) {
-                Text(L10n.AI.Actions.appliedHint)
+            // 始终可见：开启后自动应用；关闭后需手动确认。
+            Toggle(isOn: allowAutoApplyBinding) {
+                Text(L10n.AI.Actions.allowWithoutApproval)
                     .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
             }
+            .toggleStyle(.checkbox)
+            .help(L10n.AI.Actions.allowWithoutApprovalHelp)
+            .disabled(isApplying)
         }
     }
 
@@ -111,7 +122,7 @@ struct AISuggestedActionsView: View {
                 Spacer(minLength: 0)
             }
 
-            Toggle(isOn: $allowFutureWithoutApproval) {
+            Toggle(isOn: allowAutoApplyBinding) {
                 Text(L10n.AI.Actions.allowWithoutApproval)
                     .font(.system(size: 11))
             }
@@ -122,15 +133,13 @@ struct AISuggestedActionsView: View {
                 Button(L10n.Action.cancel) {
                     // 用户明确取消确认：记为已尝试，避免切回 AI 面板后又自动弹。
                     awaitingConfirmation = false
-                    allowFutureWithoutApproval = false
                     chat.markActionApplyAttempted(for: messageID)
                 }
                 .controlSize(.small)
 
                 Button(L10n.AI.Actions.confirmProceed) {
-                    let remember = allowFutureWithoutApproval
                     awaitingConfirmation = false
-                    performApply(rememberAllowWithoutApproval: remember)
+                    performApply()
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
@@ -147,26 +156,16 @@ struct AISuggestedActionsView: View {
         )
     }
 
-    private func requestApply(rememberAllowWithoutApproval: Bool) {
+    private func requestApply() {
         guard pendingCount > 0 else { return }
-        if rememberAllowWithoutApproval {
-            chat.requireActionApproval = false
-            allowFutureWithoutApproval = false
-            performApply(rememberAllowWithoutApproval: false)
-            return
-        }
         if chat.requireActionApproval {
             awaitingConfirmation = true
             return
         }
-        performApply(rememberAllowWithoutApproval: false)
+        performApply()
     }
 
-    private func performApply(rememberAllowWithoutApproval: Bool) {
-        if rememberAllowWithoutApproval {
-            chat.requireActionApproval = false
-            allowFutureWithoutApproval = false
-        }
+    private func performApply() {
         guard !isApplying else { return }
         // 先占坑：切标签重建视图时不会再次自动/手动重入同一消息。
         guard chat.beginActionApply(for: messageID, markAttempted: true) else { return }
@@ -197,7 +196,7 @@ struct AISuggestedActionsView: View {
         guard chat.isEligibleForAutoApply(messageID: messageID) else { return }
         guard pendingCount > 0 else { return }
         awaitingConfirmation = false
-        performApply(rememberAllowWithoutApproval: false)
+        performApply()
     }
 
     private func statusColor(_ status: AIFileActionSuggestion.ApplyStatus) -> Color {

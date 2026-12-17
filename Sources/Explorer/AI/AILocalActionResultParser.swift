@@ -34,6 +34,8 @@ enum AILocalActionResultParser {
         var url: String?
         var pageTitle: String?
         var openStatus: String?
+        /// open 抓取的页面可见正文（`--- page ---`）
+        var pageText: String?
         /// 需关注时摘取的原因行
         var attentionReason: String?
         var raw: String
@@ -45,7 +47,7 @@ enum AILocalActionResultParser {
         var attentionReasons: [String]
     }
 
-    /// 输出中命中则视为「exit 0 仍需干预」。
+    /// 输出中命中则视为「exit 0 / loaded 仍需干预」。
     static let attentionPatterns: [String] = [
         "启动失败",
         "Address already in use",
@@ -58,6 +60,20 @@ enum AILocalActionResultParser {
         "fatal:",
         "port is already allocated",
         "bind: address already in use",
+        // 网页预览语义失败（导航成功但正文异常）
+        "无法读取这个目录",
+        "无法读取该目录",
+        "Unable to read this directory",
+        "Unable to read",
+        "Failed to fetch",
+        "Not Found",
+        "404",
+        "Access denied",
+        "没有权限",
+        "权限不足",
+        "Forbidden",
+        "Internal Server Error",
+        "Something went wrong",
     ]
 
     static func parse(
@@ -158,6 +174,7 @@ enum AILocalActionResultParser {
                 url: nil,
                 pageTitle: nil,
                 openStatus: status,
+                pageText: nil,
                 attentionReason: nil,
                 raw: raw
             )
@@ -207,6 +224,7 @@ enum AILocalActionResultParser {
             url: nil,
             pageTitle: nil,
             openStatus: status,
+            pageText: nil,
             attentionReason: nil,
             raw: raw
         )
@@ -270,6 +288,7 @@ enum AILocalActionResultParser {
             url: nil,
             pageTitle: nil,
             openStatus: status,
+            pageText: nil,
             attentionReason: attention,
             raw: raw
         )
@@ -279,7 +298,8 @@ enum AILocalActionResultParser {
         var url: String?
         var title: String?
         var openStatus: String?
-        for line in bodyLines {
+        var pageStart: Int?
+        for (index, line) in bodyLines.enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("url:") {
                 url = String(trimmed.dropFirst(4)).trimmingCharacters(in: .whitespaces)
@@ -289,16 +309,43 @@ enum AILocalActionResultParser {
                 title = String(trimmed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
             } else if trimmed.hasPrefix("status:") {
                 openStatus = String(trimmed.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+            } else if trimmed == "--- page ---" {
+                pageStart = index + 1
             }
         }
-        let outcome: BlockOutcome
+
+        let pageText: String?
+        if let pageStart, pageStart < bodyLines.count {
+            let text = bodyLines[pageStart...]
+                .joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            pageText = text.isEmpty ? nil : text
+        } else {
+            pageText = nil
+        }
+
+        var outcome: BlockOutcome
+        var attention: String?
         switch openStatus?.lowercased() {
-        case "loaded", "opened_externally", "ok": outcome = .ok
-        case "failed", "timedout", "timed_out": outcome = .failed
-        case "skipped": outcome = .skipped
+        case "loaded", "opened_externally", "ok":
+            outcome = .ok
+        case "failed", "timedout", "timed_out":
+            outcome = .failed
+        case "skipped":
+            outcome = .skipped
         default:
             outcome = openStatus == nil ? .unknown : .ok
         }
+
+        // 导航成功但页面正文含失败语义 → 需关注
+        if outcome == .ok || outcome == .unknown {
+            let haystack = [pageText, body].compactMap { $0 }.joined(separator: "\n")
+            if let hit = firstAttentionLine(in: haystack) {
+                outcome = .needsAttention
+                attention = hit
+            }
+        }
+
         return Block(
             kind: .open,
             title: "open",
@@ -308,11 +355,12 @@ enum AILocalActionResultParser {
             command: nil,
             exitCode: nil,
             stillRunning: false,
-            output: body,
+            output: pageText ?? body,
             url: url,
             pageTitle: title,
             openStatus: openStatus,
-            attentionReason: nil,
+            pageText: pageText,
+            attentionReason: attention,
             raw: raw
         )
     }

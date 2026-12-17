@@ -246,12 +246,46 @@ private struct AIURLWebView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             let title = webView.title
             let url = webView.url
+            let capturedGeneration = generation
             Task { @MainActor in
+                // 短暂 settle，便于前端异步渲染后再抓可见正文。
+                let nanos = UInt64(AIURLPreviewController.pageSettleDelay * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: nanos)
+                guard capturedGeneration == AIURLPreviewController.shared.loadGeneration else { return }
+                let pageText = await Self.captureVisiblePageText(from: webView)
                 AIURLPreviewController.shared.reportNavigationFinished(
                     title: title,
                     url: url,
-                    generation: generation
+                    pageText: pageText,
+                    generation: capturedGeneration
                 )
+            }
+        }
+
+        /// 抓取页面可见文本；失败返回 nil（摘要记 unavailable，不拖垮 open）。
+        private static func captureVisiblePageText(from webView: WKWebView) async -> String? {
+            let script = """
+            (function() {
+              try {
+                var body = document.body ? (document.body.innerText || '') : '';
+                if (body && body.trim().length > 0) return body;
+                return document.documentElement
+                  ? (document.documentElement.innerText || '')
+                  : '';
+              } catch (e) {
+                return '';
+              }
+            })()
+            """
+            do {
+                let result = try await webView.evaluateJavaScript(script)
+                if let text = result as? String {
+                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return trimmed.isEmpty ? nil : trimmed
+                }
+                return nil
+            } catch {
+                return nil
             }
         }
 

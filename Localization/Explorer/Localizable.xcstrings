@@ -22651,13 +22651,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow applying without approval later"
+            "value": "Allow auto-apply"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许以后无批准应用"
+            "value": "允许自动应用"
           }
         }
       }
@@ -22668,13 +22668,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip confirmation and auto-apply future suggestions (including shell/open). You can turn approval back on in Settings → AI."
+            "value": "When on, MeoFind auto-applies suggestions (write/shell/open) without asking. Turn off anytime here or in Settings → AI."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "之后将跳过确认并自动应用建议（含运行命令/打开网页）。可在「设置 → AI」重新开启批准。"
+            "value": "开启后将自动应用建议（写入/运行命令/打开网页等），不再询问。可随时在此或「设置 → AI」关闭。"
           }
         }
       }
@@ -23559,6 +23559,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "展开输出"
+          }
+        }
+      }
+    },
+    "ai.actions.local_page_expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show page text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开页面正文"
+          }
+        }
+      }
+    },
+    "ai.actions.local_page_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page text unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能抓取页面正文"
+          }
+        }
+      }
+    },
+    "ai.actions.local_auto_retry_progress %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-retry %lld of %lld…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动重试第 %lld / %lld 次…"
+          }
+        }
+      }
+    },
+    "ai.actions.local_auto_retry_exhausted %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-retried %lld times; click to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自动重试 %lld 次，可手动继续"
           }
         }
       }
@@ -24884,7 +24952,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭后，AI 建议（写入/运行命令/打开网页等）将自动执行且不再询问。也可在「应用建议」卡片中勾选「允许以后无批准应用」。"
+            "value": "关闭后，AI 建议（写入/运行命令/打开网页等）将自动执行且不再询问。也可在「应用建议」卡片中勾选「允许自动应用」。"
           }
         }
       }

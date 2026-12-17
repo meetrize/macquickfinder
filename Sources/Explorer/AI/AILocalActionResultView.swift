@@ -55,11 +55,26 @@ struct AILocalActionResultView: View {
                             .foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if chat.didExhaustPreviewVerifyAutoRounds {
+                        Text(L10n.AI.Actions.localAutoRetryExhausted(
+                            AIChatController.maxPreviewVerifyAutoRounds
+                        ))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                    } else if chat.previewVerifyAutoRound > 0 {
+                        Text(L10n.AI.Actions.localAutoRetryProgress(
+                            chat.previewVerifyAutoRound,
+                            AIChatController.maxPreviewVerifyAutoRounds
+                        ))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                    }
                     Button(L10n.AI.Actions.askAIContinue) {
                         chat.continueFromLocalActionResult(
                             message,
                             cwd: cwd,
-                            selectedPaths: selectedPaths
+                            selectedPaths: selectedPaths,
+                            isAutomatic: false
                         )
                     }
                     .buttonStyle(.borderedProminent)
@@ -179,6 +194,17 @@ struct AILocalActionResultView: View {
         if let openStatus = block.openStatus, !openStatus.isEmpty {
             Text(openStatus)
                 .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+        }
+        if let pageText = block.pageText, !pageText.isEmpty {
+            ShellOutputDisclosure(
+                output: pageText,
+                initiallyExpanded: block.outcome == .failed || block.outcome == .needsAttention,
+                expandLabel: L10n.AI.Actions.localPageExpand
+            )
+        } else if block.openStatus?.lowercased() == "loaded" {
+            Text(L10n.AI.Actions.localPageUnavailable)
+                .font(.system(size: 10))
                 .foregroundStyle(.secondary)
         }
     }
@@ -372,12 +398,18 @@ struct AILocalActionResultView: View {
 private struct ShellOutputDisclosure: View {
     let output: String
     var initiallyExpanded: Bool
+    var expandLabel: String
 
     @State private var isExpanded: Bool
 
-    init(output: String, initiallyExpanded: Bool) {
+    init(
+        output: String,
+        initiallyExpanded: Bool,
+        expandLabel: String = L10n.AI.Actions.localOutputExpand
+    ) {
         self.output = output
         self.initiallyExpanded = initiallyExpanded
+        self.expandLabel = expandLabel
         _isExpanded = State(initialValue: initiallyExpanded)
     }
 
@@ -391,7 +423,7 @@ private struct ShellOutputDisclosure: View {
                         .font(.system(size: 9, weight: .semibold))
                     Text(isExpanded
                            ? L10n.AI.Actions.localResultCollapse
-                           : L10n.AI.Actions.localOutputExpand)
+                           : expandLabel)
                         .font(.system(size: 10))
                     Spacer(minLength: 0)
                 }

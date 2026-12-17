@@ -1175,6 +1175,12 @@ enum L10n {
             static var localOutputExpand: String {
                 ModuleLocalization.localized("ai.actions.local_output_expand", bundle: .module)
             }
+            static var localPageExpand: String {
+                ModuleLocalization.localized("ai.actions.local_page_expand", bundle: .module)
+            }
+            static var localPageUnavailable: String {
+                ModuleLocalization.localized("ai.actions.local_page_unavailable", bundle: .module)
+            }
 
             static func localShellExit(_ code: Int) -> String {
                 String(
@@ -1203,6 +1209,27 @@ enum L10n {
                         bundle: .module
                     ),
                     reason
+                )
+            }
+
+            static func localAutoRetryProgress(_ current: Int, _ max: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.actions.local_auto_retry_progress %lld %lld",
+                        bundle: .module
+                    ),
+                    Int64(current),
+                    Int64(max)
+                )
+            }
+
+            static func localAutoRetryExhausted(_ max: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.actions.local_auto_retry_exhausted %lld",
+                        bundle: .module
+                    ),
+                    Int64(max)
                 )
             }
 

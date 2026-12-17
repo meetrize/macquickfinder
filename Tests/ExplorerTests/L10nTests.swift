@@ -167,6 +167,16 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Actions.localKindWrite, "ai.actions.local_kind_write")
         XCTAssertNotEqual(L10n.AI.Actions.localShellExit(0), "ai.actions.local_shell_exit %lld")
         XCTAssertNotEqual(L10n.AI.Actions.localAttentionHint("x"), "ai.actions.local_attention_hint %@")
+        XCTAssertNotEqual(L10n.AI.Actions.localPageExpand, "ai.actions.local_page_expand")
+        XCTAssertNotEqual(L10n.AI.Actions.localPageUnavailable, "ai.actions.local_page_unavailable")
+        XCTAssertNotEqual(
+            L10n.AI.Actions.localAutoRetryProgress(1, 3),
+            "ai.actions.local_auto_retry_progress %lld %lld"
+        )
+        XCTAssertNotEqual(
+            L10n.AI.Actions.localAutoRetryExhausted(3),
+            "ai.actions.local_auto_retry_exhausted %lld"
+        )
         XCTAssertNotEqual(L10n.AI.Actions.confirmProceed, "ai.actions.confirm_proceed")
         XCTAssertNotEqual(L10n.AI.Actions.bytesLabel(12), "ai.actions.bytes %lld")
         XCTAssertNotEqual(L10n.AI.Chat.thinkingWaiting, "ai.chat.thinking_waiting")
