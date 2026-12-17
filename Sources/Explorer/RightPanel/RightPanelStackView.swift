@@ -52,6 +52,8 @@ struct RightPanelStackView: View {
     private var aiMinHeight: CGFloat { 140 }
     private var outputMinHeight: CGFloat { 140 }
 
+    private var collapsedChromeHeight: CGFloat { PanelTopBarMetrics.collapsedChromeHeight }
+
     var body: some View {
         let effective = chrome.effectiveRightPanelVisibility(
             hasSelection: hasSelection,
@@ -130,13 +132,18 @@ struct RightPanelStackView: View {
             let totalHeight = geo.size.height
             let kinds = visibleStackKinds(effective: effective)
             let dividerThickness = VerticalResizeDividerMetrics.visualHeight
-            let heights = stackPanelHeights(
+            let packed = stackPanelHeights(
                 kinds: kinds,
                 totalHeight: totalHeight,
                 effective: effective
             )
+            let heights = packed.heights
+            let packToBottom = packed.packToBottom
 
             VStack(spacing: 0) {
+                if packToBottom {
+                    Spacer(minLength: 0)
+                }
                 ForEach(Array(kinds.enumerated()), id: \.offset) { index, kind in
                     let height = heights[index]
                     panelContent(for: kind, fillsHeight: kinds.count == 1)
@@ -144,7 +151,8 @@ struct RightPanelStackView: View {
                         .frame(maxWidth: .infinity)
                         .clipShape(Rectangle())
 
-                    if index < kinds.count - 1 {
+                    if index < kinds.count - 1,
+                       shouldShowStackBoundary(upper: kinds[index], lower: kinds[index + 1]) {
                         let upper = kinds[index]
                         let lower = kinds[index + 1]
                         let upperHeight = heights[index]
@@ -161,7 +169,11 @@ struct RightPanelStackView: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(
+                maxWidth: .infinity,
+                maxHeight: .infinity,
+                alignment: packToBottom ? .bottom : .top
+            )
             .clipped()
             .animation(nil, value: heights)
         }
@@ -181,19 +193,32 @@ struct RightPanelStackView: View {
         }
     }
 
+    private struct StackHeightPack {
+        var heights: [CGFloat]
+        /// 全部折叠时贴底，避免右侧底部留空隙。
+        var packToBottom: Bool
+    }
+
     private func stackPanelHeights(
         kinds: [PanelKind],
         totalHeight: CGFloat,
         effective: (showPreview: Bool, showSnippets: Bool, showGit: Bool)
-    ) -> [CGFloat] {
-        guard !kinds.isEmpty else { return [] }
+    ) -> StackHeightPack {
+        guard !kinds.isEmpty else {
+            return StackHeightPack(heights: [], packToBottom: false)
+        }
         let dividerThickness = VerticalResizeDividerMetrics.visualHeight
-        // 所有分隔条由外层 ForEach 绘制；flex 计算器使用 dividerHeight=0，避免重复计入。
-        let dividerBudget = CGFloat(max(0, kinds.count - 1)) * dividerThickness
+        let dividerBudget = stackDividerBudget(kinds: kinds, dividerThickness: dividerThickness)
         let available = max(0, totalHeight - dividerBudget)
 
         if kinds.count == 1 {
-            return [available]
+            if isCollapsed(kinds[0]) {
+                return StackHeightPack(
+                    heights: [min(collapsedChromeHeight, available)],
+                    packToBottom: true
+                )
+            }
+            return StackHeightPack(heights: [available], packToBottom: false)
         }
 
         let fixedIndices = kinds.indices.filter { isFixedStackKind(kinds[$0]) }
@@ -201,7 +226,7 @@ struct RightPanelStackView: View {
 
         var heights = Array(repeating: CGFloat(0), count: kinds.count)
 
-        // 固定段（AI / Output）：先占偏好高度，保证不会被 Preview 等 flex 段挤出视口。
+        // 固定段（AI / Output）：折叠只占标题栏；展开先占偏好高度。
         let minFlexReserve = flexIndices.reduce(CGFloat(0)) { $0 + minHeight(for: kinds[$1]) }
         let maxFixedBudget = max(0, available - minFlexReserve)
 
@@ -217,22 +242,27 @@ struct RightPanelStackView: View {
         }
 
         if flexIndices.isEmpty {
+            var onlyFixed = heights
             if fixedSum <= 0 {
                 let share = available / CGFloat(kinds.count)
-                return Array(repeating: share, count: kinds.count)
+                onlyFixed = Array(repeating: share, count: kinds.count)
+            } else if abs(fixedSum - available) >= 0.5 {
+                let scale = available / fixedSum
+                onlyFixed = heights.map { $0 * scale }
             }
-            if abs(fixedSum - available) < 0.5 {
-                return applyFixedBoundaryDrag(heights: heights, kinds: kinds, divider: dividerThickness)
-            }
-            let scale = available / fixedSum
-            return applyFixedBoundaryDrag(
-                heights: heights.map { $0 * scale },
+            onlyFixed = applyFixedBoundaryDrag(
+                heights: onlyFixed,
                 kinds: kinds,
                 divider: dividerThickness
             )
+            return finalizeStackHeights(
+                onlyFixed,
+                kinds: kinds,
+                totalHeight: totalHeight,
+                dividerThickness: dividerThickness
+            )
         }
 
-        // 固定段过大时按比例压到 maxFixedBudget，不再用 0.45 硬折回（会导致松手回弹）。
         if fixedSum > maxFixedBudget, fixedSum > 0 {
             let scale = maxFixedBudget / fixedSum
             for i in fixedIndices {
@@ -242,7 +272,6 @@ struct RightPanelStackView: View {
         }
 
         let flexBudget = max(0, available - fixedSum)
-        // dividerHeight=0：分隔已在 dividerBudget 扣除，计算器只分配面板本体高度。
         let layoutInput = heightInput(totalHeight: flexBudget, stackDividerHeight: 0)
         let stableLayoutInput = heightInput(
             totalHeight: flexBudget,
@@ -287,7 +316,64 @@ struct RightPanelStackView: View {
             }
         }
 
-        return applyFixedBoundaryDrag(heights: heights, kinds: kinds, divider: dividerThickness)
+        let dragged = applyFixedBoundaryDrag(
+            heights: heights,
+            kinds: kinds,
+            divider: dividerThickness
+        )
+        return finalizeStackHeights(
+            dragged,
+            kinds: kinds,
+            totalHeight: totalHeight,
+            dividerThickness: dividerThickness
+        )
+    }
+
+    /// 剩余高度补给最后一个展开面板；若全部折叠则贴底。
+    private func finalizeStackHeights(
+        _ heights: [CGFloat],
+        kinds: [PanelKind],
+        totalHeight: CGFloat,
+        dividerThickness: CGFloat
+    ) -> StackHeightPack {
+        var next = heights
+        let used = next.reduce(CGFloat(0), +)
+            + stackDividerBudget(kinds: kinds, dividerThickness: dividerThickness)
+        let leftover = totalHeight - used
+        let expandedIndices = kinds.indices.filter { !isCollapsed(kinds[$0]) }
+        if leftover > 0.5, let lastExpanded = expandedIndices.last {
+            next[lastExpanded] += leftover
+            return StackHeightPack(heights: next, packToBottom: false)
+        }
+        return StackHeightPack(
+            heights: next,
+            packToBottom: expandedIndices.isEmpty && kinds.count >= 1
+        )
+    }
+
+    private func stackDividerBudget(kinds: [PanelKind], dividerThickness: CGFloat) -> CGFloat {
+        guard kinds.count > 1 else { return 0 }
+        var count = 0
+        for index in 0..<(kinds.count - 1) {
+            if shouldShowStackBoundary(upper: kinds[index], lower: kinds[index + 1]) {
+                count += 1
+            }
+        }
+        return CGFloat(count) * dividerThickness
+    }
+
+    private func shouldShowStackBoundary(upper: PanelKind, lower: PanelKind) -> Bool {
+        !isCollapsed(upper) && !isCollapsed(lower)
+    }
+
+    private func isCollapsed(_ kind: PanelKind) -> Bool {
+        switch kind {
+        case .preview: return chrome.isPreviewContentCollapsed
+        case .snippets: return chrome.isSnippetsContentCollapsed
+        case .git: return chrome.isGitContentCollapsed
+        case .ai: return chrome.isAIContentCollapsed
+        case .output: return false
+        }
     }
 
     private func applyFixedBoundaryDrag(
@@ -318,6 +404,9 @@ struct RightPanelStackView: View {
         totalHeight: CGFloat,
         maxAllowed: CGFloat = .greatestFiniteMagnitude
     ) -> CGFloat {
+        if isCollapsed(kind) {
+            return collapsedChromeHeight
+        }
         let fallback = min(220, max(140, totalHeight * 0.35))
         let raw: CGFloat = {
             if let committed = committedFixedHeights[kind] {
@@ -337,6 +426,9 @@ struct RightPanelStackView: View {
     }
 
     private func minHeight(for kind: PanelKind) -> CGFloat {
+        if isCollapsed(kind) {
+            return collapsedChromeHeight
+        }
         switch kind {
         case .preview: return previewMinHeight
         case .snippets: return snippetsMinHeight
@@ -474,14 +566,14 @@ struct RightPanelStackView: View {
         }
     }
 
-    /// 从总高度扣除 AI/Output 与全部分隔条后，留给 Preview/Snippets/Git 的预算。
+    /// 从总高度扣除 AI/Output 与可见分隔条后，留给 Preview/Snippets/Git 的预算。
     private func flexBudgetExcludingFixed(
         totalHeight: CGFloat,
         effective: (showPreview: Bool, showSnippets: Bool, showGit: Bool)
     ) -> CGFloat {
         let kinds = visibleStackKinds(effective: effective)
         let dividerThickness = VerticalResizeDividerMetrics.visualHeight
-        let dividerBudget = CGFloat(max(0, kinds.count - 1)) * dividerThickness
+        let dividerBudget = stackDividerBudget(kinds: kinds, dividerThickness: dividerThickness)
         let available = max(0, totalHeight - dividerBudget)
         let flexIndices = kinds.indices.filter { !isFixedStackKind(kinds[$0]) }
         let minFlexReserve = flexIndices.reduce(CGFloat(0)) { $0 + minHeight(for: kinds[$1]) }

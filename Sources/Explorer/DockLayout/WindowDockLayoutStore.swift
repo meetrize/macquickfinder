@@ -115,6 +115,10 @@ final class WindowDockLayoutStore: ObservableObject {
         collapsed(for: .git) ?? document.resolvedTrailingSizeCache.gitCollapsed
     }
 
+    var isAIContentCollapsed: Bool {
+        collapsed(for: .ai) ?? false
+    }
+
     func setShowPreview(_ visible: Bool) {
         setTrailingKind(.preview, visible: visible)
     }
@@ -181,6 +185,10 @@ final class WindowDockLayoutStore: ObservableObject {
 
     func setGitContentCollapsed(_ collapsed: Bool) {
         setCollapsed(.git, collapsed)
+    }
+
+    func setAIContentCollapsed(_ collapsed: Bool) {
+        setCollapsed(.ai, collapsed)
     }
 
     func persistLastCombination(preview: Bool, snippets: Bool, git: Bool) {

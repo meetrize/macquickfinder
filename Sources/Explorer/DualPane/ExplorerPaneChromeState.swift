@@ -72,6 +72,13 @@ final class ExplorerPaneChromeState: ObservableObject {
         }
     }
 
+    @Published var isAIContentCollapsed: Bool {
+        didSet {
+            guard !isApplyingFromStore else { return }
+            store.setAIContentCollapsed(isAIContentCollapsed)
+        }
+    }
+
     /// P1：右侧宿主模式（stack / tabs）。
     @Published private(set) var trailingHostMode: PanelHostMode = .stack
     @Published private(set) var trailingOrderedKinds: [PanelKind] = []
@@ -98,6 +105,7 @@ final class ExplorerPaneChromeState: ObservableObject {
         isPreviewContentCollapsed = store.isPreviewContentCollapsed
         isSnippetsContentCollapsed = store.isSnippetsContentCollapsed
         isGitContentCollapsed = store.isGitContentCollapsed
+        isAIContentCollapsed = store.isAIContentCollapsed
         trailingHostMode = store.trailingHostMode
         trailingOrderedKinds = store.trailingOrderedKinds
         trailingOrderedIDs = store.trailingOrderedIDs
@@ -256,6 +264,7 @@ final class ExplorerPaneChromeState: ObservableObject {
         isPreviewContentCollapsed = store.isPreviewContentCollapsed
         isSnippetsContentCollapsed = store.isSnippetsContentCollapsed
         isGitContentCollapsed = store.isGitContentCollapsed
+        isAIContentCollapsed = store.isAIContentCollapsed
         trailingHostMode = store.trailingHostMode
         trailingOrderedKinds = store.trailingOrderedKinds
         trailingOrderedIDs = store.trailingOrderedIDs

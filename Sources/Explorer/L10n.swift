@@ -775,6 +775,12 @@ enum L10n {
             static var placeholderSubtitle: String {
                 ModuleLocalization.localized("ai.panel.placeholder_subtitle", bundle: .module)
             }
+            static var collapse: String {
+                ModuleLocalization.localized("ai.panel.collapse", bundle: .module)
+            }
+            static var expand: String {
+                ModuleLocalization.localized("ai.panel.expand", bundle: .module)
+            }
         }
 
         enum Chat {

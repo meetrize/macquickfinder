@@ -84,6 +84,19 @@ struct DockLayoutAITests {
         #expect(store.trailingOrderedKinds.contains(.ai))
     }
 
+    @Test func aiContentCollapsedPersistsInStack() {
+        let store = WindowDockLayoutStore(defaults: makeDefaults("AI.collapse"))
+        store.setShowSnippets(false)
+        store.setShowGit(false)
+        _ = store.focusOrCreate(.ai, defaultRegion: .trailing)
+        store.setTrailingHostMode(.stack)
+        #expect(!store.isAIContentCollapsed)
+        store.setAIContentCollapsed(true)
+        #expect(store.isAIContentCollapsed)
+        store.setAIContentCollapsed(false)
+        #expect(!store.isAIContentCollapsed)
+    }
+
     @Test func aiAloneOnTrailingKeepsRightPanelVisible() {
         let layout = ExplorerWindowLayoutState(defaults: makeDefaults("AI.trailAlone"))
         layout.showPreview = false

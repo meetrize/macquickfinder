@@ -137,6 +137,8 @@
 "ai.model_picker.search_placeholder" = "搜索模型";
 "ai.organize.menu" = "AI 建议整理…";
 "ai.organize.prompt %@" = "请为该目录给出只读整理方案，并用 meofind-actions 给出 mkdir/move/rename 建议（用户确认后再执行）。\n目录：%@";
+"ai.panel.collapse" = "折叠";
+"ai.panel.expand" = "展开";
 "ai.panel.placeholder_subtitle" = "在「设置 → AI」配置模型后，在下方输入即可对话。";
 "ai.panel.placeholder_title" = "AI 助手";
 "ai.preview.send_prompt %@" = "请解释下面选中的文本：\n\n%@";

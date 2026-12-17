@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 struct AIPanelView: View {
     @Binding var showAI: Bool
     var chromeDensity: DockPanelChromeDensity = .full
+    /// 堆叠态折叠；标签宿主不展示折叠控件。
+    @Binding var isContentCollapsed: Bool
     var cwd: String = ""
     var selectedPaths: [String] = []
 
@@ -26,6 +28,10 @@ struct AIPanelView: View {
     /// 右侧堆叠：顶栏与 Preview/Snippets 同高，会话按钮并入标题栏。
     private var isStackChrome: Bool { chromeDensity == .full }
 
+    private var isEffectivelyCollapsed: Bool {
+        isStackChrome && chromeDensity.showsCollapseAndClose && isContentCollapsed
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if isStackChrome {
@@ -39,28 +45,30 @@ struct AIPanelView: View {
                 sessionToolbar
                 Divider()
             }
-            messageList
-            if let suggestion = chat.modeSuggestion {
-                modeSuggestionBanner(suggestion)
+            if !isEffectivelyCollapsed {
+                messageList
+                if let suggestion = chat.modeSuggestion {
+                    modeSuggestionBanner(suggestion)
+                }
+                if let warningMessage = chat.warningMessage {
+                    Text(warningMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                }
+                if let errorMessage = chat.errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                }
+                Divider()
+                composer
             }
-            if let warningMessage = chat.warningMessage {
-                Text(warningMessage)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-            }
-            if let errorMessage = chat.errorMessage {
-                Text(errorMessage)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-            }
-            Divider()
-            composer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(nsColor: .textBackgroundColor))
@@ -132,6 +140,16 @@ struct AIPanelView: View {
     /// 堆叠：与 Preview/Snippets 同高的单行顶栏（会话操作并入）。
     private var stackTopBar: some View {
         HStack(spacing: RightPanelChromeMetrics.spacing) {
+            if chromeDensity.showsCollapseAndClose {
+                stackChromeIconButton(
+                    systemName: isContentCollapsed ? "chevron.up" : "chevron.down",
+                    help: isContentCollapsed ? L10n.AI.Panel.expand : L10n.AI.Panel.collapse
+                ) {
+                    isContentCollapsed.toggle()
+                }
+                .layoutPriority(8)
+            }
+
             if chromeDensity.showsKindTitle {
                 Label(L10n.Dock.Panel.ai, systemImage: "sparkles")
                     .font(.callout)
@@ -141,23 +159,27 @@ struct AIPanelView: View {
                     .layoutPriority(0)
             }
 
-            sessionPickerButton(compact: true)
-                .layoutPriority(2)
+            if !isEffectivelyCollapsed {
+                sessionPickerButton(compact: true)
+                    .layoutPriority(2)
 
-            Spacer(minLength: 0)
+                Spacer(minLength: 0)
 
-            stackChromeIconButton(systemName: "plus", help: L10n.AI.Chat.newSession) {
-                chat.newSession()
-            }
-            stackChromeIconButton(systemName: "clock", help: L10n.AI.History.open) {
-                showHistory = true
-            }
-            stackChromeIconButton(
-                systemName: "trash",
-                help: L10n.AI.Chat.deleteSession,
-                disabled: chat.activeSessionID == nil || chat.isStreaming
-            ) {
-                chat.deleteActiveSession()
+                stackChromeIconButton(systemName: "plus", help: L10n.AI.Chat.newSession) {
+                    chat.newSession()
+                }
+                stackChromeIconButton(systemName: "clock", help: L10n.AI.History.open) {
+                    showHistory = true
+                }
+                stackChromeIconButton(
+                    systemName: "trash",
+                    help: L10n.AI.Chat.deleteSession,
+                    disabled: chat.activeSessionID == nil || chat.isStreaming
+                ) {
+                    chat.deleteActiveSession()
+                }
+            } else {
+                Spacer(minLength: 0)
             }
 
             if chromeDensity.showsCollapseAndClose {
