@@ -4,6 +4,7 @@ enum AIAttachmentKind: String, Codable, Sendable {
     case text
     case image
     case pdf
+    case spreadsheet
     case directory
     case binary
 }
@@ -44,4 +45,5 @@ enum AIAttachmentLimits {
     static let maxDirectoryDepth = 3
     static let maxPDFPages = 40
     static let maxPDFCharacters = 60_000
+    static let maxSpreadsheetCharacters = 80_000
 }

@@ -97,6 +97,7 @@
 
 | 优先级 | 项 | 设计文档 | 状态 |
 |--------|-----|----------|------|
+| 高 | 任务模式 Ask/Analyze/Vision/Code/Long + 建议切换 + 自动切换设置；xlsx 抽取接入 AI 附件 | §5.4 / §7.7 | ✅ |
 | 高 | 「应用建议」结构化 Action + 二次确认 | §7.3 | ✅ `meofind-actions` 解析 / 勾选应用 / 确认 |
 | 高 | Slash Commands（`/summarize` 等） | §7.5 | ✅ `/summarize` `/rename` `/translate` `/find-duplicates` `/readme` |
 | 中 | Output 失败 →「让 AI 解释」→ `focusOrCreate(.ai)` | §7.13 | ✅ 失败横幅按钮 |

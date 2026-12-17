@@ -127,6 +127,11 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Settings.AI.fetchModelsSuccess(3, 2), "settings.ai.fetch_models_success %lld %lld")
         XCTAssertNotEqual(L10n.Settings.AI.discoveredAllAdded(2), "settings.ai.discovered_all_added %lld")
         XCTAssertNotEqual(L10n.Settings.AI.fetchModelsDecodeFailed, "settings.ai.fetch_models_decode_failed")
+        XCTAssertNotEqual(L10n.AI.Mode.ask, "ai.mode.ask")
+        XCTAssertNotEqual(L10n.AI.Mode.analyze, "ai.mode.analyze")
+        XCTAssertNotEqual(L10n.AI.Mode.switchAndSend, "ai.mode.switch_and_send")
+        XCTAssertNotEqual(L10n.Settings.AI.autoSwitchChatMode, "settings.ai.auto_switch_chat_mode")
+        XCTAssertNotEqual(L10n.AI.Attachment.spreadsheetExtracted, "ai.attachment.spreadsheet_extracted")
 
 
         XCTAssertNotEqual(L10n.Dock.Output.showTerminal, "dock.output.new_bottom_panel")

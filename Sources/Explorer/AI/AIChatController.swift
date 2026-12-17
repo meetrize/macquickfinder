@@ -18,15 +18,41 @@ final class AIChatController: ObservableObject {
     @Published var errorMessage: String?
     @Published var warningMessage: String?
     @Published private(set) var streamingAssistantID: UUID?
+    @Published var chatMode: AIChatMode {
+        didSet {
+            UserDefaults.standard.set(chatMode.rawValue, forKey: AppPreferences.AI.lastChatMode)
+            objectWillChange.send()
+        }
+    }
+    @Published private(set) var modeSuggestion: AIModeSuggestion?
+    @Published var autoSwitchChatMode: Bool {
+        didSet {
+            UserDefaults.standard.set(autoSwitchChatMode, forKey: AppPreferences.AI.autoSwitchChatMode)
+        }
+    }
 
     let sessions: AISessionStore
     let providers: AIProviderStore
 
     private var streamTask: Task<Void, Never>?
+    private var deferredSend: DeferredSend?
+
+    private struct DeferredSend {
+        var cwd: String
+        var selectedPaths: [String]
+        var skipPrivacyPrompt: Bool
+    }
 
     init(sessions: AISessionStore, providers: AIProviderStore) {
         self.sessions = sessions
         self.providers = providers
+        if let raw = UserDefaults.standard.string(forKey: AppPreferences.AI.lastChatMode),
+           let mode = AIChatMode(rawValue: raw) {
+            self.chatMode = mode
+        } else {
+            self.chatMode = .ask
+        }
+        self.autoSwitchChatMode = UserDefaults.standard.bool(forKey: AppPreferences.AI.autoSwitchChatMode)
         if let first = sessions.sessions.first {
             activeSessionID = first.id
         }
@@ -42,7 +68,8 @@ final class AIChatController: ObservableObject {
     }
 
     var modelLabel: String {
-        if let pair = providers.resolvedModel(for: .global) {
+        if let pair = providers.resolvedModel(for: chatMode.preferredSlot)
+            ?? providers.resolvedModel(for: .global) {
             return "\(pair.0.displayName) / \(pair.1.displayName)"
         }
         return L10n.AI.Chat.noModel
@@ -64,6 +91,7 @@ final class AIChatController: ObservableObject {
         activeSessionID = id
         errorMessage = nil
         warningMessage = nil
+        clearModeSuggestion()
     }
 
     func newSession() {
@@ -74,6 +102,7 @@ final class AIChatController: ObservableObject {
         pendingAttachments = []
         errorMessage = nil
         warningMessage = nil
+        clearModeSuggestion()
     }
 
     func deleteActiveSession() {
@@ -88,6 +117,7 @@ final class AIChatController: ObservableObject {
         if wasActive {
             activeSessionID = sessions.sessions.first?.id
         }
+        clearModeSuggestion()
     }
 
     func renameActiveSession(title: String) {
@@ -107,6 +137,48 @@ final class AIChatController: ObservableObject {
         streamingAssistantID = nil
     }
 
+    func setChatMode(_ mode: AIChatMode) {
+        chatMode = mode
+        clearModeSuggestion()
+    }
+
+    func clearModeSuggestion() {
+        modeSuggestion = nil
+        deferredSend = nil
+    }
+
+    /// 接受建议模式并发送（若有挂起的发送）。
+    func acceptModeSuggestionAndSend() {
+        guard let suggestion = modeSuggestion else { return }
+        let deferred = deferredSend
+        chatMode = suggestion.recommended
+        modeSuggestion = nil
+        deferredSend = nil
+        if let deferred {
+            sendDraft(
+                cwd: deferred.cwd,
+                selectedPaths: deferred.selectedPaths,
+                skipPrivacyPrompt: deferred.skipPrivacyPrompt,
+                skipModeAdvise: true
+            )
+        }
+    }
+
+    /// 忽略建议，按当前模式发送。
+    func dismissModeSuggestionAndSend() {
+        let deferred = deferredSend
+        modeSuggestion = nil
+        deferredSend = nil
+        if let deferred {
+            sendDraft(
+                cwd: deferred.cwd,
+                selectedPaths: deferred.selectedPaths,
+                skipPrivacyPrompt: deferred.skipPrivacyPrompt,
+                skipModeAdvise: true
+            )
+        }
+    }
+
     // MARK: - Attachments
 
     func addAttachments(from items: [FileItem]) {
@@ -119,8 +191,8 @@ final class AIChatController: ObservableObject {
     func addAttachments(paths: [String]) {
         ensureSession()
         var addedVisionWithoutSupport = false
-        let supportsVision = providers.resolvedModel(for: .global)?.1.capabilities.contains(.vision) == true
-            || providers.resolvedModel(for: .vision)?.1.capabilities.contains(.vision) == true
+        let supportsVision = providers.resolvedModel(for: .vision)?.1.capabilities.contains(.vision) == true
+            || providers.resolvedModel(for: .global)?.1.capabilities.contains(.vision) == true
 
         for path in paths {
             let standardized = (path as NSString).standardizingPath
@@ -158,11 +230,15 @@ final class AIChatController: ObservableObject {
         sendDraft()
     }
 
-    func sendDraft(cwd: String = "", selectedPaths: [String] = [], skipPrivacyPrompt: Bool = false) {
+    func sendDraft(
+        cwd: String = "",
+        selectedPaths: [String] = [],
+        skipPrivacyPrompt: Bool = false,
+        skipModeAdvise: Bool = false
+    ) {
         var text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if let expanded = AISlashCommand.expandIfNeeded(text, files: selectedPaths, cwd: cwd) {
             text = expanded
-            // Slash 默认把当前选区也挂上 chip（若尚未添加）。
             if !selectedPaths.isEmpty {
                 addAttachments(paths: selectedPaths)
             }
@@ -183,9 +259,28 @@ final class AIChatController: ObservableObject {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
 
-        // 有图时优先视觉默认模型，否则全局。
-        let wantsVision = pendingAttachments.contains { $0.kind == .image }
-        let pair = (wantsVision ? providers.resolvedModel(for: .vision) : nil)
+        var autoSwitchNotice: String?
+        if !skipModeAdvise,
+           let suggestion = AIModeAdvisor.suggest(
+            current: chatMode,
+            prompt: text,
+            attachments: pendingAttachments
+           ) {
+            if autoSwitchChatMode {
+                chatMode = suggestion.recommended
+                autoSwitchNotice = L10n.AI.Mode.autoSwitched(suggestion.recommended.title)
+            } else {
+                modeSuggestion = suggestion
+                deferredSend = DeferredSend(
+                    cwd: cwd,
+                    selectedPaths: selectedPaths,
+                    skipPrivacyPrompt: true
+                )
+                return
+            }
+        }
+
+        let pair = providers.resolvedModel(for: chatMode.preferredSlot)
             ?? providers.resolvedModel(for: .global)
         guard let pair else {
             errorMessage = L10n.AI.Chat.errorNoProvider
@@ -197,9 +292,11 @@ final class AIChatController: ObservableObject {
         let supportsVision = model.capabilities.contains(.vision)
 
         let attachmentsSnapshot = pendingAttachments
+        let wantsImagePayload = supportsVision
+            && (chatMode == .vision || attachmentsSnapshot.contains { $0.kind == .image })
         let resolved = AIAttachmentResolver.resolve(
             attachments: attachmentsSnapshot,
-            supportsVision: supportsVision
+            supportsVision: wantsImagePayload
         )
         let textBlocks = resolved.compactMap { part -> String? in
             if case .textBlock(let block) = part { return block }
@@ -219,10 +316,20 @@ final class AIChatController: ObservableObject {
             userContent = context + "\n\n" + userContent
         }
 
+        // 模式提示注入，帮助模型按任务类型回答（轻量，不做二次调用）。
+        let modeHint = L10n.AI.Mode.systemHint(chatMode.title)
+        userContent = modeHint + "\n\n" + userContent
+
         draft = ""
         pendingAttachments = []
         errorMessage = nil
-        warningMessage = nil
+        if chatMode == .vision, !supportsVision {
+            warningMessage = L10n.AI.Attachment.visionUnavailable
+        } else {
+            warningMessage = autoSwitchNotice
+        }
+        modeSuggestion = nil
+        deferredSend = nil
 
         let userMessage = AIChatMessage(
             role: .user,
@@ -246,7 +353,6 @@ final class AIChatController: ObservableObject {
         var history = (sessions.session(id: sessionID)?.messages ?? [])
             .filter { $0.id != assistantID }
             .map { AIChatRequestMessage(role: $0.role, content: $0.content) }
-        // 把本轮图片挂在最后一条 user 消息上（OpenAI 多模态）。
         if !images.isEmpty, let last = history.indices.last, history[last].role == .user {
             history[last].images = images
         }

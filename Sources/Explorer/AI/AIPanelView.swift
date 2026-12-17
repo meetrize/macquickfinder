@@ -25,6 +25,9 @@ struct AIPanelView: View {
             sessionToolbar
             Divider()
             messageList
+            if let suggestion = chat.modeSuggestion {
+                modeSuggestionBanner(suggestion)
+            }
             if let warningMessage = chat.warningMessage {
                 Text(warningMessage)
                     .font(.system(size: 11))
@@ -161,9 +164,15 @@ struct AIPanelView: View {
 
             Spacer(minLength: 0)
 
+            Text(chat.chatMode.title)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .help(chat.chatMode.subtitle)
+
             Text(chat.modelLabel)
                 .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.tertiary)
                 .lineLimit(1)
 
             Button {
@@ -384,11 +393,16 @@ struct AIPanelView: View {
                         .strokeBorder(Color.primary.opacity(0.12))
                 )
 
-            HStack {
+            HStack(spacing: 8) {
+                modePickerMenu
+
                 Text(L10n.AI.Chat.inputHint)
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
-                Spacer()
+                    .lineLimit(1)
+
+                Spacer(minLength: 0)
+
                 if chat.isStreaming {
                     Button(L10n.AI.Chat.stop) {
                         chat.stopStreaming()
@@ -408,6 +422,72 @@ struct AIPanelView: View {
         }
         .padding(10)
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private var modePickerMenu: some View {
+        Menu {
+            ForEach(AIChatMode.allCases) { mode in
+                Button {
+                    chat.setChatMode(mode)
+                } label: {
+                    if mode == chat.chatMode {
+                        Label(mode.title, systemImage: "checkmark")
+                    } else {
+                        Label(mode.title, systemImage: mode.systemImage)
+                    }
+                }
+                .help(mode.subtitle)
+            }
+        } label: {
+            Label(chat.chatMode.title, systemImage: chat.chatMode.systemImage)
+                .labelStyle(.titleAndIcon)
+        }
+        .menuStyle(.borderlessButton)
+        .help(chat.chatMode.subtitle)
+        .controlSize(.small)
+    }
+
+    private func modeSuggestionBanner(_ suggestion: AIModeSuggestion) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.AI.Mode.suggestTitle(suggestion.recommended.title))
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(suggestion.reason)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    chat.clearModeSuggestion()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .help(L10n.Action.cancel)
+            }
+            HStack(spacing: 8) {
+                Button(L10n.AI.Mode.switchAndSend) {
+                    chat.acceptModeSuggestionAndSend()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+
+                Button(L10n.AI.Mode.keepAndSend) {
+                    chat.dismissModeSuggestionAndSend()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.08))
     }
 
     private var slashCommandMenu: some View {
@@ -466,6 +546,7 @@ struct AIPanelView: View {
         case .directory: return "folder"
         case .image: return "photo"
         case .pdf: return "doc.richtext"
+        case .spreadsheet: return "tablecells"
         case .text: return "doc.text"
         case .binary: return "doc"
         }

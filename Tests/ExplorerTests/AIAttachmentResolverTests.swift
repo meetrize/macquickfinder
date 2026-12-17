@@ -54,4 +54,22 @@ struct AIAttachmentResolverTests {
             return false
         })
     }
+
+    @Test func classifiesSpreadsheetByExtension() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AIAttachXlsx-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("book.xlsx")
+        try Data("not-a-real-xlsx".utf8).write(to: file)
+        let pending = AIAttachmentResolver.pendingAttachment(at: file.path)
+        #expect(pending.kind == .spreadsheet)
+        let parts = AIAttachmentResolver.resolve(attachments: [pending], supportsVision: false)
+        guard case .textBlock(let block) = parts.first else {
+            Issue.record("expected text block")
+            return
+        }
+        // 无效 xlsx 会走失败文案，但仍是文本块而非纯 binary 元数据。
+        #expect(block.contains("book.xlsx"))
+        #expect(!block.contains(L10n.AI.Attachment.binaryOnly) || block.contains(L10n.AI.Attachment.spreadsheetFailed))
+    }
 }

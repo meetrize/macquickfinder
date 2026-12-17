@@ -171,6 +171,10 @@ enum AppPreferences {
         static let defaultModels = "ai.defaultModels"
         /// 兼容提示：providers 文件名（实际路径见 `AIProviderStore`）。
         static let providersFileName = "ai-providers.json"
+        /// 任务模式不匹配时是否自动切换（否则弹出确认横幅）。
+        static let autoSwitchChatMode = "ai.autoSwitchChatMode"
+        /// 上次选用的任务模式 rawValue。
+        static let lastChatMode = "ai.lastChatMode"
     }
 }
 

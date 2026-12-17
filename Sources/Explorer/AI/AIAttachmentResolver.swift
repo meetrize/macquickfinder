@@ -20,11 +20,16 @@ enum AIAttachmentResolver {
         if BuiltinPreviewExtensions.pdf.contains(ext) {
             return AIPendingAttachment(path: path, displayName: name, kind: .pdf)
         }
+        if Self.spreadsheetExtensions.contains(ext) {
+            return AIPendingAttachment(path: path, displayName: name, kind: .spreadsheet)
+        }
         if isLikelyText(ext: ext, path: path) {
             return AIPendingAttachment(path: path, displayName: name, kind: .text)
         }
         return AIPendingAttachment(path: path, displayName: name, kind: .binary)
     }
+
+    private static let spreadsheetExtensions: Set<String> = ["xlsx", "xls"]
 
     static func resolve(
         attachments: [AIPendingAttachment],
@@ -44,6 +49,8 @@ enum AIAttachmentResolver {
             return resolveImage(attachment, supportsVision: supportsVision)
         case .pdf:
             return [.textBlock(pdfTextBlock(path: attachment.path, name: attachment.displayName))]
+        case .spreadsheet:
+            return [.textBlock(spreadsheetTextBlock(path: attachment.path, name: attachment.displayName))]
         case .text:
             return [.textBlock(textFileBlock(path: attachment.path, name: attachment.displayName))]
         case .binary:
@@ -96,6 +103,17 @@ enum AIAttachmentResolver {
         }
         let clipped = clip(text, limit: AIAttachmentLimits.maxTextCharacters)
         return header + "\n```\n" + clipped + "\n```"
+    }
+
+    private static func spreadsheetTextBlock(path: String, name: String) -> String {
+        let header = metadataBlock(path: path, name: name, note: L10n.AI.Attachment.spreadsheetExtracted)
+        do {
+            let text = try SpreadsheetPreviewLoader.loadText(from: URL(fileURLWithPath: path))
+            let clipped = clip(text, limit: AIAttachmentLimits.maxSpreadsheetCharacters)
+            return header + "\n```\n" + clipped + "\n```"
+        } catch {
+            return header + "\n" + L10n.AI.Attachment.spreadsheetFailed
+        }
     }
 
     private static func pdfTextBlock(path: String, name: String) -> String {

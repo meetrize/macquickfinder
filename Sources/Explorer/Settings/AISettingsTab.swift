@@ -34,6 +34,7 @@ struct AISettingsTab: View {
                     manualAddModelSection(provider)
                 }
                 defaultsSection
+                chatModeSettingsSection
                 usageSection
                 toolsSection
             }
@@ -379,6 +380,23 @@ struct AISettingsTab: View {
             Text(L10n.Settings.AI.defaultsSection)
         } footer: {
             Text(L10n.Settings.AI.defaultsFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var chatModeSettingsSection: some View {
+        Section {
+            Toggle(
+                L10n.Settings.AI.autoSwitchChatMode,
+                isOn: Binding(
+                    get: { AIChatController.shared.autoSwitchChatMode },
+                    set: { AIChatController.shared.autoSwitchChatMode = $0 }
+                )
+            )
+        } header: {
+            Text(L10n.Settings.AI.chatModeSection)
+        } footer: {
+            Text(L10n.Settings.AI.autoSwitchChatModeFooter)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

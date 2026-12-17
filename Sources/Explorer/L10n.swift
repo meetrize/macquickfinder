@@ -364,6 +364,13 @@ enum L10n {
 
             static var defaultsSection: String { ModuleLocalization.localized("settings.ai.defaults_section", bundle: .module) }
             static var defaultsFooter: String { ModuleLocalization.localized("settings.ai.defaults_footer", bundle: .module) }
+            static var chatModeSection: String { ModuleLocalization.localized("settings.ai.chat_mode_section", bundle: .module) }
+            static var autoSwitchChatMode: String {
+                ModuleLocalization.localized("settings.ai.auto_switch_chat_mode", bundle: .module)
+            }
+            static var autoSwitchChatModeFooter: String {
+                ModuleLocalization.localized("settings.ai.auto_switch_chat_mode_footer", bundle: .module)
+            }
             static var defaultGlobal: String { ModuleLocalization.localized("settings.ai.default_global", bundle: .module) }
             static var defaultVision: String { ModuleLocalization.localized("settings.ai.default_vision", bundle: .module) }
             static var defaultCode: String { ModuleLocalization.localized("settings.ai.default_code", bundle: .module) }
@@ -793,6 +800,61 @@ enum L10n {
             }
         }
 
+        enum Mode {
+            static var ask: String { ModuleLocalization.localized("ai.mode.ask", bundle: .module) }
+            static var analyze: String { ModuleLocalization.localized("ai.mode.analyze", bundle: .module) }
+            static var vision: String { ModuleLocalization.localized("ai.mode.vision", bundle: .module) }
+            static var code: String { ModuleLocalization.localized("ai.mode.code", bundle: .module) }
+            static var longContext: String { ModuleLocalization.localized("ai.mode.long_context", bundle: .module) }
+            static var askSubtitle: String { ModuleLocalization.localized("ai.mode.ask_subtitle", bundle: .module) }
+            static var analyzeSubtitle: String {
+                ModuleLocalization.localized("ai.mode.analyze_subtitle", bundle: .module)
+            }
+            static var visionSubtitle: String {
+                ModuleLocalization.localized("ai.mode.vision_subtitle", bundle: .module)
+            }
+            static var codeSubtitle: String { ModuleLocalization.localized("ai.mode.code_subtitle", bundle: .module) }
+            static var longContextSubtitle: String {
+                ModuleLocalization.localized("ai.mode.long_context_subtitle", bundle: .module)
+            }
+            static var switchAndSend: String {
+                ModuleLocalization.localized("ai.mode.switch_and_send", bundle: .module)
+            }
+            static var keepAndSend: String { ModuleLocalization.localized("ai.mode.keep_and_send", bundle: .module) }
+            static var reasonVision: String { ModuleLocalization.localized("ai.mode.reason_vision", bundle: .module) }
+            static var reasonCode: String { ModuleLocalization.localized("ai.mode.reason_code", bundle: .module) }
+            static var reasonSpreadsheet: String {
+                ModuleLocalization.localized("ai.mode.reason_spreadsheet", bundle: .module)
+            }
+            static var reasonPDF: String { ModuleLocalization.localized("ai.mode.reason_pdf", bundle: .module) }
+            static var reasonAnalyze: String {
+                ModuleLocalization.localized("ai.mode.reason_analyze", bundle: .module)
+            }
+            static var reasonLong: String { ModuleLocalization.localized("ai.mode.reason_long", bundle: .module) }
+            static var reasonAsk: String { ModuleLocalization.localized("ai.mode.reason_ask", bundle: .module) }
+
+            static func suggestTitle(_ mode: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.mode.suggest_title %@", bundle: .module),
+                    mode
+                )
+            }
+
+            static func autoSwitched(_ mode: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.mode.auto_switched %@", bundle: .module),
+                    mode
+                )
+            }
+
+            static func systemHint(_ mode: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.mode.system_hint %@", bundle: .module),
+                    mode
+                )
+            }
+        }
+
         enum History {
             static var title: String { ModuleLocalization.localized("ai.history.title", bundle: .module) }
             static var open: String { ModuleLocalization.localized("ai.history.open", bundle: .module) }
@@ -1045,6 +1107,12 @@ enum L10n {
 
         enum Attachment {
             static var binaryOnly: String { ModuleLocalization.localized("ai.attachment.binary_only", bundle: .module) }
+            static var spreadsheetExtracted: String {
+                ModuleLocalization.localized("ai.attachment.spreadsheet_extracted", bundle: .module)
+            }
+            static var spreadsheetFailed: String {
+                ModuleLocalization.localized("ai.attachment.spreadsheet_failed", bundle: .module)
+            }
             static var visionUnavailable: String {
                 ModuleLocalization.localized("ai.attachment.vision_unavailable", bundle: .module)
             }
