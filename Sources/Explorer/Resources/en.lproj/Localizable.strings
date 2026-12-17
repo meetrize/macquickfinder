@@ -179,7 +179,7 @@
 "ai.chat.error_invalid_url" = "Invalid provider base URL.";
 "ai.chat.error_missing_key" = "API Key is missing for this provider.";
 "ai.chat.error_no_provider" = "No AI provider configured. Open Settings → AI to add one.";
-"ai.chat.input_hint" = "↩ newline · ⌘↩ send";
+"ai.chat.input_hint" = "↩ send · ⇧↩ newline";
 "ai.chat.input_placeholder" = "Ask about files, folders, or anything…";
 "ai.chat.meta_cwd %@" = "%@";
 "ai.chat.meta_mode %@" = "%@";

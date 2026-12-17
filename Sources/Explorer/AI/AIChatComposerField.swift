@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// AI 输入框：回车换行、⌘↩ 发送；高度随内容增长，超过上限后固定并显示竖向滚动条。
+/// AI 输入框：↩ 发送、⇧↩ 换行；高度随内容增长，超过上限后固定并显示竖向滚动条。
 struct AIChatComposerField: NSViewRepresentable {
     @Binding var text: String
     var minHeight: CGFloat = AIChatComposerMetrics.minHeight
@@ -50,6 +50,9 @@ struct AIChatComposerField: NSViewRepresentable {
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.delegate = context.coordinator
+        textView.onSubmit = { [weak coordinator = context.coordinator] in
+            coordinator?.onSubmit()
+        }
 
         scrollView.documentView = textView
         context.coordinator.scrollView = scrollView
@@ -65,6 +68,11 @@ struct AIChatComposerField: NSViewRepresentable {
         context.coordinator.onSubmit = onSubmit
         context.coordinator.minHeight = minHeight
         context.coordinator.maxHeight = maxHeight
+        if let textView = scrollView.documentView as? AIChatComposerTextView {
+            textView.onSubmit = { [weak coordinator = context.coordinator] in
+                coordinator?.onSubmit()
+            }
+        }
         context.coordinator.syncTextIfNeeded(text)
         context.coordinator.recalculateHeight()
         if context.coordinator.lastFocusToken != focusToken {
@@ -116,10 +124,7 @@ struct AIChatComposerField: NSViewRepresentable {
                       textView.window?.firstResponder === textView else {
                     return event
                 }
-                let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-                // ⌘↩ / ⌘Enter → 发送（纯回车留给 NSTextView 换行）
-                if flags.contains(.command),
-                   event.keyCode == 36 || event.keyCode == 76 {
+                if Self.shouldSubmit(for: event) {
                     self.onSubmit()
                     return nil
                 }
@@ -129,6 +134,14 @@ struct AIChatComposerField: NSViewRepresentable {
                 }
                 return event
             }
+        }
+
+        /// ↩ / ⌘↩ 发送；⇧↩ 留给换行。
+        static func shouldSubmit(for event: NSEvent) -> Bool {
+            guard event.keyCode == 36 || event.keyCode == 76 else { return false }
+            let flags = event.modifierFlags.intersection([.shift, .command, .option, .control])
+            if flags == [.shift] { return false }
+            return flags.isEmpty || flags == [.command]
         }
 
         func syncTextIfNeeded(_ newText: String) {
@@ -175,8 +188,18 @@ enum AIChatComposerMetrics {
     }
 }
 
-/// 支持 ⌘V/C/X/A/Z 的 AI 输入文本视图；回车保持默认换行。
+/// 支持 ⌘V/C/X/A/Z 的 AI 输入文本视图；↩ 发送、⇧↩ 换行。
 private final class AIChatComposerTextView: NSTextView {
+    var onSubmit: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        if AIChatComposerField.Coordinator.shouldSubmit(for: event) {
+            onSubmit?()
+            return
+        }
+        super.keyDown(with: event)
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if let selector = TextEditingCommands.editSelector(for: event),
            tryToPerform(selector, with: self) {

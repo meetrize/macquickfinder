@@ -21631,13 +21631,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "↩ newline · ⌘↩ send"
+            "value": "↩ send · ⇧↩ newline"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "↩ 换行 · ⌘↩ 发送"
+            "value": "↩ 发送 · ⇧↩ 换行"
           }
         }
       }

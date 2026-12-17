@@ -179,7 +179,7 @@
 "ai.chat.error_invalid_url" = "供应商 API 地址无效。";
 "ai.chat.error_missing_key" = "该供应商缺少 API Key。";
 "ai.chat.error_no_provider" = "尚未配置 AI 供应商，请打开「设置 → AI」添加。";
-"ai.chat.input_hint" = "↩ 换行 · ⌘↩ 发送";
+"ai.chat.input_hint" = "↩ 发送 · ⇧↩ 换行";
 "ai.chat.input_placeholder" = "询问文件、文件夹或任何问题…";
 "ai.chat.meta_cwd %@" = "%@";
 "ai.chat.meta_mode %@" = "%@";
