@@ -133,6 +133,10 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Settings.AI.autoSwitchChatMode, "settings.ai.auto_switch_chat_mode")
         XCTAssertNotEqual(L10n.AI.Attachment.spreadsheetExtracted, "ai.attachment.spreadsheet_extracted")
         XCTAssertNotEqual(L10n.AI.ModelPicker.searchPlaceholder, "ai.model_picker.search_placeholder")
+        XCTAssertNotEqual(L10n.Settings.AI.apiKeySaved, "settings.ai.api_key_saved")
+        XCTAssertNotEqual(L10n.Settings.AI.showAPIKey, "settings.ai.show_api_key")
+        XCTAssertFalse(L10n.Settings.AI.apiKeySaved.lowercased().contains("keychain"))
+        XCTAssertFalse(L10n.Settings.AI.apiKeySaved.contains("钥匙串"))
 
 
         XCTAssertNotEqual(L10n.Dock.Output.showTerminal, "dock.output.new_bottom_panel")

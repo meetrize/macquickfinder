@@ -240,3 +240,112 @@ final class KeyEquivalentSecureTextField: NSSecureTextField {
         return super.performKeyEquivalent(with: event)
     }
 }
+
+/// SwiftUI 包装：支持 ⌘V/C/X/A，以及明文 / 掩码切换（设置窗等）。
+struct KeyEquivalentAPIKeyField: NSViewRepresentable {
+    @Binding var text: String
+    var isVisible: Bool
+    var placeholder: String
+    var onSubmit: (() -> Void)?
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, onSubmit: onSubmit)
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 22))
+        context.coordinator.install(in: container, isVisible: isVisible, placeholder: placeholder)
+        context.coordinator.applyText(text, force: true)
+        return container
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onSubmit = onSubmit
+        context.coordinator.rebuildIfNeeded(
+            in: nsView,
+            isVisible: isVisible,
+            placeholder: placeholder
+        )
+        context.coordinator.applyText(text, force: false)
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var text: Binding<String>
+        var onSubmit: (() -> Void)?
+        private var field: NSTextField?
+        private var isVisible = false
+        private var isApplying = false
+
+        init(text: Binding<String>, onSubmit: (() -> Void)?) {
+            self.text = text
+            self.onSubmit = onSubmit
+        }
+
+        func install(in container: NSView, isVisible: Bool, placeholder: String) {
+            rebuildIfNeeded(in: container, isVisible: isVisible, placeholder: placeholder)
+        }
+
+        func rebuildIfNeeded(in container: NSView, isVisible: Bool, placeholder: String) {
+            if field != nil, self.isVisible == isVisible {
+                field?.placeholderString = placeholder
+                return
+            }
+            self.isVisible = isVisible
+            let current = field?.stringValue ?? text.wrappedValue
+            field?.removeFromSuperview()
+
+            let next: NSTextField = isVisible
+                ? KeyEquivalentTextFields.plain(frame: .zero)
+                : KeyEquivalentTextFields.secure(frame: .zero)
+            next.translatesAutoresizingMaskIntoConstraints = false
+            next.isBordered = true
+            next.isBezeled = true
+            next.bezelStyle = .roundedBezel
+            next.isEditable = true
+            next.isSelectable = true
+            next.font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+            next.placeholderString = placeholder
+            next.delegate = self
+            next.stringValue = current
+            next.target = self
+            next.action = #selector(submitFromField(_:))
+
+            container.subviews.forEach { $0.removeFromSuperview() }
+            container.addSubview(next)
+            NSLayoutConstraint.activate([
+                next.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                next.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                next.topAnchor.constraint(equalTo: container.topAnchor),
+                next.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                next.heightAnchor.constraint(greaterThanOrEqualToConstant: 22),
+            ])
+            field = next
+        }
+
+        func applyText(_ value: String, force: Bool) {
+            guard let field else { return }
+            if !force, field.stringValue == value { return }
+            if field.currentEditor() != nil, !force { return }
+            isApplying = true
+            field.stringValue = value
+            isApplying = false
+        }
+
+        func controlTextDidChange(_ obj: Notification) {
+            guard !isApplying, let field else { return }
+            text.wrappedValue = field.stringValue
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                onSubmit?()
+                return true
+            }
+            return false
+        }
+
+        @objc private func submitFromField(_ sender: Any?) {
+            onSubmit?()
+        }
+    }
+}

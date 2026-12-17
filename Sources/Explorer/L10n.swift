@@ -306,6 +306,8 @@ enum L10n {
             static var apiKey: String { ModuleLocalization.localized("settings.ai.api_key", bundle: .module) }
             static var saveAPIKey: String { ModuleLocalization.localized("settings.ai.save_api_key", bundle: .module) }
             static var apiKeySaved: String { ModuleLocalization.localized("settings.ai.api_key_saved", bundle: .module) }
+            static var showAPIKey: String { ModuleLocalization.localized("settings.ai.show_api_key", bundle: .module) }
+            static var hideAPIKey: String { ModuleLocalization.localized("settings.ai.hide_api_key", bundle: .module) }
             static var noAPIKeyNeeded: String { ModuleLocalization.localized("settings.ai.no_api_key_needed", bundle: .module) }
             static var testConnection: String { ModuleLocalization.localized("settings.ai.test_connection", bundle: .module) }
             static var modelsSection: String { ModuleLocalization.localized("settings.ai.models_section", bundle: .module) }

@@ -944,7 +944,7 @@
 "settings.ai.add_provider" = "Add Provider";
 "settings.ai.add_selected_models" = "Add Selected";
 "settings.ai.api_key" = "API Key";
-"settings.ai.api_key_saved" = "API Key saved to Keychain";
+"settings.ai.api_key_saved" = "API Key saved locally";
 "settings.ai.auto_switch_chat_mode" = "Auto-switch task mode";
 "settings.ai.auto_switch_chat_mode_footer" = "When off, MeoFind asks before switching modes (e.g. Ask → Analyze for spreadsheets). When on, it switches automatically and shows a short notice.";
 "settings.ai.base_url" = "Base URL";
@@ -970,6 +970,7 @@
 "settings.ai.fetch_models_empty" = "No models returned by the API.";
 "settings.ai.fetch_models_footer" = "Saving an API key fetches the catalog automatically. Only models not yet installed are listed for selection.";
 "settings.ai.fetch_models_success %lld %lld" = "Found %lld model(s), %lld available to add.";
+"settings.ai.hide_api_key" = "Hide API Key";
 "settings.ai.install_cli" = "Install Command Line Tool";
 "settings.ai.install_cli_failed %@" = "Failed to install CLI at %@";
 "settings.ai.install_cli_footer" = "Coming soon: install the meofind CLI into your PATH for Snippets.";
@@ -983,12 +984,13 @@
 "settings.ai.models_section" = "Installed Models";
 "settings.ai.no_api_key_needed" = "This provider does not require an API key.";
 "settings.ai.provider_detail_section" = "Provider Details";
-"settings.ai.providers_footer" = "API keys are stored in the Keychain and never written to the providers JSON file.";
+"settings.ai.providers_footer" = "API keys are stored in Application Support (ai-api-keys.json) and are not written into the providers JSON.";
 "settings.ai.providers_section" = "Providers";
 "settings.ai.remove_model" = "Remove Model";
 "settings.ai.remove_provider" = "Remove Provider";
 "settings.ai.save_api_key" = "Save API Key";
 "settings.ai.select_all_discovered" = "Select All";
+"settings.ai.show_api_key" = "Show API Key";
 "settings.ai.test_connection" = "Test Connection";
 "settings.ai.test_http_error %lld" = "HTTP %lld";
 "settings.ai.test_invalid_url" = "Invalid base URL";

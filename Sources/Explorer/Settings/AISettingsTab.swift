@@ -5,6 +5,7 @@ struct AISettingsTab: View {
     @ObservedObject private var usage = AIUsageStore.shared
     @State private var selectedProviderID: UUID?
     @State private var apiKeyDraft = ""
+    @State private var isAPIKeyVisible = false
     @State private var isTesting = false
     @State private var testMessage: String?
     @State private var testSucceeded: Bool?
@@ -52,6 +53,7 @@ struct AISettingsTab: View {
         }
         .onChange(of: selectedProviderID) { _ in
             syncAPIKeyDraft()
+            isAPIKeyVisible = false
             testMessage = nil
             testSucceeded = nil
             clearDiscoveredModels()
@@ -132,9 +134,31 @@ struct AISettingsTab: View {
                 .textFieldStyle(.roundedBorder)
 
             if provider.kind.requiresAPIKey {
-                SecureField(L10n.Settings.AI.apiKey, text: $apiKeyDraft)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { saveAPIKey(for: provider) }
+                HStack(spacing: 8) {
+                    KeyEquivalentAPIKeyField(
+                        text: $apiKeyDraft,
+                        isVisible: isAPIKeyVisible,
+                        placeholder: L10n.Settings.AI.apiKey,
+                        onSubmit: { saveAPIKey(for: provider) }
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 22)
+
+                    Button {
+                        // 切到明文前确保草稿有已保存的 Key，否则眼睛看不到内容。
+                        if !isAPIKeyVisible, apiKeyDraft.isEmpty,
+                           let saved = store.apiKey(for: provider.id) {
+                            apiKeyDraft = saved
+                        }
+                        isAPIKeyVisible.toggle()
+                    } label: {
+                        Image(systemName: isAPIKeyVisible ? "eye.slash" : "eye")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .help(isAPIKeyVisible ? L10n.Settings.AI.hideAPIKey : L10n.Settings.AI.showAPIKey)
+                }
 
                 HStack {
                     Button(L10n.Settings.AI.saveAPIKey) {
@@ -522,16 +546,21 @@ struct AISettingsTab: View {
     private func syncAPIKeyDraft() {
         guard let provider = selectedProvider, provider.kind.requiresAPIKey else {
             apiKeyDraft = ""
+            isAPIKeyVisible = false
             return
         }
-        // 不回填明文到界面；仅在用户新输入时写入。
-        apiKeyDraft = ""
+        // 回填已保存 Key：掩码模式下显示为 •••，点眼睛可看明文；支持 ⌘V 覆盖。
+        apiKeyDraft = store.apiKey(for: provider.id) ?? ""
+        isAPIKeyVisible = false
     }
 
     private func saveAPIKey(for provider: AIProviderConfig) {
+        let trimmed = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
         do {
-            try store.setAPIKey(apiKeyDraft, for: provider.id)
-            apiKeyDraft = ""
+            try store.setAPIKey(trimmed, for: provider.id)
+            apiKeyDraft = trimmed
+            isAPIKeyVisible = false
             testMessage = L10n.Settings.AI.apiKeySaved
             testSucceeded = true
             Task { await fetchModels(for: provider) }
@@ -592,7 +621,8 @@ struct AISettingsTab: View {
         if provider.kind.requiresAPIKey, !draft.isEmpty {
             try? store.setAPIKey(draft, for: provider.id)
             key = draft
-            apiKeyDraft = ""
+            apiKeyDraft = draft
+            isAPIKeyVisible = false
         }
 
         let result = await AIModelCatalogFetcher.fetch(
@@ -641,7 +671,8 @@ struct AISettingsTab: View {
         if provider.kind.requiresAPIKey, !draft.isEmpty {
             try? store.setAPIKey(draft, for: provider.id)
             key = draft
-            apiKeyDraft = ""
+            apiKeyDraft = draft
+            isAPIKeyVisible = false
         }
         let result = await AIConnectionTester.test(
             provider: provider,

@@ -20577,13 +20577,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "API keys are stored in the Keychain and never written to the providers JSON file."
+            "value": "API keys are stored in Application Support (ai-api-keys.json) and are not written into the providers JSON."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "API Key 保存在钥匙串中，不会写入供应商配置 JSON。"
+            "value": "API Key 保存在本机 Application Support（ai-api-keys.json），不会写入供应商配置 JSON。"
           }
         }
       }
@@ -20747,13 +20747,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "API Key saved to Keychain"
+            "value": "API Key saved locally"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "API Key 已保存到钥匙串"
+            "value": "API Key 已保存到本机配置"
           }
         }
       }
@@ -23440,6 +23440,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有匹配的模型"
+          }
+        }
+      }
+    },
+    "settings.ai.show_api_key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show API Key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示 API Key"
+          }
+        }
+      }
+    },
+    "settings.ai.hide_api_key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide API Key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏 API Key"
           }
         }
       }

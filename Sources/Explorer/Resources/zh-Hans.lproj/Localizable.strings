@@ -944,7 +944,7 @@
 "settings.ai.add_provider" = "添加供应商";
 "settings.ai.add_selected_models" = "添加选中";
 "settings.ai.api_key" = "API Key";
-"settings.ai.api_key_saved" = "API Key 已保存到钥匙串";
+"settings.ai.api_key_saved" = "API Key 已保存到本机配置";
 "settings.ai.auto_switch_chat_mode" = "自动切换任务模式";
 "settings.ai.auto_switch_chat_mode_footer" = "关闭时：模式不匹配会先确认（例如对话→分析以处理表格）。开启后：按任务特点自动切换并短暂提示。";
 "settings.ai.base_url" = "API 地址";
@@ -970,6 +970,7 @@
 "settings.ai.fetch_models_empty" = "API 未返回任何模型。";
 "settings.ai.fetch_models_footer" = "保存 API Key 后会自动解析目录。列表只显示尚未添加的模型，便于勾选加入。";
 "settings.ai.fetch_models_success %lld %lld" = "解析到 %lld 个模型，其中 %lld 个可添加。";
+"settings.ai.hide_api_key" = "隐藏 API Key";
 "settings.ai.install_cli" = "安装命令行工具";
 "settings.ai.install_cli_failed %@" = "无法安装命令行工具到 %@";
 "settings.ai.install_cli_footer" = "即将支持：将 meofind CLI 安装到 PATH，供 Snippet 调用。";
@@ -983,12 +984,13 @@
 "settings.ai.models_section" = "已添加的模型";
 "settings.ai.no_api_key_needed" = "此供应商无需 API Key。";
 "settings.ai.provider_detail_section" = "供应商详情";
-"settings.ai.providers_footer" = "API Key 保存在钥匙串中，不会写入供应商配置 JSON。";
+"settings.ai.providers_footer" = "API Key 保存在本机 Application Support（ai-api-keys.json），不会写入供应商配置 JSON。";
 "settings.ai.providers_section" = "供应商";
 "settings.ai.remove_model" = "删除模型";
 "settings.ai.remove_provider" = "删除供应商";
 "settings.ai.save_api_key" = "保存 API Key";
 "settings.ai.select_all_discovered" = "全选";
+"settings.ai.show_api_key" = "显示 API Key";
 "settings.ai.test_connection" = "测试连接";
 "settings.ai.test_http_error %lld" = "HTTP %lld";
 "settings.ai.test_invalid_url" = "API 地址无效";
