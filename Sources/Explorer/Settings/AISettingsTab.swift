@@ -12,6 +12,11 @@ struct AISettingsTab: View {
     @State private var customModelName = ""
     @State private var cliInstallMessage: String?
     @State private var cliInstallSucceeded: Bool?
+    @State private var discoveredModels: [RemoteAIModel] = []
+    @State private var selectedNewModelIDs: Set<String> = []
+    @State private var isFetchingModels = false
+    @State private var fetchModelsMessage: String?
+    @State private var fetchModelsSucceeded: Bool?
 
     private var selectedProvider: AIProviderConfig? {
         guard let selectedProviderID else { return store.providers.first }
@@ -24,7 +29,9 @@ struct AISettingsTab: View {
                 providersSection
                 if let provider = selectedProvider {
                     providerDetailSection(provider)
-                    modelsSection(provider)
+                    installedModelsSection(provider)
+                    discoverModelsSection(provider)
+                    manualAddModelSection(provider)
                 }
                 defaultsSection
                 usageSection
@@ -38,11 +45,18 @@ struct AISettingsTab: View {
                 selectedProviderID = store.providers.first?.id
             }
             syncAPIKeyDraft()
+            if let provider = selectedProvider, !provider.kind.requiresAPIKey {
+                Task { await fetchModels(for: provider) }
+            }
         }
         .onChange(of: selectedProviderID) { _ in
             syncAPIKeyDraft()
             testMessage = nil
             testSucceeded = nil
+            clearDiscoveredModels()
+            if let provider = selectedProvider, !provider.kind.requiresAPIKey {
+                Task { await fetchModels(for: provider) }
+            }
         }
     }
 
@@ -172,32 +186,186 @@ struct AISettingsTab: View {
         }
     }
 
+    // MARK: - Models
+
     @ViewBuilder
-    private func modelsSection(_ provider: AIProviderConfig) -> some View {
+    private func installedModelsSection(_ provider: AIProviderConfig) -> some View {
         Section {
-            ForEach(provider.models) { model in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.displayName)
-                    Text(model.modelID)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(capabilitySummary(model.capabilities))
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+            if provider.models.isEmpty {
+                Text(L10n.Settings.AI.modelsEmpty)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(provider.models) { model in
+                    installedModelRow(model, providerID: provider.id)
                 }
-                .padding(.vertical, 2)
+            }
+        } header: {
+            Text(L10n.Settings.AI.modelsSection)
+        } footer: {
+            Text(L10n.Settings.AI.modelsFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func installedModelRow(_ model: AIModelConfig, providerID: UUID) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.displayName)
+                    .font(.body.weight(.medium))
+                Text(model.modelID)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                capabilityChips(model.capabilities)
+            }
+            Spacer(minLength: 8)
+            Button(role: .destructive) {
+                store.removeModel(modelConfigID: model.id, from: providerID)
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .help(L10n.Settings.AI.removeModel)
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func discoverModelsSection(_ provider: AIProviderConfig) -> some View {
+        let addedIDs = Set(provider.models.map(\.modelID))
+        let available = discoveredModels.filter { !addedIDs.contains($0.modelID) }
+        let alreadyCount = discoveredModels.count - available.count
+
+        Section {
+            HStack(spacing: 10) {
+                Button {
+                    Task { await fetchModels(for: provider) }
+                } label: {
+                    if isFetchingModels {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Label(L10n.Settings.AI.fetchModels, systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+                .disabled(isFetchingModels)
+
+                if let fetchModelsMessage {
+                    Text(fetchModelsMessage)
+                        .font(.caption)
+                        .foregroundStyle(fetchModelsSucceeded == true ? Color.secondary : Color.red)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
             }
 
+            if discoveredModels.isEmpty && fetchModelsSucceeded == true {
+                Text(L10n.Settings.AI.fetchModelsEmpty)
+                    .foregroundStyle(.secondary)
+            } else if !discoveredModels.isEmpty && available.isEmpty {
+                Label(
+                    L10n.Settings.AI.discoveredAllAdded(discoveredModels.count),
+                    systemImage: "checkmark.circle"
+                )
+                .foregroundStyle(.secondary)
+            } else if !available.isEmpty {
+                ForEach(available) { remote in
+                    availableDiscoveredModelRow(remote)
+                }
+
+                HStack {
+                    Button(L10n.Settings.AI.selectAllDiscovered) {
+                        selectedNewModelIDs = Set(available.map(\.modelID))
+                    }
+                    .disabled(available.allSatisfy { selectedNewModelIDs.contains($0.modelID) })
+
+                    Button(L10n.Settings.AI.clearDiscoveredSelection) {
+                        selectedNewModelIDs.removeAll()
+                    }
+                    .disabled(selectedNewModelIDs.isEmpty)
+
+                    Spacer()
+
+                    Button(L10n.Settings.AI.addSelectedModels) {
+                        addSelectedDiscoveredModels(to: provider)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(selectedNewModelIDs.isEmpty)
+                }
+
+                if alreadyCount > 0 {
+                    Text(L10n.Settings.AI.discoveredSkippedAdded(alreadyCount))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text(L10n.Settings.AI.discoveredModelsHeader)
+        } footer: {
+            Text(L10n.Settings.AI.fetchModelsFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func availableDiscoveredModelRow(_ remote: RemoteAIModel) -> some View {
+        Toggle(isOn: Binding(
+            get: { selectedNewModelIDs.contains(remote.modelID) },
+            set: { isOn in
+                if isOn {
+                    selectedNewModelIDs.insert(remote.modelID)
+                } else {
+                    selectedNewModelIDs.remove(remote.modelID)
+                }
+            }
+        )) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(remote.displayName)
+                    .font(.body)
+                Text(remote.modelID)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .toggleStyle(.checkbox)
+    }
+
+    @ViewBuilder
+    private func manualAddModelSection(_ provider: AIProviderConfig) -> some View {
+        Section {
+            TextField(L10n.Settings.AI.customModelID, text: $customModelID)
+                .textFieldStyle(.roundedBorder)
+            TextField(L10n.Settings.AI.customModelName, text: $customModelName)
+                .textFieldStyle(.roundedBorder)
             HStack {
-                TextField(L10n.Settings.AI.customModelID, text: $customModelID)
-                TextField(L10n.Settings.AI.customModelName, text: $customModelName)
+                Spacer()
                 Button(L10n.Settings.AI.addModel) {
                     addCustomModel(to: provider)
                 }
                 .disabled(customModelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         } header: {
-            Text(L10n.Settings.AI.modelsSection)
+            Text(L10n.Settings.AI.manualAddSection)
+        } footer: {
+            Text(L10n.Settings.AI.manualAddFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func capabilityChips(_ caps: [AIModelCapability]) -> some View {
+        if !caps.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(caps, id: \.self) { cap in
+                    Text(cap.rawValue)
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.secondary.opacity(0.12))
+                        .clipShape(Capsule())
+                }
+            }
         }
     }
 
@@ -348,6 +516,7 @@ struct AISettingsTab: View {
             apiKeyDraft = ""
             testMessage = L10n.Settings.AI.apiKeySaved
             testSucceeded = true
+            Task { await fetchModels(for: provider) }
         } catch {
             testMessage = error.localizedDescription
             testSucceeded = false
@@ -358,17 +527,80 @@ struct AISettingsTab: View {
         let modelID = customModelID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !modelID.isEmpty else { return }
         let name = customModelName.trimmingCharacters(in: .whitespacesAndNewlines)
-        var next = provider
-        next.models.append(
-            AIModelConfig(
-                modelID: modelID,
-                displayName: name.isEmpty ? modelID : name,
-                capabilities: [.text]
-            )
+        store.addModels(
+            [
+                AIModelConfig(
+                    modelID: modelID,
+                    displayName: name.isEmpty ? modelID : name,
+                    capabilities: [.text]
+                ),
+            ],
+            to: provider.id
         )
-        store.updateProvider(next)
         customModelID = ""
         customModelName = ""
+    }
+
+    private func addSelectedDiscoveredModels(to provider: AIProviderConfig) {
+        let toAdd = discoveredModels
+            .filter { selectedNewModelIDs.contains($0.modelID) }
+            .map {
+                AIModelConfig(
+                    modelID: $0.modelID,
+                    displayName: $0.displayName,
+                    capabilities: [.text]
+                )
+            }
+        store.addModels(toAdd, to: provider.id)
+        selectedNewModelIDs.removeAll()
+    }
+
+    private func clearDiscoveredModels() {
+        discoveredModels = []
+        selectedNewModelIDs = []
+        fetchModelsMessage = nil
+        fetchModelsSucceeded = nil
+        isFetchingModels = false
+    }
+
+    private func fetchModels(for provider: AIProviderConfig) async {
+        isFetchingModels = true
+        fetchModelsMessage = nil
+        fetchModelsSucceeded = nil
+        defer { isFetchingModels = false }
+
+        let draft = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        var key = store.apiKey(for: provider.id)
+        if provider.kind.requiresAPIKey, !draft.isEmpty {
+            try? store.setAPIKey(draft, for: provider.id)
+            key = draft
+            apiKeyDraft = ""
+        }
+
+        let result = await AIModelCatalogFetcher.fetch(
+            provider: provider,
+            apiKey: provider.kind.requiresAPIKey ? key : nil
+        )
+        switch result {
+        case .success(let models):
+            discoveredModels = models
+            let addedIDs = Set(provider.models.map(\.modelID))
+            let availableIDs = Set(models.map(\.modelID).filter { !addedIDs.contains($0) })
+            selectedNewModelIDs = selectedNewModelIDs.intersection(availableIDs)
+            fetchModelsSucceeded = true
+            if models.isEmpty {
+                fetchModelsMessage = L10n.Settings.AI.fetchModelsEmpty
+            } else if availableIDs.isEmpty {
+                fetchModelsMessage = L10n.Settings.AI.discoveredAllAdded(models.count)
+            } else {
+                fetchModelsMessage = L10n.Settings.AI.fetchModelsSuccess(models.count, availableIDs.count)
+            }
+        case .failure(let error):
+            discoveredModels = []
+            selectedNewModelIDs = []
+            fetchModelsSucceeded = false
+            fetchModelsMessage = error.localizedDescription
+        }
     }
 
     private func deleteProviders(at offsets: IndexSet) {
@@ -378,10 +610,6 @@ struct AISettingsTab: View {
         }
         selectedProviderID = store.providers.first?.id
         syncAPIKeyDraft()
-    }
-
-    private func capabilitySummary(_ caps: [AIModelCapability]) -> String {
-        caps.map(\.rawValue).joined(separator: ", ")
     }
 
     private func runConnectionTest(for provider: AIProviderConfig) async {

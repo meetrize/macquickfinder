@@ -50,6 +50,36 @@ final class AIProviderStore: ObservableObject {
         pruneInvalidDefaults()
     }
 
+    /// 按 `modelID` 去重追加模型；已存在的与入参批次内重复项均跳过。
+    func addModels(_ models: [AIModelConfig], to providerID: UUID) {
+        guard let index = providers.firstIndex(where: { $0.id == providerID }) else { return }
+        var next = providers[index]
+        var seen = Set(next.models.map(\.modelID))
+        var fresh: [AIModelConfig] = []
+        for model in models {
+            if seen.insert(model.modelID).inserted {
+                fresh.append(model)
+            }
+        }
+        guard !fresh.isEmpty else { return }
+        next.models.append(contentsOf: fresh)
+        providers[index] = next
+        persistProviders()
+        ensureDefaultIfNeeded()
+    }
+
+    func removeModel(modelConfigID: UUID, from providerID: UUID) {
+        guard let index = providers.firstIndex(where: { $0.id == providerID }) else { return }
+        var next = providers[index]
+        let before = next.models.count
+        next.models.removeAll { $0.id == modelConfigID }
+        guard next.models.count != before else { return }
+        providers[index] = next
+        persistProviders()
+        pruneInvalidDefaults()
+        ensureDefaultIfNeeded()
+    }
+
     func removeProvider(id: UUID) {
         guard let provider = providers.first(where: { $0.id == id }) else { return }
         if let ref = provider.apiKeyRef {

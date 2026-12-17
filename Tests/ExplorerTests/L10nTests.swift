@@ -120,6 +120,13 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Preview.sendToAI, "ai.preview.send_to_ai")
         XCTAssertNotEqual(L10n.AI.Compare.menu, "ai.compare.menu")
         XCTAssertNotEqual(L10n.Settings.AI.usageSection, "settings.ai.usage_section")
+        XCTAssertNotEqual(L10n.Settings.AI.fetchModels, "settings.ai.fetch_models")
+        XCTAssertNotEqual(L10n.Settings.AI.addSelectedModels, "settings.ai.add_selected_models")
+        XCTAssertNotEqual(L10n.Settings.AI.removeModel, "settings.ai.remove_model")
+        XCTAssertNotEqual(L10n.Settings.AI.manualAddSection, "settings.ai.manual_add_section")
+        XCTAssertNotEqual(L10n.Settings.AI.fetchModelsSuccess(3, 2), "settings.ai.fetch_models_success %lld %lld")
+        XCTAssertNotEqual(L10n.Settings.AI.discoveredAllAdded(2), "settings.ai.discovered_all_added %lld")
+        XCTAssertNotEqual(L10n.Settings.AI.fetchModelsDecodeFailed, "settings.ai.fetch_models_decode_failed")
 
 
         XCTAssertNotEqual(L10n.Dock.Output.showTerminal, "dock.output.new_bottom_panel")

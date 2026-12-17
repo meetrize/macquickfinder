@@ -135,8 +135,9 @@ enum AIModelCapability: String, Codable {
    - 「文本理解默认」「视觉理解默认」「代码相关默认」可分别指定（呼应 §7.7 的按任务路由）
    - 找不到对应能力的模型时，回退到全局默认模型并在 UI 提示
 2. **连接测试按钮**：填完 Key 后一键发一条极短测试请求，成功/失败即时反馈，避免用户跑到 Snippet 里才发现配置错了。
-3. **API Key 存储**：一律存 macOS Keychain（`kSecClassGenericPassword`），设置的 JSON/UserDefaults 里只存 Keychain 的引用 key，不落盘明文，导出设置时也不能带出明文 Key。
-4. **用量与费用提示**（详见 §7.9）：每个供应商展示「本月调用次数 / 预估 token 数」，帮助用户发现异常高频调用（例如某个 Snippet 被循环触发太多次）。
+3. **模型管理三段式 UI**：① **已添加的模型**（可删除，能力以 chip 展示）；② **从 API 添加**（保存 Key 后自动解析；列表只展示尚未添加的项，支持全选 / 清除 / 添加选中；已添加项隐藏并提示数量）；③ **手动添加**（独立表单，填 model ID / 显示名）。解析入口与已添加列表职责分离，避免混在同一 Section。
+4. **API Key 存储**：一律存 macOS Keychain（`kSecClassGenericPassword`），设置的 JSON/UserDefaults 里只存 Keychain 的引用 key，不落盘明文，导出设置时也不能带出明文 Key。
+5. **用量与费用提示**（详见 §7.9）：每个供应商展示「本月调用次数 / 预估 token 数」，帮助用户发现异常高频调用（例如某个 Snippet 被循环触发太多次）。
 
 ---
 

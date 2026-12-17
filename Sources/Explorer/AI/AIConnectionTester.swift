@@ -8,44 +8,21 @@ enum AIConnectionTestResult: Equatable {
 enum AIConnectionTester {
     /// 轻量连通性探测（不依赖完整 ChatService）。
     static func test(provider: AIProviderConfig, apiKey: String?) async -> AIConnectionTestResult {
-        let base = provider.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard let baseURL = URL(string: base), !base.isEmpty else {
+        guard let baseURL = AIProviderAPIEndpoint.normalizedBaseURL(from: provider.baseURL) else {
             return .failure(L10n.Settings.AI.testInvalidURL)
         }
 
-        do {
-            switch provider.kind {
-            case .ollama:
-                return try await get(
-                    url: baseURL.appendingPathComponent("api/tags"),
-                    headers: [:]
-                )
-            case .anthropic:
-                guard let apiKey, !apiKey.isEmpty else {
-                    return .failure(L10n.Settings.AI.testMissingKey)
-                }
-                return try await get(
-                    url: baseURL.appendingPathComponent("v1/models"),
-                    headers: [
-                        "x-api-key": apiKey,
-                        "anthropic-version": "2023-06-01",
-                    ]
-                )
-            default:
-                if provider.kind.requiresAPIKey {
-                    guard let apiKey, !apiKey.isEmpty else {
-                        return .failure(L10n.Settings.AI.testMissingKey)
-                    }
-                }
-                var headers: [String: String] = [:]
-                if let apiKey, !apiKey.isEmpty {
-                    headers["Authorization"] = "Bearer \(apiKey)"
-                }
-                return try await get(
-                    url: baseURL.appendingPathComponent("models"),
-                    headers: headers
-                )
+        if provider.kind.requiresAPIKey {
+            guard let apiKey, !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return .failure(L10n.Settings.AI.testMissingKey)
             }
+        }
+
+        let url = AIProviderAPIEndpoint.modelsListURL(kind: provider.kind, baseURL: baseURL)
+        let headers = AIProviderAPIEndpoint.modelsListHeaders(kind: provider.kind, apiKey: apiKey)
+
+        do {
+            return try await get(url: url, headers: headers)
         } catch {
             return .failure(error.localizedDescription)
         }

@@ -63,4 +63,33 @@ struct AIProviderStoreTests {
         store.updateProvider(provider)
         #expect(store.providers[0].models.contains { $0.modelID == "local-7b" })
     }
+
+    @Test func addModelsDeduplicatesByModelID() {
+        let (store, _) = makeStore()
+        store.addProvider(kind: .openAICompatible)
+        let id = store.providers[0].id
+        let before = store.providers[0].models.count
+        store.addModels(
+            [
+                AIModelConfig(modelID: "default", displayName: "Default again"),
+                AIModelConfig(modelID: "extra-1", displayName: "Extra 1"),
+                AIModelConfig(modelID: "extra-1", displayName: "Extra 1 dup"),
+            ],
+            to: id
+        )
+        #expect(store.providers[0].models.count == before + 1)
+        #expect(store.providers[0].models.filter { $0.modelID == "extra-1" }.count == 1)
+        #expect(store.providers[0].models.contains { $0.modelID == "default" && $0.displayName != "Default again" })
+    }
+
+    @Test func removeModelPrunesDefaults() {
+        let (store, _) = makeStore()
+        store.addProvider(kind: .ollama)
+        let provider = store.providers[0]
+        let model = provider.models[0]
+        store.setDefault(.global, to: AIModelRef(providerID: provider.id, modelConfigID: model.id))
+        store.removeModel(modelConfigID: model.id, from: provider.id)
+        #expect(!store.providers[0].models.contains { $0.id == model.id })
+        #expect(store.defaults.global?.modelConfigID != model.id)
+    }
 }

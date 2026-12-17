@@ -309,9 +309,59 @@ enum L10n {
             static var noAPIKeyNeeded: String { ModuleLocalization.localized("settings.ai.no_api_key_needed", bundle: .module) }
             static var testConnection: String { ModuleLocalization.localized("settings.ai.test_connection", bundle: .module) }
             static var modelsSection: String { ModuleLocalization.localized("settings.ai.models_section", bundle: .module) }
+            static var modelsEmpty: String { ModuleLocalization.localized("settings.ai.models_empty", bundle: .module) }
+            static var modelsFooter: String { ModuleLocalization.localized("settings.ai.models_footer", bundle: .module) }
+            static var removeModel: String { ModuleLocalization.localized("settings.ai.remove_model", bundle: .module) }
             static var customModelID: String { ModuleLocalization.localized("settings.ai.custom_model_id", bundle: .module) }
             static var customModelName: String { ModuleLocalization.localized("settings.ai.custom_model_name", bundle: .module) }
             static var addModel: String { ModuleLocalization.localized("settings.ai.add_model", bundle: .module) }
+            static var manualAddSection: String { ModuleLocalization.localized("settings.ai.manual_add_section", bundle: .module) }
+            static var manualAddFooter: String { ModuleLocalization.localized("settings.ai.manual_add_footer", bundle: .module) }
+            static var fetchModels: String { ModuleLocalization.localized("settings.ai.fetch_models", bundle: .module) }
+            static var addSelectedModels: String { ModuleLocalization.localized("settings.ai.add_selected_models", bundle: .module) }
+            static var selectAllDiscovered: String { ModuleLocalization.localized("settings.ai.select_all_discovered", bundle: .module) }
+            static var clearDiscoveredSelection: String {
+                ModuleLocalization.localized("settings.ai.clear_discovered_selection", bundle: .module)
+            }
+            static var modelAlreadyAdded: String { ModuleLocalization.localized("settings.ai.model_already_added", bundle: .module) }
+            static var discoveredModelsHeader: String { ModuleLocalization.localized("settings.ai.discovered_models_header", bundle: .module) }
+            static var fetchModelsFooter: String { ModuleLocalization.localized("settings.ai.fetch_models_footer", bundle: .module) }
+            static var fetchModelsEmpty: String { ModuleLocalization.localized("settings.ai.fetch_models_empty", bundle: .module) }
+            static var fetchModelsDecodeFailed: String {
+                ModuleLocalization.localized("settings.ai.fetch_models_decode_failed", bundle: .module)
+            }
+
+            static func fetchModelsSuccess(_ total: Int, _ available: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.fetch_models_success %lld %lld",
+                        bundle: .module
+                    ),
+                    Int64(total),
+                    Int64(available)
+                )
+            }
+
+            static func discoveredAllAdded(_ count: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.discovered_all_added %lld",
+                        bundle: .module
+                    ),
+                    Int64(count)
+                )
+            }
+
+            static func discoveredSkippedAdded(_ count: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "settings.ai.discovered_skipped_added %lld",
+                        bundle: .module
+                    ),
+                    Int64(count)
+                )
+            }
+
             static var defaultsSection: String { ModuleLocalization.localized("settings.ai.defaults_section", bundle: .module) }
             static var defaultsFooter: String { ModuleLocalization.localized("settings.ai.defaults_footer", bundle: .module) }
             static var defaultGlobal: String { ModuleLocalization.localized("settings.ai.default_global", bundle: .module) }
