@@ -11,7 +11,6 @@ struct AIPanelView: View {
 
     @ObservedObject private var chat = AIChatController.shared
     @ObservedObject private var sessions = AISessionStore.shared
-    @FocusState private var inputFocused: Bool
     @State private var isDropTargeted = false
     @State private var showHistory = false
     @State private var showSessionPicker = false
@@ -19,6 +18,8 @@ struct AIPanelView: View {
     @State private var showModelPicker = false
     @State private var actionsByMessageID: [UUID: [AIFileActionSuggestion]] = [:]
     @State private var copiedMessageID: UUID?
+    @State private var composerHeight: CGFloat = AIChatComposerMetrics.minHeight
+    @State private var composerFocusToken: UInt = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -68,9 +69,45 @@ struct AIPanelView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .bottom) {
+            if let toastMessage = chat.toastMessage {
+                aiToastBanner(toastMessage)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, composerHeight + 56)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: chat.toastMessage)
         .sheet(isPresented: $showHistory) {
             AIHistorySheet(chat: chat, sessions: sessions, isPresented: $showHistory)
         }
+    }
+
+    private func aiToastBanner(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .font(.system(size: 14, weight: .semibold))
+            Text(message)
+                .font(.system(size: 12))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button {
+                chat.dismissToast()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.Action.cancel)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 420, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
     }
 
     // MARK: - Chrome
@@ -374,15 +411,23 @@ struct AIPanelView: View {
                 slashCommandMenu
             }
 
-            TextField(L10n.AI.Chat.inputPlaceholder, text: $chat.draft, axis: .vertical)
-                .lineLimit(1...6)
-                .textFieldStyle(.plain)
-                .focused($inputFocused)
-                .padding(8)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.12))
-                )
+            AIChatComposerField(
+                text: $chat.draft,
+                minHeight: AIChatComposerMetrics.minHeight,
+                maxHeight: AIChatComposerMetrics.maxHeight,
+                focusToken: composerFocusToken,
+                onHeightChange: { composerHeight = $0 },
+                onSubmit: {
+                    chat.sendDraft(cwd: cwd, selectedPaths: selectedPaths)
+                }
+            )
+            .frame(height: composerHeight)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12))
+            )
 
             HStack(spacing: 6) {
                 modePickerMenu
@@ -528,7 +573,7 @@ struct AIPanelView: View {
                 ForEach(slashMatches) { command in
                     Button {
                         chat.draft = command.token + " "
-                        inputFocused = true
+                        composerFocusToken &+= 1
                     } label: {
                         Text(command.token)
                             .font(.system(size: 11, weight: .medium, design: .monospaced))

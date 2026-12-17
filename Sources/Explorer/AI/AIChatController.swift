@@ -17,7 +17,10 @@ final class AIChatController: ObservableObject {
     @Published private(set) var isStreaming = false
     @Published var errorMessage: String?
     @Published var warningMessage: String?
+    /// 短暂提示（如自动切换模式），由 UI 以消息框展示并自动消失。
+    @Published private(set) var toastMessage: String?
     @Published private(set) var streamingAssistantID: UUID?
+    private var toastDismissTask: Task<Void, Never>?
     @Published var chatMode: AIChatMode {
         didSet {
             UserDefaults.standard.set(chatMode.rawValue, forKey: AppPreferences.AI.lastChatMode)
@@ -176,6 +179,24 @@ final class AIChatController: ObservableObject {
     func clearModeSuggestion() {
         modeSuggestion = nil
         deferredSend = nil
+    }
+
+    func showToast(_ message: String, durationSeconds: TimeInterval = 3) {
+        toastDismissTask?.cancel()
+        toastMessage = message
+        toastDismissTask = Task { @MainActor [weak self] in
+            let nanos = UInt64(max(0.5, durationSeconds) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanos)
+            guard !Task.isCancelled else { return }
+            guard let self, self.toastMessage == message else { return }
+            self.toastMessage = nil
+        }
+    }
+
+    func dismissToast() {
+        toastDismissTask?.cancel()
+        toastDismissTask = nil
+        toastMessage = nil
     }
 
     /// 接受建议模式并发送（若有挂起的发送）。
@@ -359,7 +380,10 @@ final class AIChatController: ObservableObject {
         if chatMode == .vision, !supportsVision {
             warningMessage = L10n.AI.Attachment.visionUnavailable
         } else {
-            warningMessage = autoSwitchNotice
+            warningMessage = nil
+        }
+        if let autoSwitchNotice {
+            showToast(autoSwitchNotice)
         }
         modeSuggestion = nil
         deferredSend = nil

@@ -21512,13 +21512,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "⌘↩ to send"
+            "value": "↩ newline · ⌘↩ send"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "⌘↩ 发送"
+            "value": "↩ 换行 · ⌘↩ 发送"
           }
         }
       }
@@ -23433,13 +23433,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switched to %@ for this request."
+            "value": "Switched to “%@” mode for this task."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已按任务自动切换到「%@」模式。"
+            "value": "已切换到「%@」模式"
           }
         }
       }

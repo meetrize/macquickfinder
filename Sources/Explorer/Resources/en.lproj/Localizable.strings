@@ -76,7 +76,7 @@
 "ai.chat.error_invalid_url" = "Invalid provider base URL.";
 "ai.chat.error_missing_key" = "API Key is missing for this provider.";
 "ai.chat.error_no_provider" = "No AI provider configured. Open Settings → AI to add one.";
-"ai.chat.input_hint" = "⌘↩ to send";
+"ai.chat.input_hint" = "↩ newline · ⌘↩ send";
 "ai.chat.input_placeholder" = "Ask about files, folders, or anything…";
 "ai.chat.new_session" = "New Chat";
 "ai.chat.no_model" = "No model selected";
@@ -110,7 +110,7 @@
 "ai.mode.analyze_subtitle" = "Extract docs & tables";
 "ai.mode.ask" = "Ask";
 "ai.mode.ask_subtitle" = "General chat";
-"ai.mode.auto_switched %@" = "Switched to %@ for this request.";
+"ai.mode.auto_switched %@" = "Switched to “%@” mode for this task.";
 "ai.mode.code" = "Code";
 "ai.mode.code_subtitle" = "Rename, scripts, actions";
 "ai.mode.keep_and_send" = "Keep Mode & Send";
