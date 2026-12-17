@@ -152,24 +152,18 @@ struct RightPanelStackView: View {
                         .clipShape(Rectangle())
 
                     if index < kinds.count - 1 {
+                        // 折叠只是高度收到标题栏；边界始终可拖，向上拖即可重新拉开。
                         let upper = kinds[index]
                         let lower = kinds[index + 1]
-                        // 任一侧折叠时仍保留细线，避免下方面板上缘「消失」。
-                        if canResizeStackBoundary(upper: upper, lower: lower) {
-                            let upperHeight = heights[index]
-                            let regionHeight = upperHeight + dividerThickness + heights[index + 1]
-                            stackBoundaryDivider(
-                                upper: upper,
-                                lower: lower,
-                                upperHeight: upperHeight,
-                                regionHeight: regionHeight,
-                                effective: effective,
-                                totalHeight: totalHeight,
-                                boundaryIndex: index
-                            )
-                        } else {
-                            stackStaticSeparator(height: dividerThickness)
-                        }
+                        let upperHeight = heights[index]
+                        let regionHeight = upperHeight + dividerThickness + heights[index + 1]
+                        stackBoundaryDivider(
+                            upper: upper,
+                            lower: lower,
+                            upperHeight: upperHeight,
+                            regionHeight: regionHeight,
+                            boundaryIndex: index
+                        )
                     }
                 }
             }
@@ -356,19 +350,7 @@ struct RightPanelStackView: View {
     }
 
     private func stackDividerBudget(kinds: [PanelKind], dividerThickness: CGFloat) -> CGFloat {
-        // 面板之间始终占一条分隔（可拖或静态细线），折叠后也不去掉上缘线。
         CGFloat(max(0, kinds.count - 1)) * dividerThickness
-    }
-
-    private func canResizeStackBoundary(upper: PanelKind, lower: PanelKind) -> Bool {
-        !isCollapsed(upper) && !isCollapsed(lower)
-    }
-
-    private func stackStaticSeparator(height: CGFloat) -> some View {
-        Rectangle()
-            .fill(Color(nsColor: .separatorColor))
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
     }
 
     private func isCollapsed(_ kind: PanelKind) -> Bool {
@@ -443,155 +425,127 @@ struct RightPanelStackView: View {
         }
     }
 
+    /// 拖拽下限：折叠态也可拖，最低收到标题栏高度。
+    private var stackDragMinHeight: CGFloat { collapsedChromeHeight }
+
     @ViewBuilder
     private func stackBoundaryDivider(
         upper: PanelKind,
         lower: PanelKind,
         upperHeight: CGFloat,
         regionHeight: CGFloat,
-        effective: (showPreview: Bool, showSnippets: Bool, showGit: Bool),
-        totalHeight: CGFloat,
         boundaryIndex: Int
     ) -> some View {
         let dividerThickness = VerticalResizeDividerMetrics.visualHeight
-        let flexBudget = flexBudgetExcludingFixed(totalHeight: totalHeight, effective: effective)
-        // 分隔条显示条件仍按「有分隔」的语义判断。
-        let layoutInputForGates = heightInput(totalHeight: flexBudget, stackDividerHeight: dividerThickness)
+        let sessionRegion = fixedBoundaryDrag?.boundaryIndex == boundaryIndex
+            ? (fixedBoundaryDrag?.regionHeight ?? regionHeight)
+            : regionHeight
+        let sessionUpper = fixedBoundaryDrag?.boundaryIndex == boundaryIndex
+            ? (fixedBoundaryDrag?.upperHeight ?? upperHeight)
+            : upperHeight
 
-        // Preview ↔ Snippets：拖拽区域必须是两面板+分隔条的真实高度。
-        if Set([upper, lower]) == [.preview, .snippets],
-           RightPanelHeightCalculator.shouldShowResizeDivider(for: layoutInputForGates) {
-            let topIsPreview = upper == .preview
-            VerticalResizeDivider(
-                previewHeight: upperHeight,
-                totalHeight: regionHeight,
-                minTopHeight: topIsPreview ? previewMinHeight : snippetsMinHeight,
-                minBottomHeight: topIsPreview ? snippetsMinHeight : previewMinHeight,
-                onHeightChange: { newUpper in
-                    // flex 计算器按「面板本体」分配；把区域高度换算成不含分隔条的上方面板高度。
-                    dragPreviewHeight = topIsPreview
-                        ? newUpper
-                        : max(0, regionHeight - newUpper - dividerThickness)
-                },
-                onDragEnded: { finalUpper in
-                    let usable = max(regionHeight - dividerThickness, 1)
-                    let previewPortion = topIsPreview
-                        ? finalUpper
-                        : max(0, regionHeight - finalUpper - dividerThickness)
-                    chrome.previewSnippetsSplitRatio = Double(previewPortion / usable)
-                    dragPreviewHeight = nil
-                }
-            )
-            .verticalResizeDividerChrome()
-        } else if Set([upper, lower]) == [.snippets, .git],
-                  RightPanelHeightCalculator.shouldShowSnippetsGitDivider(for: layoutInputForGates) {
-            let topIsSnippets = upper == .snippets
-            VerticalResizeDivider(
-                previewHeight: upperHeight,
-                totalHeight: regionHeight,
-                minTopHeight: topIsSnippets ? snippetsMinHeight : gitMinHeight,
-                minBottomHeight: topIsSnippets ? gitMinHeight : snippetsMinHeight,
-                onHeightChange: { newUpper in
-                    dragSnippetsHeight = topIsSnippets
-                        ? newUpper
-                        : max(0, regionHeight - newUpper - dividerThickness)
-                },
-                onDragEnded: { finalUpper in
-                    let newGitHeight = topIsSnippets
-                        ? max(gitMinHeight, regionHeight - finalUpper - dividerThickness)
-                        : finalUpper
-                    chrome.setGitPanelHeight(newGitHeight)
-                    dragSnippetsHeight = nil
-                }
-            )
-            .verticalResizeDividerChrome()
-        } else if Set([upper, lower]) == [.preview, .git],
-                  RightPanelHeightCalculator.shouldShowPreviewGitDivider(for: layoutInputForGates) {
-            let topIsPreview = upper == .preview
-            VerticalResizeDivider(
-                previewHeight: upperHeight,
-                totalHeight: regionHeight,
-                minTopHeight: topIsPreview ? previewMinHeight : gitMinHeight,
-                minBottomHeight: topIsPreview ? gitMinHeight : previewMinHeight,
-                onHeightChange: { newUpper in
-                    dragPreviewHeight = topIsPreview
-                        ? newUpper
-                        : max(0, regionHeight - newUpper - dividerThickness)
-                },
-                onDragEnded: { finalUpper in
-                    let newGitHeight = topIsPreview
-                        ? max(gitMinHeight, regionHeight - finalUpper - dividerThickness)
-                        : finalUpper
-                    chrome.setGitPanelHeight(newGitHeight)
-                    dragPreviewHeight = nil
-                }
-            )
-            .verticalResizeDividerChrome()
-        } else if (isFixedStackKind(upper) || isFixedStackKind(lower)),
-                  canResizeStackBoundary(upper: upper, lower: lower) {
-            // 与 AI/Output 相邻：拖动调整固定段高度。
-            let fixedKind = isFixedStackKind(lower) ? lower : upper
-            let fixedIsLower = isFixedStackKind(lower)
-            // 拖拽中用会话里锁定的 region，避免 SwiftUI 刷新捕获到变化中的 regionHeight。
-            let sessionRegion = fixedBoundaryDrag?.boundaryIndex == boundaryIndex
-                ? (fixedBoundaryDrag?.regionHeight ?? regionHeight)
-                : regionHeight
-            let sessionUpper = fixedBoundaryDrag?.boundaryIndex == boundaryIndex
-                ? (fixedBoundaryDrag?.upperHeight ?? upperHeight)
-                : upperHeight
-            VerticalResizeDivider(
-                previewHeight: sessionUpper,
-                totalHeight: sessionRegion,
-                minTopHeight: minHeight(for: upper),
-                minBottomHeight: minHeight(for: lower),
-                onHeightChange: { newUpper in
-                    let lockedRegion = fixedBoundaryDrag?.boundaryIndex == boundaryIndex
-                        ? (fixedBoundaryDrag?.regionHeight ?? regionHeight)
-                        : regionHeight
-                    fixedBoundaryDrag = FixedBoundaryDrag(
-                        boundaryIndex: boundaryIndex,
-                        regionHeight: lockedRegion,
-                        upperHeight: newUpper
-                    )
-                },
-                onDragEnded: { finalUpper in
-                    let lockedRegion = fixedBoundaryDrag?.regionHeight ?? sessionRegion
-                    let newFixed = fixedIsLower
-                        ? max(minHeight(for: fixedKind), lockedRegion - finalUpper - dividerThickness)
-                        : max(minHeight(for: fixedKind), finalUpper)
-                    committedFixedHeights[fixedKind] = newFixed
-                    chrome.dockStore.setPreferredHeightPoints(Double(newFixed), for: fixedKind)
-                    fixedBoundaryDrag = nil
-                }
-            )
-            .verticalResizeDividerChrome()
-        } else {
-            stackStaticSeparator(height: dividerThickness)
+        VerticalResizeDivider(
+            previewHeight: sessionUpper,
+            totalHeight: sessionRegion,
+            minTopHeight: stackDragMinHeight,
+            minBottomHeight: stackDragMinHeight,
+            onHeightChange: { newUpper in
+                let lockedRegion = fixedBoundaryDrag?.boundaryIndex == boundaryIndex
+                    ? (fixedBoundaryDrag?.regionHeight ?? regionHeight)
+                    : regionHeight
+                fixedBoundaryDrag = FixedBoundaryDrag(
+                    boundaryIndex: boundaryIndex,
+                    regionHeight: lockedRegion,
+                    upperHeight: newUpper
+                )
+                let lowerHeight = max(
+                    stackDragMinHeight,
+                    lockedRegion - newUpper - dividerThickness
+                )
+                // 拖高超过标题栏时立刻展开，避免只见空白框。
+                liveUncollapseIfNeeded(upper, height: newUpper)
+                liveUncollapseIfNeeded(lower, height: lowerHeight)
+            },
+            onDragEnded: { finalUpper in
+                let lockedRegion = fixedBoundaryDrag?.regionHeight ?? sessionRegion
+                commitStackBoundaryResize(
+                    upper: upper,
+                    lower: lower,
+                    upperHeight: finalUpper,
+                    regionHeight: lockedRegion,
+                    divider: dividerThickness
+                )
+                fixedBoundaryDrag = nil
+                dragPreviewHeight = nil
+                dragSnippetsHeight = nil
+            }
+        )
+        .verticalResizeDividerChrome()
+    }
+
+    private func liveUncollapseIfNeeded(_ kind: PanelKind, height: CGFloat) {
+        guard isCollapsed(kind), height > collapsedChromeHeight + 8 else { return }
+        setCollapsed(kind, false)
+    }
+
+    private func setCollapsed(_ kind: PanelKind, _ collapsed: Bool) {
+        switch kind {
+        case .preview:
+            if chrome.isPreviewContentCollapsed != collapsed {
+                chrome.isPreviewContentCollapsed = collapsed
+            }
+        case .snippets:
+            if chrome.isSnippetsContentCollapsed != collapsed {
+                chrome.isSnippetsContentCollapsed = collapsed
+            }
+        case .git:
+            if chrome.isGitContentCollapsed != collapsed {
+                chrome.isGitContentCollapsed = collapsed
+            }
+        case .ai:
+            if chrome.isAIContentCollapsed != collapsed {
+                chrome.isAIContentCollapsed = collapsed
+            }
+        case .output:
+            break
         }
     }
 
-    /// 从总高度扣除 AI/Output 与可见分隔条后，留给 Preview/Snippets/Git 的预算。
-    private func flexBudgetExcludingFixed(
-        totalHeight: CGFloat,
-        effective: (showPreview: Bool, showSnippets: Bool, showGit: Bool)
-    ) -> CGFloat {
-        let kinds = visibleStackKinds(effective: effective)
-        let dividerThickness = VerticalResizeDividerMetrics.visualHeight
-        let dividerBudget = stackDividerBudget(kinds: kinds, dividerThickness: dividerThickness)
-        let available = max(0, totalHeight - dividerBudget)
-        let flexIndices = kinds.indices.filter { !isFixedStackKind(kinds[$0]) }
-        let minFlexReserve = flexIndices.reduce(CGFloat(0)) { $0 + minHeight(for: kinds[$1]) }
-        let maxFixedBudget = max(0, available - minFlexReserve)
-        let fixedSum = kinds
-            .filter(isFixedStackKind)
-            .reduce(CGFloat(0)) { partial, kind in
-                partial + preferredFixedHeight(
-                    for: kind,
-                    totalHeight: totalHeight,
-                    maxAllowed: maxFixedBudget
-                )
-            }
-        return max(0, available - min(fixedSum, maxFixedBudget))
+    private func commitStackBoundaryResize(
+        upper: PanelKind,
+        lower: PanelKind,
+        upperHeight: CGFloat,
+        regionHeight: CGFloat,
+        divider: CGFloat
+    ) {
+        let upperH = max(stackDragMinHeight, upperHeight)
+        let lowerH = max(stackDragMinHeight, regionHeight - upperHeight - divider)
+        let collapseThreshold = collapsedChromeHeight + 2
+
+        setCollapsed(upper, upperH <= collapseThreshold)
+        setCollapsed(lower, lowerH <= collapseThreshold)
+
+        persistStackPanelHeight(upper, height: upperH, collapsed: upperH <= collapseThreshold)
+        persistStackPanelHeight(lower, height: lowerH, collapsed: lowerH <= collapseThreshold)
+
+        if Set([upper, lower]) == [.preview, .snippets] {
+            let usable = max(regionHeight - divider, 1)
+            let previewPortion = upper == .preview ? upperH : lowerH
+            chrome.previewSnippetsSplitRatio = Double(min(max(previewPortion / usable, 0.05), 0.95))
+        }
+    }
+
+    private func persistStackPanelHeight(_ kind: PanelKind, height: CGFloat, collapsed: Bool) {
+        guard !collapsed else { return }
+        switch kind {
+        case .git:
+            chrome.setGitPanelHeight(height)
+        case .ai, .output:
+            committedFixedHeights[kind] = height
+            chrome.dockStore.setPreferredHeightPoints(Double(height), for: kind)
+        case .preview, .snippets:
+            break
+        }
     }
 
     /// 右侧 tabs / 底部 tabs 已有标签关闭，栈叠模式才保留面板内折叠与关闭。
