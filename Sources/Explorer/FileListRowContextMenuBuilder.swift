@@ -75,6 +75,11 @@ enum FileListRowContextMenuBuilder {
         
         if fileSelection.count == 1, let item = fileSelection.first {
             menu.addItem(menuItem(title: L10n.Action.open) { actions.open(item) })
+            if !item.isParentDirectoryEntry {
+                menu.addItem(menuItem(title: L10n.Action.preview) {
+                    actions.preview(item)
+                })
+            }
             if actions.canOpenInDetachedPreview(item) {
                 menu.addItem(menuItem(
                     title: L10n.Action.openInDetachedPreview,

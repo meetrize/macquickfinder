@@ -375,6 +375,23 @@
         }
       }
     },
+    "action.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览"
+          }
+        }
+      }
+    },
     "action.open_terminal_here": {
       "extractionState": "manual",
       "localizations": {

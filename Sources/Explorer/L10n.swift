@@ -33,6 +33,7 @@ enum L10n {
     enum Action {
         static var open: String { ModuleLocalization.localized("action.open", bundle: .module) }
         static var openInNewWindow: String { ModuleLocalization.localized("action.open_in_new_window", bundle: .module) }
+        static var preview: String { ModuleLocalization.localized("action.preview", bundle: .module) }
         static var openInDetachedPreview: String { ModuleLocalization.localized("action.open_in_detached_preview", bundle: .module) }
         static var openWith: String { ModuleLocalization.localized("action.open_with", bundle: .module) }
         static var openWithNone: String { ModuleLocalization.localized("action.open_with_none", bundle: .module) }

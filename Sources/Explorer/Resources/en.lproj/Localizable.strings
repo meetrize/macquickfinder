@@ -31,6 +31,7 @@
 "action.open_with_none" = "(No Available Applications)";
 "action.open_with_other" = "Other…";
 "action.paste" = "Paste";
+"action.preview" = "Preview";
 "action.put_back" = "Put Back";
 "action.refresh" = "Refresh";
 "action.remove_favorite" = "Remove from Favorites";

@@ -3,6 +3,8 @@ import FileList
 
 struct FileContextActions {
     var open: (FileItem) -> Void = { _ in }
+    /// 打开/聚焦右侧预览面板并预览该项（不进入独立窗）。
+    var preview: (FileItem) -> Void = { _ in }
     var openInDetachedPreview: (FileItem) -> Void = { _ in }
     var canOpenInDetachedPreview: (FileItem) -> Bool = { _ in false }
     var openWith: (FileItem) -> Void = { _ in }

@@ -31,6 +31,7 @@
 "action.open_with_none" = "（无可用应用）";
 "action.open_with_other" = "其他…";
 "action.paste" = "粘贴";
+"action.preview" = "预览";
 "action.put_back" = "放回原处";
 "action.refresh" = "刷新";
 "action.remove_favorite" = "取消收藏";

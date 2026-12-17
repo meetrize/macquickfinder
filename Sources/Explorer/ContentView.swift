@@ -2908,6 +2908,20 @@ struct ContentView: View {
         activePaneChrome.showPreview = true
     }
 
+    /// 右键「预览」：选中该项并打开/聚焦预览面板（默认右侧；已在底部则聚焦现有位置）。
+    private func previewItemInSidebarPanel(_ item: FileItem, pane: ExplorerPaneID) {
+        guard !item.isParentDirectoryEntry else { return }
+        activePaneID = pane
+        switch pane {
+        case .primary:
+            selection = [item.id]
+        case .secondary:
+            secondaryPane.selection = [item.id]
+        }
+        activePaneChrome.showPreview = true
+        _ = layout.focusOrCreatePanel(.preview, defaultRegion: .trailing)
+    }
+
     private func openItemInDetachedPreview(_ item: FileItem) {
         if item.isParentDirectoryEntry {
             navigateUp()
@@ -3149,6 +3163,7 @@ struct ContentView: View {
         let isNetworkVolume = DirectorySizeVolumeFilter.isNetworkVolume(path: path)
         return FileContextActions(
             open: { openItem($0) },
+            preview: { previewItemInSidebarPanel($0, pane: .primary) },
             openInDetachedPreview: { openItem($0, openInDetachedPreview: true) },
             canOpenInDetachedPreview: { item in
                 !item.isDirectory
@@ -3718,6 +3733,7 @@ struct ContentView: View {
     private var secondaryFileContextActions: FileContextActions {
         var actions = fileContextActions
         actions.open = { openItemInSecondaryPane($0, openInDetachedPreview: false) }
+        actions.preview = { previewItemInSidebarPanel($0, pane: .secondary) }
         actions.openInDetachedPreview = { openItemInSecondaryPane($0, openInDetachedPreview: true) }
         actions.delete = { deleted in
             FileOperations.delete(deleted) {
