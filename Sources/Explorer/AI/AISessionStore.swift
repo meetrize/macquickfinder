@@ -69,8 +69,7 @@ final class AISessionStore: ObservableObject {
         session.updatedAt = Date()
         if session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            message.role == .user {
-            let text = message.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            session.title = text.count <= 36 ? text : String(text.prefix(36)) + "…"
+            session.title = AIChatSession.makeAutoTitle(from: message)
         }
         upsert(session)
     }

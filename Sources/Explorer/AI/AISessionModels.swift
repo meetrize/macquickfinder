@@ -67,12 +67,57 @@ struct AIChatSession: Codable, Identifiable, Equatable, Sendable {
 
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { return trimmed }
-        if let firstUser = messages.first(where: { $0.role == .user }) {
-            let text = firstUser.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.count <= 36 { return text.isEmpty ? L10n.AI.Chat.newSession : text }
-            return String(text.prefix(36)) + "…"
+        if !trimmed.isEmpty, !Self.looksLikeRawContextTitle(trimmed) {
+            return trimmed
         }
-        return L10n.AI.Chat.newSession
+        if let firstUser = messages.first(where: { $0.role == .user }) {
+            let auto = Self.makeAutoTitle(from: firstUser)
+            return auto.isEmpty ? L10n.AI.Chat.newSession : auto
+        }
+        return trimmed.isEmpty ? L10n.AI.Chat.newSession : trimmed
+    }
+
+    private static func looksLikeRawContextTitle(_ text: String) -> Bool {
+        text.contains("path:")
+            || text.contains("📎")
+            || text.hasPrefix("[MeoFind")
+            || text.contains("\n---")
+    }
+
+    /// 从用户消息提炼短标题：去掉模式提示、附件元数据与代码围栏，避免顶栏出现路径/文件名块。
+    static func makeAutoTitle(from message: AIChatMessage) -> String {
+        var text = message.content
+        if text.hasPrefix("["),
+           let end = text.range(of: "]\n\n") ?? text.range(of: "]\n") {
+            text = String(text[end.upperBound...])
+        }
+        if let sep = text.range(of: "\n\n---\n\n", options: .backwards) {
+            text = String(text[sep.upperBound...])
+        }
+        text = text
+            .components(separatedBy: .newlines)
+            .filter { line in
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty { return false }
+                if trimmed.hasPrefix("📎") { return false }
+                if trimmed.hasPrefix("path:") { return false }
+                if trimmed.hasPrefix("size:") { return false }
+                if trimmed.hasPrefix("type:") { return false }
+                if trimmed.hasPrefix("```") { return false }
+                if trimmed.hasPrefix("📁") { return false }
+                return true
+            }
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if text.isEmpty,
+           let names = message.attachmentNames?.filter({ !$0.isEmpty }),
+           !names.isEmpty {
+            text = names.prefix(2).joined(separator: ", ")
+        }
+
+        guard !text.isEmpty else { return "" }
+        if text.count <= 36 { return text }
+        return String(text.prefix(36)) + "…"
     }
 }

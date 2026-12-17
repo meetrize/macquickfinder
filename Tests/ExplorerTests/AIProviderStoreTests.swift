@@ -26,8 +26,8 @@ struct AIProviderStoreTests {
         #expect(text.contains("deepSeek") || text.contains("DeepSeek") || text.contains("deepseek"))
     }
 
-    @Test func apiKeyRoundTripViaKeychain() throws {
-        let (store, _) = makeStore()
+    @Test func apiKeyRoundTripViaFileStore() throws {
+        let (store, url) = makeStore()
         store.addProvider(kind: .openAI)
         let id = store.providers[0].id
         let account = "test-ai-key-\(UUID().uuidString)"
@@ -37,7 +37,14 @@ struct AIProviderStoreTests {
         try store.setAPIKey("sk-test-secret", for: id)
         #expect(store.hasAPIKey(for: id))
         #expect(store.apiKey(for: id) == "sk-test-secret")
-        try AIKeychain.deleteAPIKey(account: account)
+
+        let keysURL = url.deletingLastPathComponent().appendingPathComponent("ai-api-keys.json")
+        let data = try Data(contentsOf: keysURL)
+        let text = String(data: data, encoding: .utf8) ?? ""
+        #expect(text.contains("sk-test-secret"))
+        // providers JSON 仍不含明文 key
+        let providersText = String(data: try Data(contentsOf: url), encoding: .utf8) ?? ""
+        #expect(!providersText.contains("sk-test-secret"))
     }
 
     @Test func defaultsFallbackAndPrune() {

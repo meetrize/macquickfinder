@@ -27,9 +27,10 @@ enum TabHibernator {
             PreviewSessionStore.shared.suspendInlineLoadedContent(forHostWindowID: hostWindowID)
             pauseSecondaryFSEvents()
             pauseContentSearch()
-            if PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(hostWindowID: hostWindowID) == nil {
-                deferHeavyRightPanels()
-            }
+            // 不再把右栏整棵 SwiftUI 树卸成 Color.clear：
+            // 失焦后 AI / Output / 预览壳需保持可见；历史 sheet 也依赖宿主仍在。
+            // 预览重内容已由 suspendInlineLoadedContent 卸载。
+            _ = deferHeavyRightPanels
             // 失活窗主动吐出进程级可重建缓存，避免多窗 RSS 叠加。
             AppIdleMemoryReclaimer.reclaim(reason: .hibernate)
             softResignTasks[hostWindowID] = nil

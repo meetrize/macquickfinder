@@ -14,6 +14,7 @@ struct AIPanelView: View {
     @FocusState private var inputFocused: Bool
     @State private var isDropTargeted = false
     @State private var showHistory = false
+    @State private var showSessionPicker = false
     @State private var showModePicker = false
     @State private var showModelPicker = false
     @State private var actionsByMessageID: [UUID: [AIFileActionSuggestion]] = [:]
@@ -101,40 +102,16 @@ struct AIPanelView: View {
 
     private var sessionToolbar: some View {
         HStack(spacing: 8) {
-            Menu {
-                Button(L10n.AI.Chat.newSession) {
-                    chat.newSession()
-                }
-                Button(L10n.AI.History.open) {
-                    showHistory = true
-                }
-                if let session = chat.activeSession {
-                    Divider()
-                    Button(L10n.AI.History.rename) {
-                        promptRenameActiveSession()
-                    }
-                    Button(session.pinned ? L10n.AI.History.unpin : L10n.AI.History.pin) {
-                        chat.togglePinActiveSession()
-                    }
-                }
-                if !sessions.sessions.isEmpty {
-                    Divider()
-                    ForEach(sessions.sessions.prefix(12)) { session in
-                        Button {
-                            chat.selectSession(id: session.id)
-                        } label: {
-                            HStack {
-                                if session.pinned {
-                                    Image(systemName: "pin.fill")
-                                }
-                                Text(session.displayTitle)
-                                if session.id == chat.activeSessionID {
-                                    Image(systemName: "checkmark")
-                                }
-                            }
-                        }
-                    }
-                }
+            Button {
+                chat.newSession()
+            } label: {
+                Image(systemName: "plus")
+            }
+            .buttonStyle(.borderless)
+            .help(L10n.AI.Chat.newSession)
+
+            Button {
+                showSessionPicker.toggle()
             } label: {
                 HStack(spacing: 4) {
                     if chat.activeSession?.pinned == true {
@@ -142,26 +119,22 @@ struct AIPanelView: View {
                             .font(.system(size: 9))
                     }
                     Text(chat.activeSession?.displayTitle ?? L10n.AI.Chat.newSession)
+                        .font(.system(size: 11, weight: .medium))
                         .lineLimit(1)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
                 }
-                .font(.system(size: 11, weight: .medium))
             }
-            .menuStyle(.borderlessButton)
-
-            if let tag = chat.activeSession?.sourceTag {
-                Text(AISourceTagDisplay.label(for: tag))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.primary.opacity(0.06))
-                    )
-                    .help(tag)
+            .buttonStyle(.plain)
+            .popover(isPresented: $showSessionPicker, arrowEdge: .bottom) {
+                AISessionPickerPopover(
+                    chat: chat,
+                    sessions: sessions,
+                    isPresented: $showSessionPicker,
+                    onRename: { promptRenameActiveSession() },
+                    onOpenHistory: { showHistory = true }
+                )
             }
 
             Spacer(minLength: 0)
@@ -173,14 +146,6 @@ struct AIPanelView: View {
             }
             .buttonStyle(.borderless)
             .help(L10n.AI.History.open)
-
-            Button {
-                chat.newSession()
-            } label: {
-                Image(systemName: "square.and.pencil")
-            }
-            .buttonStyle(.borderless)
-            .help(L10n.AI.Chat.newSession)
 
             Button {
                 chat.deleteActiveSession()

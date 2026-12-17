@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import Security
 
 @main
 struct MeoFindCLI {
@@ -215,6 +214,10 @@ private enum SupportPaths {
     static var providersURL: URL {
         directory.appendingPathComponent("ai-providers.json")
     }
+
+    static var apiKeysURL: URL {
+        directory.appendingPathComponent("ai-api-keys.json")
+    }
 }
 
 private struct CLISocketRequest: Codable {
@@ -403,7 +406,7 @@ private enum CLIFallback {
         }
         let key: String?
         if let account = provider.apiKeyRef {
-            key = try loadKeychain(account: account)
+            key = loadAPIKeyFromFile(account: account)
         } else {
             key = nil
         }
@@ -413,19 +416,16 @@ private enum CLIFallback {
         return Resolved(provider: provider, model: model, apiKey: key)
     }
 
-    private static func loadKeychain(account: String) throws -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.explorer.app.ai",
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+    private static func loadAPIKeyFromFile(account: String) -> String? {
+        struct Payload: Codable { var keys: [String: String] }
+        guard let data = try? Data(contentsOf: SupportPaths.apiKeysURL),
+              let payload = try? JSONDecoder().decode(Payload.self, from: data),
+              let key = payload.keys[account],
+              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            return nil
+        }
+        return key
     }
 
     private static func complete(config: Resolved, prompt: String) throws -> String {

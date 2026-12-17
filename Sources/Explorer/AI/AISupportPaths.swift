@@ -6,6 +6,7 @@ enum AISupportPaths {
     static let socketFileName = "ai.sock"
     static let sessionsFileName = "ai-sessions.json"
     static let providersFileName = "ai-providers.json"
+    static let apiKeysFileName = "ai-api-keys.json"
     static let bundleIdentifier = "com.explorer.app"
 
     static var applicationSupportDirectory: URL {
@@ -24,6 +25,10 @@ enum AISupportPaths {
 
     static var providersURL: URL {
         applicationSupportDirectory.appendingPathComponent(providersFileName)
+    }
+
+    static var apiKeysURL: URL {
+        applicationSupportDirectory.appendingPathComponent(apiKeysFileName)
     }
 
     static func ensureSupportDirectory() {

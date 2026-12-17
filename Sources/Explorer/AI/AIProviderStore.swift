@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 供应商配置权威源：JSON 无明文 Key；API Key 仅在 Keychain。
+/// 供应商配置权威源：providers JSON + API Key 同目录文件（非钥匙串）。
 @MainActor
 final class AIProviderStore: ObservableObject {
     static let shared = AIProviderStore()
@@ -12,11 +12,13 @@ final class AIProviderStore: ObservableObject {
     private let fileManager: FileManager
     private let defaultsStore: UserDefaults
     private let storageURL: URL
+    private let apiKeysURL: URL
 
     init(
         fileManager: FileManager = .default,
         defaultsStore: UserDefaults = .standard,
-        storageURL: URL? = nil
+        storageURL: URL? = nil,
+        apiKeysURL: URL? = nil
     ) {
         self.fileManager = fileManager
         self.defaultsStore = defaultsStore
@@ -28,6 +30,10 @@ final class AIProviderStore: ObservableObject {
             let dir = support.appendingPathComponent("Explorer", isDirectory: true)
             self.storageURL = dir.appendingPathComponent(AppPreferences.AI.providersFileName)
         }
+        self.apiKeysURL = apiKeysURL
+            ?? self.storageURL
+                .deletingLastPathComponent()
+                .appendingPathComponent(AppPreferences.AI.apiKeysFileName)
         load()
     }
 
@@ -83,7 +89,7 @@ final class AIProviderStore: ObservableObject {
     func removeProvider(id: UUID) {
         guard let provider = providers.first(where: { $0.id == id }) else { return }
         if let ref = provider.apiKeyRef {
-            try? AIKeychain.deleteAPIKey(account: ref)
+            try? AIAPIKeyStore.deleteAPIKey(account: ref, fileURL: apiKeysURL)
         }
         providers.removeAll { $0.id == id }
         persistProviders()
@@ -100,7 +106,7 @@ final class AIProviderStore: ObservableObject {
         guard let index = providers.firstIndex(where: { $0.id == providerID }) else { return }
         let account = providers[index].apiKeyRef ?? providerID.uuidString
         providers[index].apiKeyRef = account
-        try AIKeychain.saveAPIKey(key, account: account)
+        try AIAPIKeyStore.saveAPIKey(key, account: account, fileURL: apiKeysURL)
         persistProviders()
     }
 
@@ -108,7 +114,7 @@ final class AIProviderStore: ObservableObject {
         guard let provider = providers.first(where: { $0.id == providerID }),
               let account = provider.apiKeyRef
         else { return nil }
-        return try? AIKeychain.loadAPIKey(account: account)
+        return AIAPIKeyStore.loadAPIKey(account: account, fileURL: apiKeysURL)
     }
 
     func hasAPIKey(for providerID: UUID) -> Bool {

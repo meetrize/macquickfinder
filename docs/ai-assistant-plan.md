@@ -10,7 +10,7 @@
 
 - [x] 新建 `Sources/Explorer/AI/` 目录骨架
 - [x] 定义 `AIProviderConfig`、`AIModelConfig`、`AIProviderKind`、`AIModelCapability`
-- [x] 实现 `AIProviderStore`（JSON 持久化 + Keychain API Key）
+- [x] 实现 `AIProviderStore`（JSON 持久化 + Application Support 文件存 API Key）
 - [x] 实现 `AISessionStore`（首版 JSON；API 保持可迁 SQLite）
 - [x] `AppPreferences` 注册 AI 相关键
 - [x] 单元测试：`AIProviderStore`、`AISessionStore`
@@ -128,4 +128,4 @@
 | 多进程写 SQLite | WAL 模式 + 短事务；CLI 只做 INSERT |
 | GUI App PATH 与终端不一致 | CLI 自包含，不依赖用户 shell 里的 `claude` |
 | 批量 AI 成本 | §7.22 队列限速 + §7.9 用量提示 |
-| API Key 泄露 | 仅 Keychain；导出配置排除 Key |
+| API Key 泄露 | Key 存 Application Support 私有文件（0600）；导出配置排除 Key 文件 |

@@ -82,7 +82,7 @@ struct AIProviderConfig: Codable, Identifiable, Equatable, Sendable {
     var kind: AIProviderKind
     var displayName: String
     var baseURL: String
-    /// Keychain account；无 Key 时为 nil（如 Ollama）。
+    /// API Key 文件中的条目 id；无 Key 时为 nil（如 Ollama）。
     var apiKeyRef: String?
     var models: [AIModelConfig]
     var enabled: Bool

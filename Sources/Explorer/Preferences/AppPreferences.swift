@@ -171,6 +171,8 @@ enum AppPreferences {
         static let defaultModels = "ai.defaultModels"
         /// 兼容提示：providers 文件名（实际路径见 `AIProviderStore`）。
         static let providersFileName = "ai-providers.json"
+        /// API Key 明文文件（Application Support，重装可复用；不进钥匙串以免冷启动弹密码框）。
+        static let apiKeysFileName = "ai-api-keys.json"
         /// 任务模式不匹配时是否自动切换（否则弹出确认横幅）。
         static let autoSwitchChatMode = "ai.autoSwitchChatMode"
         /// 上次选用的任务模式 rawValue。

@@ -91,7 +91,7 @@ struct AIProviderConfig: Codable, Identifiable, Equatable {
     var kind: AIProviderKind        // openAI / anthropic / deepSeek / qwen / kimi / zhipu / ollama / custom
     var displayName: String         // 用户可编辑，如「公司内网 DeepSeek」
     var baseURL: String             // 自定义/私有部署时可覆盖默认 endpoint
-    var apiKeyRef: String?          // 指向 Keychain 条目的引用，而非明文
+    var apiKeyRef: String?          // 指向 ai-api-keys.json 条目，而非写进 providers JSON
     var models: [AIModelConfig]
     var enabled: Bool
 }
@@ -136,7 +136,7 @@ enum AIModelCapability: String, Codable {
    - 找不到对应能力的模型时，回退到全局默认模型并在 UI 提示
 2. **连接测试按钮**：填完 Key 后一键发一条极短测试请求，成功/失败即时反馈，避免用户跑到 Snippet 里才发现配置错了。
 3. **模型管理三段式 UI**：① **已添加的模型**（可删除，能力以 chip 展示）；② **从 API 添加**（保存 Key 后自动解析；列表只展示尚未添加的项，支持全选 / 清除 / 添加选中；已添加项隐藏并提示数量）；③ **手动添加**（独立表单，填 model ID / 显示名）。解析入口与已添加列表职责分离，避免混在同一 Section。
-4. **API Key 存储**：一律存 macOS Keychain（`kSecClassGenericPassword`），设置的 JSON/UserDefaults 里只存 Keychain 的引用 key，不落盘明文，导出设置时也不能带出明文 Key。
+4. **API Key 存储**：落盘到 `~/Library/Application Support/Explorer/ai-api-keys.json`（权限 0600），与 `ai-providers.json` 同目录；设置 JSON 只存 `apiKeyRef` 引用。避免钥匙串冷启动弹密码；重装 App 后 Application Support 仍在即可复用。导出分享配置时仍应排除 Key 文件。
 5. **用量与费用提示**（详见 §7.9）：每个供应商展示「本月调用次数 / 预估 token 数」，帮助用户发现异常高频调用（例如某个 Snippet 被循环触发太多次）。
 
 ---
@@ -168,7 +168,7 @@ macOS 上纯 `.app` 拖拽安装（而非走 `.pkg` 安装器）**没有传统�
 **App 未运行时的兜底策略：**
 
 1. CLI 连接 socket 失败 → 尝试静默拉起 App（`open -g -b com.explorer.app`），等待 socket 出现（超时约 2-3 秒）；
-2. 仍失败（例如用户明确不想为了跑一次 Snippet 打开 GUI）→ CLI 读取本地配置文件（与 App 共享的 Provider 配置，Key 从 Keychain 取）直连模型 API，调用结束后把这轮对话追加写入 `AISessionStore` 的本地文件（见 §6），下次 App 打开时自动加载，保证「历史最终一致」而不是丢失。
+2. 仍失败（例如用户明确不想为了跑一次 Snippet 打开 GUI）→ CLI 读取本地配置文件（与 App 共享的 Provider 配置与 `ai-api-keys.json`）直连模型 API，调用结束后把这轮对话追加写入 `AISessionStore` 的本地文件（见 §6），下次 App 打开时自动加载，保证「历史最终一致」而不是丢失。
 
 ### 4.3 CLI 命令设计
 
@@ -443,7 +443,7 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 
 ## 八、安全与隐私
 
-1. **API Key 只进 Keychain**，设置的导出/导入功能（参考现有 Snippets 导入导出机制）必须显式排除 Key 字段，避免用户导出配置分享给别人时意外泄露。
+1. **API Key 只进 `ai-api-keys.json`**，设置的导出/导入功能（参考现有 Snippets 导入导出机制）必须显式排除 Key 文件，避免用户导出配置分享给别人时意外泄露。
 2. **破坏性「应用建议」操作**（§7.3）必须复用现有 `DestructiveActionConfirmer` 走二次确认，且默认不允许 AI 未经确认直接执行文件系统写操作。
 3. **网络请求走 HTTPS**，自定义 endpoint 场景给出「非 HTTPS 存在风险」的告警但不强制阻断（兼容企业内网网关场景）。
 4. **隐私模式**（§7.8）默认关闭识别提示，避免误报打扰，但提供设置项允许用户自定义敏感关键词列表。
@@ -465,7 +465,7 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 详细 checklist 见 [ai-assistant-plan.md](./ai-assistant-plan.md)。摘要如下：
 | 阶段 | 内容 |
 |------|------|
-| P0 | 数据模型与存储：`AIProviderConfig`/`AIModelConfig` + Keychain 存取 + `AISessionStore`（SQLite）雏形 |
+| P0 | 数据模型与存储：`AIProviderConfig`/`AIModelConfig` + Application Support Key 文件 + `AISessionStore`（SQLite）雏形 |
 | P1 | 设置页「AI」Tab：供应商/模型增删改查、默认模型选择、连接测试 |
 | P2 | `AIChatService` 统一调用层：先支持 OpenAI 兼容协议（覆盖 OpenAI/DeepSeek/Qwen/Kimi/GLM/Ollama 大多数），Anthropic 原生协议单独适配 |
 | P3 | **Dock 接入 `PanelKind.ai` + `AIPanelView`**：`focusOrCreate`、默认 bottom、流式 Markdown 对话 UI（布局见 dock 文档 §9） |
@@ -478,7 +478,7 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 
 ## 十一、验收清单（摘要）
 
-- [x] 设置页可新增/编辑/删除供应商，Key 存 Keychain 不落盘明文
+- [x] 设置页可新增/编辑/删除供应商，Key 存 Application Support 私有文件
 - [x] 可分别指定「默认模型」「视觉默认」「代码默认」，且用得上时能生效
 - [x] `meofind ai "prompt"` 在终端里直接可用（PATH 已配置的前提下）
 - [x] Snippet 里通过 CLI 调用的一轮对话，能在 App 的 AI 历史里看到，且带有「来自 Snippet：XXX」标签
@@ -519,8 +519,8 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 
 | 数据 | 路径 |
 |------|------|
-| 供应商配置（无 Key 明文） | `~/Library/Application Support/MeoFind/ai-providers.json` |
-| API Key | Keychain，`service=com.explorer.app.ai` |
+| 供应商配置（无 Key 明文） | `~/Library/Application Support/Explorer/ai-providers.json` |
+| API Key | `~/Library/Application Support/Explorer/ai-api-keys.json`（0600） |
 | 会话历史 | `~/Library/Application Support/MeoFind/ai-sessions.sqlite` |
 | CLI Socket | `~/Library/Application Support/MeoFind/ai.sock` |
 | CLI 二进制（包内） | `MeoFind.app/Contents/Resources/bin/meofind` |
@@ -546,7 +546,7 @@ AI 输入框支持 **粘贴图片或长文本** 直接进入引用区（不限�
 | 类型 | 用例 |
 |------|------|
 | 单元 | `AIAttachmentResolver`：文本/图片/目录/超大文件/不支持 vision 的降级 |
-| 单元 | `AIProviderStore`：Keychain 读写、配置 JSON 编解码 |
+| 单元 | `AIProviderStore`：API Key 文件读写、配置 JSON 编解码 |
 | 单元 | `AISessionStore`：插入消息、按 session 查询、CLI 与 GUI 交替写入 |
 | 集成 | Mock HTTP：`AIChatService` 流式 SSE 解析 |
 | 集成 | Socket：CLI 发请求 → App 内历史 +1 条 |
