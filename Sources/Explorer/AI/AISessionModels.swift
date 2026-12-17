@@ -6,6 +6,27 @@ enum AIChatRole: String, Codable, Sendable {
     case assistant
 }
 
+/// 用户消息里注入的工作区/模式元数据（仅 UI；完整 wire 文本仍在 `content`）。
+struct AIMessageContextMeta: Codable, Equatable, Sendable {
+    var cwd: String
+    var selectedSummary: String
+    var modeTitle: String
+    /// 是否包含 meofind-actions 等协议说明（展开「发送上下文」时可见）。
+    var includesProtocolHint: Bool
+
+    init(
+        cwd: String,
+        selectedSummary: String,
+        modeTitle: String,
+        includesProtocolHint: Bool = true
+    ) {
+        self.cwd = cwd
+        self.selectedSummary = selectedSummary
+        self.modeTitle = modeTitle
+        self.includesProtocolHint = includesProtocolHint
+    }
+}
+
 struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
     var id: UUID
     var role: AIChatRole
@@ -16,6 +37,10 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
     var tokenUsageJSON: String?
     /// 发送时附带的文件名（仅展示；正文已在 content 中）。
     var attachmentNames: [String]?
+    /// 用户可见主文案（不含工作区/模式/附件注入）。旧会话为 nil，靠剥离启发式兜底。
+    var displayPrompt: String?
+    /// 工作区 / 任务模式等元信息芯片数据。
+    var contextMeta: AIMessageContextMeta?
 
     init(
         id: UUID = UUID(),
@@ -25,7 +50,9 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
         modelID: String? = nil,
         providerID: UUID? = nil,
         tokenUsageJSON: String? = nil,
-        attachmentNames: [String]? = nil
+        attachmentNames: [String]? = nil,
+        displayPrompt: String? = nil,
+        contextMeta: AIMessageContextMeta? = nil
     ) {
         self.id = id
         self.role = role
@@ -35,6 +62,68 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
         self.providerID = providerID
         self.tokenUsageJSON = tokenUsageJSON
         self.attachmentNames = attachmentNames
+        self.displayPrompt = displayPrompt
+        self.contextMeta = contextMeta
+    }
+
+    /// 气泡主文案：优先 `displayPrompt`，否则从完整 `content` 剥离注入块。
+    var visiblePrompt: String {
+        if let displayPrompt {
+            let trimmed = displayPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return displayPrompt }
+        }
+        return Self.stripInjectedContext(from: content, attachmentNames: attachmentNames)
+    }
+
+    /// 气泡是否应展示「发送上下文」折叠区（有注入元数据或内容明显长于可见提示词）。
+    var showsInjectedContextDisclosure: Bool {
+        if contextMeta != nil { return true }
+        let visible = visiblePrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let full = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        return full.count > visible.count + 8
+    }
+
+    /// 去掉模式提示、附件元数据与代码围栏，留下用户提示词。
+    static func stripInjectedContext(from raw: String, attachmentNames: [String]? = nil) -> String {
+        var text = raw
+
+        // 丢掉最后一个 `[MeoFind …]` 标题行及其之前的全部注入（工作区说明 + 任务模式）。
+        let lines = text.components(separatedBy: .newlines)
+        if let lastHeader = lines.lastIndex(where: {
+            $0.trimmingCharacters(in: .whitespaces).hasPrefix("[MeoFind")
+        }) {
+            text = lines
+                .suffix(from: lastHeader + 1)
+                .joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        if let sep = text.range(of: "\n\n---\n\n", options: .backwards) {
+            text = String(text[sep.upperBound...])
+        }
+        text = text
+            .components(separatedBy: .newlines)
+            .filter { line in
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty { return false }
+                if trimmed.hasPrefix("📎") { return false }
+                if trimmed.hasPrefix("path:") { return false }
+                if trimmed.hasPrefix("size:") { return false }
+                if trimmed.hasPrefix("type:") { return false }
+                if trimmed.hasPrefix("```") { return false }
+                if trimmed.hasPrefix("📁") { return false }
+                if trimmed.hasPrefix("[MeoFind") { return false }
+                return true
+            }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if text.isEmpty,
+           let names = attachmentNames?.filter({ !$0.isEmpty }),
+           !names.isEmpty {
+            return names.joined(separator: ", ")
+        }
+        return text
     }
 }
 
@@ -86,27 +175,8 @@ struct AIChatSession: Codable, Identifiable, Equatable, Sendable {
 
     /// 从用户消息提炼短标题：去掉模式提示、附件元数据与代码围栏，避免顶栏出现路径/文件名块。
     static func makeAutoTitle(from message: AIChatMessage) -> String {
-        var text = message.content
-        if text.hasPrefix("["),
-           let end = text.range(of: "]\n\n") ?? text.range(of: "]\n") {
-            text = String(text[end.upperBound...])
-        }
-        if let sep = text.range(of: "\n\n---\n\n", options: .backwards) {
-            text = String(text[sep.upperBound...])
-        }
-        text = text
+        var text = message.visiblePrompt
             .components(separatedBy: .newlines)
-            .filter { line in
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if trimmed.isEmpty { return false }
-                if trimmed.hasPrefix("📎") { return false }
-                if trimmed.hasPrefix("path:") { return false }
-                if trimmed.hasPrefix("size:") { return false }
-                if trimmed.hasPrefix("type:") { return false }
-                if trimmed.hasPrefix("```") { return false }
-                if trimmed.hasPrefix("📁") { return false }
-                return true
-            }
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
 

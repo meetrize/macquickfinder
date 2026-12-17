@@ -361,19 +361,22 @@ final class AIChatController: ObservableObject {
             return nil
         }
 
-        var userContent = text
-        if userContent.isEmpty && !attachmentsSnapshot.isEmpty {
-            userContent = L10n.AI.Chat.defaultAttachmentPrompt
+        var displayPrompt = text
+        if displayPrompt.isEmpty && !attachmentsSnapshot.isEmpty {
+            displayPrompt = L10n.AI.Chat.defaultAttachmentPrompt
         }
+
+        var userContent = displayPrompt
         if !textBlocks.isEmpty {
             let context = textBlocks.joined(separator: "\n\n---\n\n")
             userContent = context + "\n\n" + userContent
         }
 
         // 注入工作区 cwd + 任务模式 + 可写文件约定，避免模型误以为无法访问本地目录。
+        let selectedSummary = Self.selectedSummary(for: selectedPaths, attachments: attachmentsSnapshot)
         let workspaceHint = L10n.AI.Chat.workspaceContext(
             cwd: cwd,
-            selectedSummary: Self.selectedSummary(for: selectedPaths, attachments: attachmentsSnapshot)
+            selectedSummary: selectedSummary
         )
         let modeHint = L10n.AI.Mode.systemHint(chatMode.title)
         userContent = workspaceHint + "\n\n" + modeHint + "\n\n" + userContent
@@ -395,7 +398,14 @@ final class AIChatController: ObservableObject {
         let userMessage = AIChatMessage(
             role: .user,
             content: userContent,
-            attachmentNames: attachmentsSnapshot.map(\.displayName)
+            attachmentNames: attachmentsSnapshot.map(\.displayName),
+            displayPrompt: displayPrompt,
+            contextMeta: AIMessageContextMeta(
+                cwd: cwd,
+                selectedSummary: selectedSummary,
+                modeTitle: chatMode.title,
+                includesProtocolHint: true
+            )
         )
         sessions.appendMessage(userMessage, to: sessionID)
 

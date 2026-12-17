@@ -81,11 +81,15 @@
 "ai.chat.error_no_provider" = "尚未配置 AI 供应商，请打开「设置 → AI」添加。";
 "ai.chat.input_hint" = "↩ 换行 · ⌘↩ 发送";
 "ai.chat.input_placeholder" = "询问文件、文件夹或任何问题…";
+"ai.chat.meta_cwd %@" = "%@";
+"ai.chat.meta_mode %@" = "%@";
+"ai.chat.meta_selected %@" = "选中：%@";
 "ai.chat.new_session" = "新对话";
 "ai.chat.no_model" = "未选择模型";
 "ai.chat.role_assistant" = "助手";
 "ai.chat.role_user" = "你";
 "ai.chat.send" = "发送";
+"ai.chat.send_context" = "发送上下文";
 "ai.chat.stop" = "停止";
 "ai.chat.workspace_context %@ %@" = "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件。当用户要求创建或改文件时，请输出 ```meofind-actions``` JSON 代码块。支持 op：rename、move、mkdir、delete、write。写文件示例：{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}。路径可为绝对路径或相对 cwd。不要声称无法访问磁盘——用户确认后由 MeoFind 执行。";
 "ai.chat.workspace_no_selection" = "（无）";

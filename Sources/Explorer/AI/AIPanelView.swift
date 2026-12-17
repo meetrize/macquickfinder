@@ -421,20 +421,29 @@ struct AIPanelView: View {
         let isStreamingAssistant = !isUser && chat.streamingAssistantID == message.id
         HStack {
             if isUser { Spacer(minLength: 24) }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(isUser ? L10n.AI.Chat.roleUser : L10n.AI.Chat.roleAssistant)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
+
+                if isUser {
+                    userMessageMetaChips(message)
+                }
+
                 if let names = message.attachmentNames, !names.isEmpty {
                     Text(L10n.AI.Attachment.attachedList(names.joined(separator: ", ")))
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                 }
+
                 Group {
                     if isUser {
-                        Text(message.content)
+                        Text(message.visiblePrompt)
                             .font(.system(size: 12))
                             .textSelection(.enabled)
+                        if message.showsInjectedContextDisclosure {
+                            userInjectedContextDisclosure(message)
+                        }
                     } else if message.content.isEmpty, isStreamingAssistant {
                         ProgressView()
                             .controlSize(.small)
@@ -473,6 +482,78 @@ struct AIPanelView: View {
             )
             if !isUser { Spacer(minLength: 24) }
         }
+    }
+
+    @ViewBuilder
+    private func userMessageMetaChips(_ message: AIChatMessage) -> some View {
+        if let meta = message.contextMeta {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    userMetaChipViews(meta)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    userMetaChipViews(meta)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func userMetaChipViews(_ meta: AIMessageContextMeta) -> some View {
+        if !meta.cwd.isEmpty {
+            metaChip(
+                title: L10n.AI.Chat.metaCWD((meta.cwd as NSString).lastPathComponent),
+                systemImage: "folder",
+                help: meta.cwd
+            )
+        }
+        if !meta.modeTitle.isEmpty {
+            metaChip(
+                title: L10n.AI.Chat.metaMode(meta.modeTitle),
+                systemImage: "bubble.left.and.bubble.right"
+            )
+        }
+        let selected = meta.selectedSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !selected.isEmpty, selected != L10n.AI.Chat.workspaceNoSelection {
+            metaChip(
+                title: L10n.AI.Chat.metaSelected(selected),
+                systemImage: "checkmark.circle"
+            )
+        }
+    }
+
+    private func metaChip(title: String, systemImage: String, help: String? = nil) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: systemImage)
+                .font(.system(size: 9, weight: .semibold))
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .foregroundStyle(.secondary)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+        )
+        .help(help ?? title)
+    }
+
+    private func userInjectedContextDisclosure(_ message: AIChatMessage) -> some View {
+        DisclosureGroup {
+            Text(message.content)
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 4)
+        } label: {
+            Text(L10n.AI.Chat.sendContext)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.top, 2)
     }
 
     private func messageCopyRawButton(_ message: AIChatMessage) -> some View {

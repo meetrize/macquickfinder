@@ -810,6 +810,31 @@ enum L10n {
                 ModuleLocalization.localized("ai.chat.workspace_no_selection", bundle: .module)
             }
 
+            static var sendContext: String {
+                ModuleLocalization.localized("ai.chat.send_context", bundle: .module)
+            }
+
+            static func metaCWD(_ folderName: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.meta_cwd %@", bundle: .module),
+                    folderName
+                )
+            }
+
+            static func metaMode(_ modeTitle: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.meta_mode %@", bundle: .module),
+                    modeTitle
+                )
+            }
+
+            static func metaSelected(_ summary: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.meta_selected %@", bundle: .module),
+                    summary
+                )
+            }
+
             static func workspaceContext(cwd: String, selectedSummary: String) -> String {
                 String(
                     format: ModuleLocalization.localizedFromTable(

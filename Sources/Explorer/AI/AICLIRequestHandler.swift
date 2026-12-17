@@ -50,10 +50,11 @@ enum AICLIRequestHandler {
             return nil
         }
 
-        var userContent = prompt
-        if userContent.isEmpty && !pending.isEmpty {
-            userContent = L10n.AI.Chat.defaultAttachmentPrompt
+        var displayPrompt = prompt
+        if displayPrompt.isEmpty && !pending.isEmpty {
+            displayPrompt = L10n.AI.Chat.defaultAttachmentPrompt
         }
+        var userContent = displayPrompt
         if !textBlocks.isEmpty {
             userContent = textBlocks.joined(separator: "\n\n---\n\n") + "\n\n" + userContent
         }
@@ -61,7 +62,8 @@ enum AICLIRequestHandler {
         let userMessage = AIChatMessage(
             role: .user,
             content: userContent,
-            attachmentNames: pending.map(\.displayName)
+            attachmentNames: pending.map(\.displayName),
+            displayPrompt: displayPrompt
         )
         sessions.appendMessage(userMessage, to: session.id)
 

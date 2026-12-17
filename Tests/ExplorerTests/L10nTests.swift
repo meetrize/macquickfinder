@@ -141,6 +141,10 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Chat.copyRaw, "ai.chat.copy_raw")
         XCTAssertNotEqual(L10n.AI.Chat.copiedRaw, "ai.chat.copied_raw")
         XCTAssertNotEqual(L10n.AI.Chat.copyRawHelp, "ai.chat.copy_raw_help")
+        XCTAssertNotEqual(L10n.AI.Chat.sendContext, "ai.chat.send_context")
+        XCTAssertNotEqual(L10n.AI.Chat.metaCWD("Demo"), "ai.chat.meta_cwd %@")
+        XCTAssertNotEqual(L10n.AI.Chat.metaMode("Ask"), "ai.chat.meta_mode %@")
+        XCTAssertNotEqual(L10n.AI.Chat.metaSelected("a.py"), "ai.chat.meta_selected %@")
         XCTAssertNotEqual(
             L10n.AI.Chat.workspaceContext(cwd: "/tmp", selectedSummary: "a.py"),
             "ai.chat.workspace_context %@ %@"
