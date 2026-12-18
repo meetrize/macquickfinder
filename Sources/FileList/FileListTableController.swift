@@ -467,12 +467,19 @@ public final class FileListTableController: FileListContentController {
     /// 列宽拖拽过程中强制重绘可见行（columnDidResize 仅在松开时触发）。
     func invalidateVisibleRowHighlights() {
         guard let tableView else { return }
+        let dataWidth = dataColumnsTrailingX(in: tableView)
+        contentBackgroundMaxX = dataWidth
         let visible = tableView.rows(in: tableView.visibleRect)
         guard visible.length > 0 else { return }
         let rowCount = min(displayRows.count, tableView.numberOfRows)
         for row in visible.location..<(visible.location + visible.length) {
             guard row >= 0, row < rowCount else { continue }
-            tableView.rowView(atRow: row, makeIfNecessary: false)?.needsDisplay = true
+            if let rowView = tableView.rowView(atRow: row, makeIfNecessary: false) as? FileListRowView {
+                rowView.contentBackgroundMaxX = dataWidth
+                rowView.needsDisplay = true
+            } else {
+                tableView.rowView(atRow: row, makeIfNecessary: false)?.needsDisplay = true
+            }
         }
     }
 

@@ -101,17 +101,22 @@ final class FileListRowView: NSTableRowView {
     }
     
     private func resolvedContentMaxX() -> CGFloat? {
-        guard let tableView = enclosingTableView() else {
+        // 列宽拖拽中会每帧 invalidate + 走实时列缘；容器拉宽时优先用缓存，
+        // 避免 drawSelection 里查询未完成布局的 column rect 画出撕裂蓝条。
+        if let contentBackgroundMaxX {
             return contentBackgroundMaxX
         }
-        
+        guard let tableView = enclosingTableView() else {
+            return nil
+        }
+
         var lastDataColumnIndex: Int?
         for (index, column) in tableView.tableColumns.enumerated() {
             guard !FileListPaddingColumn.isPadding(column), !column.isHidden else { continue }
             lastDataColumnIndex = index
         }
-        guard let lastDataColumnIndex else { return contentBackgroundMaxX }
-        
+        guard let lastDataColumnIndex else { return nil }
+
         let maxXInTable = tableView.rect(ofColumn: lastDataColumnIndex).maxX
         return convert(NSPoint(x: maxXInTable, y: 0), from: tableView).x
     }

@@ -19,7 +19,6 @@ struct ExplorerPaneColumn<Browser: View>: View {
     let directoryMetadataOverlay: DirectoryMetadataOverlay
     let listingToken: String
 
-    @Binding var livePreviewPanelWidth: CGFloat
     let minPreviewPanelWidth: CGFloat
     let minBrowserWidth: CGFloat
 
@@ -33,6 +32,63 @@ struct ExplorerPaneColumn<Browser: View>: View {
     let onRevealGitPath: (String) -> Void
 
     @ViewBuilder var browser: () -> Browser
+
+    /// 拖拽宽度只活在本栏，避免写回 ContentView.@State 导致整窗（含文件列表）每帧重建。
+    @State private var livePreviewPanelWidth: CGFloat
+
+    init(
+        paneID: ExplorerPaneID,
+        chrome: ExplorerPaneChromeState,
+        layout: ExplorerWindowLayoutState,
+        rightPanelMode: RightPanelMode,
+        gitStatusStore: GitStatusStore,
+        hostWindowID: UUID,
+        sessionStore: ExplorerWindowSessionStore,
+        items: [FileItem],
+        cwd: String,
+        sortOrder: SortOrder,
+        showHiddenFiles: Bool,
+        autoCalculateDirectorySizes: Bool,
+        directoryMetadataOverlay: DirectoryMetadataOverlay,
+        listingToken: String,
+        initialPreviewPanelWidth: CGFloat,
+        minPreviewPanelWidth: CGFloat,
+        minBrowserWidth: CGFloat,
+        deferHeavyRightPanels: Bool,
+        deferRightPanelForSelectionReveal: Bool,
+        onPreviewWidthCommitted: @escaping (CGFloat) -> Void,
+        onNavigate: @escaping (String) -> Void,
+        onOpenItem: @escaping (FileItem) -> Void,
+        onOpenTerminalAtPath: @escaping (String) -> Void,
+        onRevealGitPath: @escaping (String) -> Void,
+        @ViewBuilder browser: @escaping () -> Browser
+    ) {
+        self.paneID = paneID
+        self.chrome = chrome
+        self.layout = layout
+        self.rightPanelMode = rightPanelMode
+        self.gitStatusStore = gitStatusStore
+        self.hostWindowID = hostWindowID
+        self.sessionStore = sessionStore
+        self.items = items
+        self.cwd = cwd
+        self.sortOrder = sortOrder
+        self.showHiddenFiles = showHiddenFiles
+        self.autoCalculateDirectorySizes = autoCalculateDirectorySizes
+        self.directoryMetadataOverlay = directoryMetadataOverlay
+        self.listingToken = listingToken
+        self.minPreviewPanelWidth = minPreviewPanelWidth
+        self.minBrowserWidth = minBrowserWidth
+        self.deferHeavyRightPanels = deferHeavyRightPanels
+        self.deferRightPanelForSelectionReveal = deferRightPanelForSelectionReveal
+        self.onPreviewWidthCommitted = onPreviewWidthCommitted
+        self.onNavigate = onNavigate
+        self.onOpenItem = onOpenItem
+        self.onOpenTerminalAtPath = onOpenTerminalAtPath
+        self.onRevealGitPath = onRevealGitPath
+        self.browser = browser
+        _livePreviewPanelWidth = State(initialValue: initialPreviewPanelWidth)
+    }
 
     var body: some View {
         GeometryReader { geo in

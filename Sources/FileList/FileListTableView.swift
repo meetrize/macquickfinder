@@ -170,7 +170,9 @@ final class FileListTableView: NSTableView {
     
     override func resize(withOldSuperviewSize oldSize: NSSize) {
         super.resize(withOldSuperviewSize: oldSize)
-        interactionController?.schedulePaddingColumnLayout()
+        // 必须同步：异步 padding 会比表格宽度慢一帧，拖右栏时列宽总和与可视宽度短暂错位，
+        // 造成选中蓝条撕裂、斑马纹错乱与单元格错位闪烁。
+        interactionController?.syncPaddingColumnLayoutForContainerResize()
     }
     
     // MARK: - NSDraggingDestination（比仅依赖 delegate 更可靠，跨窗口拖放尤其需要）

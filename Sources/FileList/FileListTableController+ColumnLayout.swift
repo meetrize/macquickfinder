@@ -10,13 +10,25 @@ extension FileListTableController {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.pendingPaddingLayout = false
-            self.ensureTableViewFillsClipViewIfNeeded()
-            self.updatePaddingColumnWidth()
+            self.applyPaddingColumnLayout(invalidateRowHighlights: true)
             if self.pendingScrollToTop {
                 self.pendingScrollToTop = false
                 self.scrollToTop()
             }
         }
+    }
+
+    /// 容器宽度变化（拖右栏 / 窗口缩放）时同步对齐 padding，避免异步落后一帧。
+    func syncPaddingColumnLayoutForContainerResize() {
+        pendingPaddingLayout = false
+        FileListTableAnimations.performWithoutAnimation {
+            applyPaddingColumnLayout(invalidateRowHighlights: false)
+        }
+    }
+
+    private func applyPaddingColumnLayout(invalidateRowHighlights: Bool) {
+        ensureTableViewFillsClipViewIfNeeded()
+        updatePaddingColumnWidth(invalidateRowHighlights: invalidateRowHighlights)
     }
 
     func dataColumnsTrailingX(in tableView: NSTableView) -> CGFloat {
@@ -30,7 +42,7 @@ extension FileListTableController {
         return tableView.rect(ofColumn: lastDataColumnIndex).maxX
     }
 
-    func updatePaddingColumnWidth() {
+    func updatePaddingColumnWidth(invalidateRowHighlights: Bool = true) {
         guard let tableView, let padding = FileListPaddingColumn.column(in: tableView) else { return }
         guard !isUpdatingPaddingColumn else { return }
         guard tableView.bounds.width > 1 else { return }
@@ -41,18 +53,26 @@ extension FileListTableController {
         ensurePaddingColumnLast()
         let dataWidth = dataColumnsTrailingX(in: tableView)
         let trailingWidth = max(0, tableView.bounds.width - dataWidth)
-        if abs(padding.width - trailingWidth) > 0.5 {
+        let paddingChanged = abs(padding.width - trailingWidth) > 0.5
+        if paddingChanged {
             padding.width = trailingWidth
         }
+        let dataWidthChanged = abs(contentBackgroundMaxX - dataWidth) > 0.5
         contentBackgroundMaxX = dataWidth
+
         let visible = tableView.rows(in: tableView.visibleRect)
         guard visible.length > 0 else { return }
         for row in visible.location..<(visible.location + visible.length) {
             guard let rowView = tableView.rowView(atRow: row, makeIfNecessary: false) as? FileListRowView else {
                 continue
             }
+            let clipChanged = abs((rowView.contentBackgroundMaxX ?? -1) - dataWidth) > 0.5
             rowView.contentBackgroundMaxX = dataWidth
-            rowView.needsDisplay = true
+            // 纯容器拉宽/缩窄时 data 列右缘不变：只改 padding，不强制重绘可见行，
+            // 否则自定义选中蓝条会在布局未稳时被反复撕开。
+            if invalidateRowHighlights, dataWidthChanged || clipChanged {
+                rowView.needsDisplay = true
+            }
         }
     }
 

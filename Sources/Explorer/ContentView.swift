@@ -472,8 +472,6 @@ struct ContentView: View {
     @AppStorage(AppPreferences.Directory.autoCalculateDirectorySizes) private var autoCalculateDirectorySizes = false
     @AppStorage(AppPreferences.Directory.useIconPreview) private var useIconPreview = false
     @AppStorage(AppPreferences.Preview.hoverPreviewEnabled) private var hoverPreviewEnabled = false
-    @State private var livePreviewPanelWidth: CGFloat = Self.restoredPreviewPanelWidth()
-    @State private var liveSecondaryPreviewPanelWidth: CGFloat = Self.restoredPreviewPanelWidth()
     @State private var activeBarField: BarTextFieldID?
     @State private var previewHostWindowID = UUID()
     @State private var hostWindow: NSWindow?
@@ -677,32 +675,10 @@ struct ContentView: View {
         ExplorerWindowLayoutState.restoredLastOpenedPath()
     }
 
-    /// 冷启动时从 dock 布局 / 旧键恢复右侧栏宽度，避免先闪默认 320 再被写回覆盖。
-    private static func restoredPreviewPanelWidth() -> CGFloat {
-        let defaults = UserDefaults.standard
-        if let data = defaults.data(forKey: AppPreferences.Layout.dockLayoutV1),
-           let doc = try? JSONDecoder().decode(WindowDockLayout.self, from: data),
-           let width = doc.trailing.regionSize.trailingWidth,
-           width > 0 {
-            return CGFloat(width)
-        }
-        let legacy = UserDefaultsStorage.double(
-            forKey: AppPreferences.Layout.previewPanelWidth,
-            default: 320,
-            in: defaults
-        )
-        return CGFloat(legacy)
-    }
-    
     var body: some View {
         let _ = languageRevision
         GeometryReader { outer in
             let containerHeight = outer.size.height
-            let containerWidth = outer.size.width
-            let maxPreviewWidth = max(
-                minPreviewPanelWidth,
-                containerWidth - minMainPanelWidth
-            )
             let outputMaxHeight = OutputPanelMetrics.maxPanelHeight(forContainerHeight: containerHeight)
 
             HStack(spacing: 0) {
@@ -752,16 +728,6 @@ struct ContentView: View {
                     explorerMainBrowserArea
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipped()
-                        .onAppear {
-                            livePreviewPanelWidth = clampPreviewWidth(
-                                CGFloat(layout.primaryChrome.previewPanelWidth),
-                                maxWidth: maxPreviewWidth
-                            )
-                            liveSecondaryPreviewPanelWidth = clampPreviewWidth(
-                                CGFloat(layout.secondaryChrome.previewPanelWidth),
-                                maxWidth: maxPreviewWidth
-                            )
-                        }
 
                     ExplorerOutputSelectionLane(
                         sessionStore: sessionStore,
@@ -1423,6 +1389,10 @@ struct ContentView: View {
             let leftWidth = isDualPaneActive
                 ? usable * CGFloat(liveDualPaneSplitRatio)
                 : total
+            let maxPreviewWidth = max(
+                minPreviewPanelWidth,
+                total - minMainPanelWidth
+            )
             HStack(spacing: 0) {
                 ExplorerPaneColumn(
                     paneID: .primary,
@@ -1439,7 +1409,10 @@ struct ContentView: View {
                     autoCalculateDirectorySizes: shouldAutoCalculateDirectorySizes(for: path),
                     directoryMetadataOverlay: directoryMetadataOverlay,
                     listingToken: "\(path)|\(loadGeneration)",
-                    livePreviewPanelWidth: $livePreviewPanelWidth,
+                    initialPreviewPanelWidth: clampPreviewWidth(
+                        CGFloat(layout.primaryChrome.previewPanelWidth),
+                        maxWidth: maxPreviewWidth
+                    ),
                     minPreviewPanelWidth: minPreviewPanelWidth,
                     minBrowserWidth: minPaneBrowserWidth,
                     deferHeavyRightPanels: deferHeavyRightPanels,
@@ -1492,7 +1465,10 @@ struct ContentView: View {
                         autoCalculateDirectorySizes: shouldAutoCalculateDirectorySizes(for: secondaryPane.path),
                         directoryMetadataOverlay: directoryMetadataOverlay,
                         listingToken: "\(secondaryPane.path)|\(secondaryPane.loadGeneration)",
-                        livePreviewPanelWidth: $liveSecondaryPreviewPanelWidth,
+                        initialPreviewPanelWidth: clampPreviewWidth(
+                            CGFloat(layout.secondaryChrome.previewPanelWidth),
+                            maxWidth: maxPreviewWidth
+                        ),
                         minPreviewPanelWidth: minPreviewPanelWidth,
                         minBrowserWidth: minPaneBrowserWidth,
                         deferHeavyRightPanels: deferHeavyRightPanels,
@@ -4166,7 +4142,11 @@ final class ResizeDividerNSView: NSView {
         NSCursor.resizeLeftRight.set()
         if let startX = dragStartMouseX, onResizeToWidth != nil {
             let totalDelta = event.locationInWindow.x - startX
-            onResizeToWidth?(dragStartWidth - totalDelta)
+            let proposed = dragStartWidth - totalDelta
+            // 忽略亚像素抖动，减少拖动时 SwiftUI / 列表 padding 的无效刷新。
+            let current = currentTrailingWidth?() ?? dragStartWidth
+            guard abs(proposed - current) >= 0.5 else { return }
+            onResizeToWidth?(proposed)
             return
         }
         // 兼容旧路径（左侧边栏等仍用逐帧 delta）。
@@ -4175,6 +4155,7 @@ final class ResizeDividerNSView: NSView {
         let delta = currentX - startX
         dragStartMouseX = currentX
         dragStartWidth -= delta
+        guard abs(delta) >= 0.5 else { return }
         onResize?(delta)
     }
 
