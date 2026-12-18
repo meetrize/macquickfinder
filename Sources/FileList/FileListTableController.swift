@@ -537,6 +537,19 @@ public final class FileListTableController: FileListContentController {
 
     // MARK: - Selection
 
+    /// ⌘A / 编辑菜单「全选」：选中当前可见文件（跳过 `..`），并写回 SwiftUI selection。
+    public func selectAllVisibleRows() {
+        guard let tableView else { return }
+        var indexes = IndexSet()
+        for (index, row) in displayRows.enumerated() where !row.isParentDirectoryEntry {
+            indexes.insert(index)
+        }
+        FileListTableAnimations.performWithoutAnimation {
+            tableView.selectRowIndexes(indexes, byExtendingSelection: false)
+        }
+        syncSelectionFromTable(immediate: true)
+    }
+
     /// - Parameter scrollIntoView: 为 true 时即使选中行未变也滚入可视区（Reveal / listing 重载后）。
     ///   默认 false：避免滚动列表时 `updateNSView` 对账反复把视口拉回选中行。
     public func syncSelectionToTable(scrollIntoView: Bool = false) {

@@ -38,6 +38,7 @@
 "action.rename" = "Rename";
 "action.reveal_in_finder" = "Show in Finder";
 "action.save" = "Save";
+"action.select_all" = "Select All";
 "action.services" = "Services";
 "action.show_finder_info" = "Get Info in Finder";
 "action.show_info" = "Get Info";

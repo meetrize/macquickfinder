@@ -14,6 +14,8 @@ public enum FileListFocusRegistry {
     private static var thumbnailBoxes: [WeakThumbnailBox] = []
     private static weak var activeTableRef: FileListTableController?
     private static weak var activeThumbnailRef: FileListThumbnailController?
+    /// 绕过 SwiftUI Commands 对 ⌘A 的陈旧绑定：文件列表获焦时本地消费全选。
+    private static var selectAllKeyMonitor: Any?
 
     // MARK: - Active (keyboard / rename / quick search)
 
@@ -58,6 +60,7 @@ public enum FileListFocusRegistry {
             tableBoxes.append(WeakTableBox(controller))
         }
         activeTableRef = controller
+        ensureSelectAllShortcutMonitorInstalled()
     }
 
     public static func register(_ controller: FileListThumbnailController) {
@@ -66,6 +69,7 @@ public enum FileListFocusRegistry {
             thumbnailBoxes.append(WeakThumbnailBox(controller))
         }
         activeThumbnailRef = controller
+        ensureSelectAllShortcutMonitorInstalled()
     }
 
     public static func unregister(_ controller: FileListTableController) {
@@ -150,6 +154,75 @@ public enum FileListFocusRegistry {
         if activeThumbnailRef == nil {
             activeThumbnailRef = thumbnailBoxes.compactMap(\.value).last
         }
+    }
+
+    private static func ensureSelectAllShortcutMonitorInstalled() {
+        guard selectAllKeyMonitor == nil else { return }
+        selectAllKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard isCommandA(event) else { return event }
+            // 文本输入 / 可选文本仍优先全选文字。
+            if isTextEditingFirstResponder() { return event }
+            if let table = focusedTableController() {
+                table.selectAllVisibleRows()
+                return nil
+            }
+            if let thumbnail = focusedThumbnailController() {
+                thumbnail.selectAllVisibleItems()
+                return nil
+            }
+            return event
+        }
+    }
+
+    private static func isCommandA(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags.contains(.command),
+              !flags.contains(.option),
+              !flags.contains(.control),
+              !flags.contains(.shift) else { return false }
+        return event.charactersIgnoringModifiers?.lowercased() == "a"
+    }
+
+    private static func isTextEditingFirstResponder() -> Bool {
+        guard let responder = NSApp.keyWindow?.firstResponder else { return false }
+        if responder is NSTextView { return true }
+        if let field = responder as? NSTextField, field.isEditable || field.isSelectable {
+            return true
+        }
+        return false
+    }
+
+    private static func focusedTableController() -> FileListTableController? {
+        prune()
+        guard let responder = NSApp.keyWindow?.firstResponder else { return nil }
+        for table in allTables where table.isInSelectedTabWindow {
+            guard let tableView = table.tableView else { continue }
+            if responder === tableView || isDescendant(responder, of: tableView) {
+                return table
+            }
+        }
+        return nil
+    }
+
+    private static func focusedThumbnailController() -> FileListThumbnailController? {
+        prune()
+        guard let responder = NSApp.keyWindow?.firstResponder else { return nil }
+        for thumbnail in allThumbnails where thumbnail.isInSelectedTabWindow {
+            guard let collectionView = thumbnail.collectionView else { continue }
+            if responder === collectionView || isDescendant(responder, of: collectionView) {
+                return thumbnail
+            }
+        }
+        return nil
+    }
+
+    private static func isDescendant(_ responder: NSResponder, of root: NSView) -> Bool {
+        var current: NSResponder? = responder
+        while let view = current as? NSView {
+            if view === root { return true }
+            current = view.superview
+        }
+        return false
     }
 }
 

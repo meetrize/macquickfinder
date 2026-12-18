@@ -25,12 +25,9 @@ struct AIPanelView: View {
     @State private var scrollBottomTrigger: UInt = 0
     /// 技能推荐多候选时，用户当前选中的 skill id。
     @State private var selectedSkillPickID: String?
-    /// 对话框已挂载技能 chip：悬停简介浮动层。
-    @State private var hoveredAttachedSkillID: String?
-    @State private var dismissAttachedSkillHoverTask: Task<Void, Never>?
-    /// 对话框已挂技能 chip 悬停简介。
-    @State private var hoveredPendingSkillID: String?
-    @State private var pendingSkillHoverDismissTask: Task<Void, Never>?
+    /// 技能 chip / 推荐卡片：悬停简介浮动层（skill id）。
+    @State private var hoveredSkillInfoID: String?
+    @State private var dismissSkillInfoHoverTask: Task<Void, Never>?
 
     /// 右侧堆叠：顶栏与 Preview/Snippets 同高，会话按钮并入标题栏。
     private var isStackChrome: Bool { chromeDensity == .full }
@@ -900,6 +897,8 @@ struct AIPanelView: View {
     private func attachedSkillChip(id: String) -> some View {
         let manifest = attachedSkillManifest(id: id)
         let name = manifest?.name ?? id
+        let title = manifest?.name ?? id
+        let description = manifest?.description.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         HStack(spacing: 4) {
             Image(systemName: "puzzlepiece.extension")
                 .font(.system(size: 10, weight: .semibold))
@@ -920,76 +919,53 @@ struct AIPanelView: View {
             Capsule(style: .continuous)
                 .fill(Color.accentColor.opacity(0.12))
         )
-        .onHover { hovering in
-            updateAttachedSkillHover(id: id, hovering: hovering)
-        }
-        .popover(
-            isPresented: Binding(
-                get: { hoveredAttachedSkillID == id },
-                set: { presented in
-                    if !presented, hoveredAttachedSkillID == id {
-                        hoveredAttachedSkillID = nil
-                    }
+        // 不用 SwiftUI `.popover`：在横向 ScrollView 里锚点会偏、内容区会被撑出大块空白。
+        .background(
+            SkillAttachedInfoPopoverAnchor(
+                isPresented: hoveredSkillInfoID == id,
+                title: title,
+                descriptionText: description,
+                pageURL: manifest?.hubPageURL,
+                onHoverChange: { hovering in
+                    updateSkillInfoHover(id: id, hovering: hovering)
                 }
-            ),
-            arrowEdge: .top
-        ) {
-            attachedSkillInfoPopover(manifest: manifest, fallbackID: id)
+            )
+            .allowsHitTesting(false)
+        )
+        .onHover { hovering in
+            updateSkillInfoHover(id: id, hovering: hovering)
         }
     }
 
-    private func updateAttachedSkillHover(id: String, hovering: Bool) {
-        dismissAttachedSkillHoverTask?.cancel()
-        dismissAttachedSkillHoverTask = nil
+    private func updateSkillInfoHover(id: String, hovering: Bool) {
+        dismissSkillInfoHoverTask?.cancel()
+        dismissSkillInfoHoverTask = nil
         if hovering {
-            hoveredAttachedSkillID = id
+            hoveredSkillInfoID = id
             return
         }
         // 短暂延迟，便于鼠标移到浮动层内点链接。
-        dismissAttachedSkillHoverTask = Task { @MainActor in
+        dismissSkillInfoHoverTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 220_000_000)
             guard !Task.isCancelled else { return }
-            if hoveredAttachedSkillID == id {
-                hoveredAttachedSkillID = nil
+            if hoveredSkillInfoID == id {
+                hoveredSkillInfoID = nil
             }
         }
     }
 
-    private func attachedSkillInfoPopover(manifest: SkillManifest?, fallbackID: String) -> some View {
-        let title = manifest?.name ?? fallbackID
-        let description = manifest?.description.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let pageURL = manifest?.hubPageURL
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .lineLimit(2)
-            if description.isEmpty {
-                Text(L10n.AI.Skills.chipNoDescription)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(description)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 280, alignment: .leading)
+    private func skillInfoHoverAnchor(for manifest: SkillManifest) -> some View {
+        let description = manifest.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        return SkillAttachedInfoPopoverAnchor(
+            isPresented: hoveredSkillInfoID == manifest.id,
+            title: manifest.name,
+            descriptionText: description,
+            pageURL: manifest.hubPageURL,
+            onHoverChange: { hovering in
+                updateSkillInfoHover(id: manifest.id, hovering: hovering)
             }
-            if let pageURL {
-                Button {
-                    NSWorkspace.shared.open(pageURL)
-                } label: {
-                    Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
-                        .font(.system(size: 11, weight: .medium))
-                }
-                .buttonStyle(.link)
-                .help(pageURL.absoluteString)
-            }
-        }
-        .padding(12)
-        .frame(minWidth: 200, maxWidth: 300, alignment: .leading)
-        .onHover { hovering in
-            updateAttachedSkillHover(id: manifest?.id ?? fallbackID, hovering: hovering)
-        }
+        )
+        .allowsHitTesting(false)
     }
 
     private var skillMatchingBanner: some View {
@@ -1041,6 +1017,16 @@ struct AIPanelView: View {
                 }
                 .buttonStyle(.plain)
                 .help(L10n.Action.cancel)
+            }
+            // 单候选：悬停标题区弹出与 chip 相同的简介浮动层。
+            .background {
+                if choices.count == 1, let only = selected {
+                    skillInfoHoverAnchor(for: only.manifest)
+                }
+            }
+            .onHover { hovering in
+                guard choices.count == 1, let only = selected else { return }
+                updateSkillInfoHover(id: only.manifest.id, hovering: hovering)
             }
 
             if choices.count > 1 {
@@ -1140,7 +1126,13 @@ struct AIPanelView: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
         )
+        .background {
+            skillInfoHoverAnchor(for: manifest)
+        }
         .contentShape(Rectangle())
+        .onHover { hovering in
+            updateSkillInfoHover(id: manifest.id, hovering: hovering)
+        }
         .onTapGesture {
             selectedSkillPickID = manifest.id
         }
@@ -1272,6 +1264,165 @@ struct AIPanelView: View {
             }
         }
         return handled
+    }
+}
+
+// MARK: - Skill chip hover (NSPopover)
+
+/// 相对 chip 边界弹出的简介层；避免 SwiftUI `popover` 在横向 ScrollView 中锚点偏移与内容被撑高。
+private struct SkillAttachedInfoPopoverAnchor: NSViewRepresentable {
+    var isPresented: Bool
+    var title: String
+    var descriptionText: String
+    var pageURL: URL?
+    var onHoverChange: (Bool) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onHoverChange: onHoverChange)
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = false
+        context.coordinator.anchorView = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onHoverChange = onHoverChange
+        context.coordinator.updateContent(
+            title: title,
+            descriptionText: descriptionText,
+            pageURL: pageURL
+        )
+        if isPresented {
+            context.coordinator.show(relativeTo: nsView)
+        } else {
+            context.coordinator.dismiss()
+        }
+    }
+
+    final class Coordinator: NSObject, NSPopoverDelegate {
+        var onHoverChange: (Bool) -> Void
+        weak var anchorView: NSView?
+        private var popover: NSPopover?
+        private var hosting: NSHostingView<SkillAttachedInfoPopoverContent>?
+
+        init(onHoverChange: @escaping (Bool) -> Void) {
+            self.onHoverChange = onHoverChange
+        }
+
+        func updateContent(title: String, descriptionText: String, pageURL: URL?) {
+            let root = SkillAttachedInfoPopoverContent(
+                title: title,
+                descriptionText: descriptionText,
+                pageURL: pageURL,
+                onHoverChange: { [weak self] hovering in
+                    self?.onHoverChange(hovering)
+                }
+            )
+            if let hosting {
+                hosting.rootView = root
+                hosting.invalidateIntrinsicContentSize()
+                if let popover, popover.isShown {
+                    let size = hosting.fittingSize
+                    if size.width > 1, size.height > 1 {
+                        popover.contentSize = size
+                    }
+                }
+            } else {
+                let view = NSHostingView(rootView: root)
+                view.translatesAutoresizingMaskIntoConstraints = true
+                hosting = view
+            }
+        }
+
+        func show(relativeTo anchor: NSView) {
+            guard anchor.window != nil else { return }
+            guard let hosting else { return }
+            // 等 SwiftUI 把 background 锚点 layout 成 chip 大小后再弹，避免箭头指空。
+            let present = { [weak self] in
+                guard let self else { return }
+                guard anchor.window != nil, !anchor.bounds.isEmpty else { return }
+                let size = hosting.fittingSize
+                guard size.width > 1, size.height > 1 else { return }
+
+                if let popover = self.popover, popover.isShown {
+                    popover.contentSize = size
+                    popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
+                    return
+                }
+
+                let popover = NSPopover()
+                popover.behavior = .applicationDefined
+                popover.animates = false
+                popover.delegate = self
+                let controller = NSViewController()
+                controller.view = hosting
+                popover.contentViewController = controller
+                popover.contentSize = size
+                self.popover = popover
+                popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
+            }
+            if anchor.bounds.isEmpty {
+                DispatchQueue.main.async(execute: present)
+            } else {
+                present()
+            }
+        }
+
+        func dismiss() {
+            popover?.performClose(nil)
+            popover = nil
+        }
+
+        func popoverDidClose(_ notification: Notification) {
+            popover = nil
+        }
+    }
+}
+
+private struct SkillAttachedInfoPopoverContent: View {
+    var title: String
+    var descriptionText: String
+    var pageURL: URL?
+    var onHoverChange: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if descriptionText.isEmpty {
+                Text(L10n.AI.Skills.chipNoDescription)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(descriptionText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let pageURL {
+                Button {
+                    NSWorkspace.shared.open(pageURL)
+                } label: {
+                    Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(.link)
+                .help(pageURL.absoluteString)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(width: 260, alignment: .leading)
+        .fixedSize(horizontal: true, vertical: true)
+        .onHover(perform: onHoverChange)
     }
 }
 

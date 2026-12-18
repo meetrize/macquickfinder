@@ -646,6 +646,18 @@ public final class FileListThumbnailController: FileListContentController {
     }
     
     // MARK: - Selection
+
+    /// ⌘A / 编辑菜单「全选」：选中当前可见文件（跳过 `..`），并写回 SwiftUI selection。
+    public func selectAllVisibleItems() {
+        guard let collectionView else { return }
+        var indexPaths = Set<IndexPath>()
+        for (index, row) in displayRows.enumerated() where !row.isParentDirectoryEntry {
+            indexPaths.insert(IndexPath(item: index, section: 0))
+        }
+        collectionView.selectionIndexPaths = indexPaths
+        syncSelectionFromCollection(immediate: true)
+        refreshVisibleItemAppearance()
+    }
     
     private func syncSelectionIndexPathsOnly() {
         guard let collectionView, selectionGet != nil, selectionSet != nil else { return }

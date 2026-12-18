@@ -128,6 +128,23 @@ final class FileListThumbnailCollectionView: NSCollectionView {
         }
         super.keyUp(with: event)
     }
+
+    override func selectAll(_ sender: Any?) {
+        interactionController?.selectAllVisibleItems()
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags.contains(.command),
+           !flags.contains(.option),
+           !flags.contains(.control),
+           !flags.contains(.shift),
+           event.charactersIgnoringModifiers?.lowercased() == "a" {
+            interactionController?.selectAllVisibleItems()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
     
     func handleItemMouseDown(_ event: NSEvent, indexPath: IndexPath) {
         interactionController?.clearBlankDragState()

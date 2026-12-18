@@ -106,7 +106,9 @@ struct AIChatComposerField: NSViewRepresentable {
 
         func focusEditor() {
             DispatchQueue.main.async { [weak self] in
-                guard let textView = self?.textView, let window = textView.window else { return }
+                guard let textView = self?.textView as? AIChatComposerTextView,
+                      let window = textView.window else { return }
+                textView.allowFocusFromProgrammaticRequest()
                 window.makeFirstResponder(textView)
             }
         }
@@ -191,6 +193,29 @@ enum AIChatComposerMetrics {
 /// 支持 ⌘V/C/X/A/Z 的 AI 输入文本视图；↩ 发送、⇧↩ 换行。
 private final class AIChatComposerTextView: NSTextView {
     var onSubmit: (() -> Void)?
+    /// 默认 false：打开 AI 面板时不经键循环抢走文件列表焦点（否则 ⌘A 会全选输入框）。
+    private var allowsFocus = false
+
+    override var acceptsFirstResponder: Bool { allowsFocus }
+
+    /// 仅在用户点输入框或 `focusToken` 显式请求时临时允许获焦。
+    func allowFocusFromProgrammaticRequest() {
+        allowsFocus = true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        allowsFocus = true
+        window?.makeFirstResponder(self)
+        super.mouseDown(with: event)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned {
+            allowsFocus = false
+        }
+        return resigned
+    }
 
     override func keyDown(with event: NSEvent) {
         if AIChatComposerField.Coordinator.shouldSubmit(for: event) {

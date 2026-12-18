@@ -3113,11 +3113,28 @@ struct ContentView: View {
                 FileOperations.paste(to: URL(fileURLWithPath: destPath), completion: finishPaste)
             },
             delete: deleteSelectedItems,
+            selectAll: selectAllVisibleFilesInActivePane,
             canCopy: !selected.isEmpty,
             canCut: !selected.isEmpty,
             canPaste: pasteboardAvailability.canPaste(to: URL(fileURLWithPath: destPath)),
-            canDelete: !deletableSelectedItems.isEmpty
+            canDelete: !deletableSelectedItems.isEmpty,
+            canSelectAll: activeBrowseItems.contains { !$0.isParentDirectoryEntry }
         )
+    }
+
+    private func selectAllVisibleFilesInActivePane() {
+        let source: [FileItem]
+        if isSecondaryPaneActive {
+            source = secondaryPane.items
+        } else {
+            source = filteredItems
+        }
+        let ids = Set(source.filter { !$0.isParentDirectoryEntry }.map(\.id))
+        if isSecondaryPaneActive {
+            secondaryPane.selection = ids
+        } else {
+            selection = ids
+        }
     }
 
     private var pathBarContextActions: PathBarContextActions {

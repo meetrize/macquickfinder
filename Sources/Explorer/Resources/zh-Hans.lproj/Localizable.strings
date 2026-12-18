@@ -38,6 +38,7 @@
 "action.rename" = "重命名";
 "action.reveal_in_finder" = "在 Finder 中显示";
 "action.save" = "保存";
+"action.select_all" = "全选";
 "action.services" = "服务";
 "action.show_finder_info" = "显示简介";
 "action.show_info" = "属性";

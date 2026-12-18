@@ -150,6 +150,23 @@ final class FileListTableView: NSTableView {
         }
         super.keyUp(with: event)
     }
+
+    override func selectAll(_ sender: Any?) {
+        interactionController?.selectAllVisibleRows()
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags.contains(.command),
+           !flags.contains(.option),
+           !flags.contains(.control),
+           !flags.contains(.shift),
+           event.charactersIgnoringModifiers?.lowercased() == "a" {
+            interactionController?.selectAllVisibleRows()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
     
     override func resize(withOldSuperviewSize oldSize: NSSize) {
         super.resize(withOldSuperviewSize: oldSize)

@@ -41,6 +41,7 @@ enum L10n {
         static var cut: String { ModuleLocalization.localized("action.cut", bundle: .module) }
         static var copy: String { ModuleLocalization.localized("action.copy", bundle: .module) }
         static var paste: String { ModuleLocalization.localized("action.paste", bundle: .module) }
+        static var selectAll: String { ModuleLocalization.localized("action.select_all", bundle: .module) }
         static var delete: String { ModuleLocalization.localized("action.delete", bundle: .module) }
         static var rename: String { ModuleLocalization.localized("action.rename", bundle: .module) }
         static var refresh: String { ModuleLocalization.localized("action.refresh", bundle: .module) }

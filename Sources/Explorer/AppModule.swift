@@ -24,10 +24,12 @@ struct FileCommandHandlers {
     var cut: (() -> Void)?
     var paste: (() -> Void)?
     var delete: (() -> Void)?
+    var selectAll: (() -> Void)?
     var canCopy = false
     var canCut = false
     var canPaste = false
     var canDelete = false
+    var canSelectAll = false
 }
 
 struct FileCommandHandlersKey: FocusedValueKey {
@@ -62,52 +64,61 @@ struct FileCommands: Commands {
     private var isTextFieldEditing: Bool { textFieldEditing == true }
     private var isPreviewTextSelectionActive: Bool { previewTextSelectionActive == true }
     private var isPreviewTextEditing: Bool { previewTextEditActive == true }
-    /// 运行时探测：AI 气泡选区 / 自定义 NSTextView 等未必能及时写入 FocusedValue。
-    private var isTextInputFirstResponder: Bool { TextEditingCommands.isTextInputFirstResponder() }
+
+    /// 是否应把剪贴板快捷键交给文本（运行时探测；勿在 Commands `if` 分支里用，否则焦点变化后绑定会陈旧）。
+    private var prefersTextPasteboardShortcuts: Bool {
+        isTextFieldEditing
+            || isPreviewTextEditing
+            || isPreviewTextSelectionActive
+            || TextEditingCommands.isTextInputFirstResponder()
+    }
     
     var body: some Commands {
         CommandGroup(replacing: .pasteboard) {
-            if isTextFieldEditing || isTextInputFirstResponder {
-                TextEditingCommands.pasteboardButtons()
-            } else if isPreviewTextEditing {
+            if isPreviewTextEditing {
                 Button(L10n.Preview.TextEdit.save) {
                     previewTextEditSave?()
                 }
                 .keyboardShortcut("s", modifiers: .command)
-                TextEditingCommands.pasteboardButtons()
-            } else if isPreviewTextSelectionActive {
-                TextEditingCommands.previewSelectionButtons()
-            } else {
-                Button(L10n.Action.cut) {
-                    if TextEditingCommands.isTextInputFirstResponder() {
-                        TextEditingCommands.send(#selector(NSText.cut(_:)))
-                    } else {
-                        handlers?.cut?()
-                    }
-                }
-                .keyboardShortcut("x", modifiers: .command)
-                .disabled(!((handlers?.canCut ?? false) || TextEditingCommands.isTextInputFirstResponder()))
-                
-                Button(L10n.Action.copy) {
-                    if TextEditingCommands.isTextInputFirstResponder() {
-                        TextEditingCommands.send(#selector(NSText.copy(_:)))
-                    } else {
-                        handlers?.copy?()
-                    }
-                }
-                .keyboardShortcut("c", modifiers: .command)
-                .disabled(!((handlers?.canCopy ?? false) || TextEditingCommands.isTextInputFirstResponder()))
-                
-                Button(L10n.Action.paste) {
-                    if TextEditingCommands.isTextInputFirstResponder() {
-                        TextEditingCommands.send(#selector(NSText.paste(_:)))
-                    } else {
-                        handlers?.paste?()
-                    }
-                }
-                .keyboardShortcut("v", modifiers: .command)
-                .disabled(!((handlers?.canPaste ?? false) || TextEditingCommands.isTextInputFirstResponder()))
             }
+
+            // 始终注册同一组快捷键，动作里再分流；避免 `isTextInputFirstResponder` 构建期分支导致
+            // 点回文件列表后 ⌘A 仍绑在「全选文字」或处于 disabled。
+            Button(L10n.Action.cut) {
+                if prefersTextPasteboardShortcuts {
+                    TextEditingCommands.send(#selector(NSText.cut(_:)))
+                } else {
+                    handlers?.cut?()
+                }
+            }
+            .keyboardShortcut("x", modifiers: .command)
+
+            Button(L10n.Action.copy) {
+                if prefersTextPasteboardShortcuts {
+                    TextEditingCommands.send(#selector(NSText.copy(_:)))
+                } else {
+                    handlers?.copy?()
+                }
+            }
+            .keyboardShortcut("c", modifiers: .command)
+
+            Button(L10n.Action.paste) {
+                if prefersTextPasteboardShortcuts {
+                    TextEditingCommands.send(#selector(NSText.paste(_:)))
+                } else {
+                    handlers?.paste?()
+                }
+            }
+            .keyboardShortcut("v", modifiers: .command)
+
+            Button(L10n.Action.selectAll) {
+                if prefersTextPasteboardShortcuts {
+                    TextEditingCommands.send(#selector(NSText.selectAll(_:)))
+                } else {
+                    handlers?.selectAll?()
+                }
+            }
+            .keyboardShortcut("a", modifiers: .command)
         }
         
         CommandGroup(after: .pasteboard) {
