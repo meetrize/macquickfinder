@@ -375,4 +375,42 @@ final class SkillIntentMatcherTests: XCTestCase {
         XCTAssertEqual(first.map(\.resolvedSlug), second.map(\.resolvedSlug))
         SkillHubClient.clearSearchCache()
     }
+
+    func testSuggestionPageSlicesFivePerPage() {
+        let hits: [SkillSearchHit] = (0..<12).map { index in
+            let id = "skill-\(index)"
+            let manifest = SkillManifest(
+                id: id,
+                slug: id,
+                name: "Skill \(index)",
+                description: "d",
+                category: "general",
+                tags: [],
+                triggers: [],
+                priority: Double(12 - index),
+                version: "1",
+                source: "skillhub",
+                installState: .catalogOnly,
+                updatedAt: Date(),
+                hubSlug: id
+            )
+            return SkillSearchHit(manifest: manifest, score: Double(12 - index))
+        }
+        let page0 = SkillIntentMatcher.suggestionPage(choices: hits, page: 0)
+        XCTAssertEqual(page0.pageCount, 3)
+        XCTAssertEqual(page0.items.count, 5)
+        XCTAssertEqual(page0.items.first?.manifest.id, "skill-0")
+
+        let page1 = SkillIntentMatcher.suggestionPage(choices: hits, page: 1)
+        XCTAssertEqual(page1.page, 1)
+        XCTAssertEqual(page1.items.count, 5)
+        XCTAssertEqual(page1.items.first?.manifest.id, "skill-5")
+
+        let page2 = SkillIntentMatcher.suggestionPage(choices: hits, page: 2)
+        XCTAssertEqual(page2.items.count, 2)
+        XCTAssertEqual(page2.items.last?.manifest.id, "skill-11")
+
+        let clamped = SkillIntentMatcher.suggestionPage(choices: hits, page: 99)
+        XCTAssertEqual(clamped.page, 2)
+    }
 }

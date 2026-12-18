@@ -282,6 +282,9 @@
 "ai.skills.match_intent_help" = "When on, MeoFind matches SkillHub skills by your intent before sending. When off, messages go as a normal chat.";
 "ai.skills.matching" = "Matching skills for your intent…";
 "ai.skills.multiple_found" = "Several related skills match; pick the one you prefer.";
+"ai.skills.page_indicator %lld %lld" = "%lld/%lld";
+"ai.skills.page_next" = "Next page";
+"ai.skills.page_previous" = "Previous page";
 "ai.skills.reason_related %@" = "Related to “%@”.";
 "ai.skills.reason_trigger %@" = "Matched trigger for “%@”.";
 "ai.skills.skip_and_send" = "Skip & Send";

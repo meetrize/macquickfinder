@@ -25,6 +25,8 @@ struct AIPanelView: View {
     @State private var scrollBottomTrigger: UInt = 0
     /// 技能推荐多候选时，用户当前选中的 skill id。
     @State private var selectedSkillPickID: String?
+    /// 技能推荐列表当前页（0 起）。
+    @State private var skillSuggestionPage: Int = 0
     /// 技能 chip / 推荐卡片：悬停简介浮动层（skill id）。
     @State private var hoveredSkillInfoID: String?
     @State private var dismissSkillInfoHoverTask: Task<Void, Never>?
@@ -60,12 +62,10 @@ struct AIPanelView: View {
                 if let skillSuggestion = chat.skillSuggestion {
                     skillSuggestionBanner(skillSuggestion)
                         .onAppear {
-                            selectedSkillPickID = SkillIntentMatcher.suggestionChoices(from: skillSuggestion.result)
-                                .first?.manifest.id
+                            resetSkillSuggestionPaging(for: skillSuggestion)
                         }
                         .onChange(of: skillSuggestion.promptSnapshot) { _ in
-                            selectedSkillPickID = SkillIntentMatcher.suggestionChoices(from: skillSuggestion.result)
-                                .first?.manifest.id
+                            resetSkillSuggestionPaging(for: skillSuggestion)
                         }
                 }
                 if let warningMessage = chat.warningMessage {
@@ -983,9 +983,21 @@ struct AIPanelView: View {
         .background(Color.accentColor.opacity(0.06))
     }
 
+    private func resetSkillSuggestionPaging(for suggestion: SkillSuggestion) {
+        skillSuggestionPage = 0
+        selectedSkillPickID = SkillIntentMatcher.suggestionChoices(from: suggestion.result)
+            .first?.manifest.id
+    }
+
     private func skillSuggestionBanner(_ suggestion: SkillSuggestion) -> some View {
         let choices = SkillIntentMatcher.suggestionChoices(from: suggestion.result)
-        let selected = choices.first(where: { $0.manifest.id == selectedSkillPickID }) ?? choices.first
+        let paging = SkillIntentMatcher.suggestionPage(choices: choices, page: skillSuggestionPage)
+        let pageItems = paging.items
+        let pageCount = paging.pageCount
+        let currentPage = paging.page
+        let selected = choices.first(where: { $0.manifest.id == selectedSkillPickID })
+            ?? pageItems.first
+            ?? choices.first
         let selectedInstalled = selected.map { $0.manifest.installState != .catalogOnly } ?? false
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
@@ -999,10 +1011,18 @@ struct AIPanelView: View {
                 )
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
+                .layoutPriority(1)
                 if choices.count == 1, let only = selected {
                     skillInstallStatusLabel(only.manifest.installState)
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
+                if pageCount > 1 {
+                    skillSuggestionPager(
+                        page: currentPage,
+                        pageCount: pageCount,
+                        pageItems: pageItems
+                    )
+                }
                 Button {
                     chat.clearSkillSuggestion()
                 } label: {
@@ -1026,7 +1046,7 @@ struct AIPanelView: View {
 
             if choices.count > 1 {
                 VStack(alignment: .leading, spacing: 2) {
-                    ForEach(choices) { hit in
+                    ForEach(pageItems) { hit in
                         skillChoiceRow(hit, isSelected: hit.manifest.id == selected?.manifest.id)
                     }
                 }
@@ -1066,6 +1086,53 @@ struct AIPanelView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(Color.accentColor.opacity(0.06))
+        .onChange(of: skillSuggestionPage) { newPage in
+            let next = SkillIntentMatcher.suggestionPage(choices: choices, page: newPage)
+            if skillSuggestionPage != next.page {
+                skillSuggestionPage = next.page
+            }
+            if let selectedID = selectedSkillPickID,
+               next.items.contains(where: { $0.manifest.id == selectedID }) {
+                return
+            }
+            selectedSkillPickID = next.items.first?.manifest.id
+        }
+    }
+
+    private func skillSuggestionPager(
+        page: Int,
+        pageCount: Int,
+        pageItems: [SkillSearchHit]
+    ) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                skillSuggestionPage = max(0, page - 1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 9, weight: .bold))
+                    .frame(width: 16, height: 16)
+            }
+            .buttonStyle(.plain)
+            .disabled(page <= 0)
+            .help(L10n.AI.Skills.pagePrevious)
+
+            Text(L10n.AI.Skills.pageIndicator(page + 1, pageCount))
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Button {
+                skillSuggestionPage = min(pageCount - 1, page + 1)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .frame(width: 16, height: 16)
+            }
+            .buttonStyle(.plain)
+            .disabled(page >= pageCount - 1)
+            .help(L10n.AI.Skills.pageNext)
+        }
+        .opacity(pageItems.isEmpty ? 0.5 : 1)
     }
 
     /// 单行：选中态 + 标题 + 安装状态；简介走悬停浮层。

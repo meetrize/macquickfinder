@@ -282,6 +282,9 @@
 "ai.skills.match_intent_help" = "开启后，发送前按意图推荐/挂载技能；关闭则为普通对话，不匹配技能。";
 "ai.skills.matching" = "正在根据意图匹配技能…";
 "ai.skills.multiple_found" = "找到多个相关技能，请选择你更想用的那个。";
+"ai.skills.page_indicator %lld %lld" = "%lld/%lld";
+"ai.skills.page_next" = "下一页";
+"ai.skills.page_previous" = "上一页";
 "ai.skills.reason_related %@" = "与「%@」相关。";
 "ai.skills.reason_trigger %@" = "命中「%@」相关触发词。";
 "ai.skills.skip_and_send" = "跳过并发送";

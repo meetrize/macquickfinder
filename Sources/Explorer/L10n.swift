@@ -1469,6 +1469,22 @@ enum L10n {
             static var installStatusNotInstalled: String {
                 ModuleLocalization.localized("ai.skills.install_status_not_installed", bundle: .module)
             }
+            static var pagePrevious: String {
+                ModuleLocalization.localized("ai.skills.page_previous", bundle: .module)
+            }
+            static var pageNext: String {
+                ModuleLocalization.localized("ai.skills.page_next", bundle: .module)
+            }
+            static func pageIndicator(_ page: Int, _ pageCount: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.skills.page_indicator %lld %lld",
+                        bundle: .module
+                    ),
+                    Int64(page),
+                    Int64(pageCount)
+                )
+            }
             static var multipleFound: String {
                 ModuleLocalization.localized("ai.skills.multiple_found", bundle: .module)
             }

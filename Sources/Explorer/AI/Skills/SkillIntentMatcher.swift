@@ -4,9 +4,13 @@ import Foundation
 enum SkillIntentMatcher {
     static let defaultTopK = 16
     static let maxInstalledInPool = 40
-    static let maxCatalogInPool = 12
-    /// 推荐条最多展示几个候选，供用户选择。
-    static let maxSuggestionChoices = 5
+    static let maxCatalogInPool = 24
+    /// 推荐条写入结果的最大候选数（UI 分页浏览；每页见 `suggestionPageSize`）。
+    static let maxSuggestionPool = 24
+    /// 推荐列表每页条数。
+    static let suggestionPageSize = 5
+    /// 模型一次最多回几个 id（其余由检索池 enrich 补齐）。
+    static let maxLLMSkillIDs = 12
     static let matchTimeoutNanoseconds: UInt64 = 1_200_000_000
     /// 已安装技能启发式兜底最低分。
     static let minInstalledScore: Double = 5.5
@@ -153,7 +157,7 @@ enum SkillIntentMatcher {
             let choices = Array(
                 strongCatalogs
                     .filter { $0.score >= floor || $0.manifest.id == bestCatalog.manifest.id }
-                    .prefix(maxSuggestionChoices)
+                    .prefix(maxSuggestionPool)
             )
             return SkillMatchResult(
                 needSkill: true,
@@ -202,7 +206,7 @@ enum SkillIntentMatcher {
 
         Rules:
         1. Match by user intent against tags/triggers/description — not by loose word overlap alone.
-        2. If several skills clearly help (e.g. multiple website/design skills), return up to \(maxSuggestionChoices) skill_ids ordered best-first so the user can choose. Do NOT force a single vendor.
+        2. If several skills clearly help (e.g. multiple website/design skills), return up to \(maxLLMSkillIDs) skill_ids ordered best-first so the user can choose. Do NOT force a single vendor.
         3. If only one fits well, skill_ids may have length 1. If none fit, need_skill=false and skill_ids=[].
         4. Never pick an unrelated "closest" skill (e.g. lawyer for stock trading).
         5. Prefer state=installed/builtin over catalog_not_installed when equally fit; still list other strong catalog options after.
@@ -311,14 +315,14 @@ enum SkillIntentMatcher {
             : reason
         return SkillMatchResult(
             needSkill: true,
-            picks: Array(installed.prefix(maxSuggestionChoices)),
+            picks: Array(installed.prefix(maxSuggestionPool)),
             confidence: confidence,
             reason: displayReason,
-            catalogOnlyPicks: Array(catalog.prefix(maxSuggestionChoices))
+            catalogOnlyPicks: Array(catalog.prefix(maxSuggestionPool))
         )
     }
 
-    /// 在已有命中基础上，补同池高分候选（最多 `maxSuggestionChoices`）。
+    /// 在已有命中基础上，补同池高分候选（最多 `maxSuggestionPool`）。
     static func enrichChoices(
         seed: [SkillSearchHit],
         from candidates: [SkillSearchHit]
@@ -331,7 +335,7 @@ enum SkillIntentMatcher {
         }()
         let seedAllCatalog = !seed.isEmpty && seed.allSatisfy { $0.manifest.installState == .catalogOnly }
         for hit in candidates {
-            if result.count >= maxSuggestionChoices { break }
+            if result.count >= maxSuggestionPool { break }
             if seen.contains(hit.manifest.id) { continue }
             if hit.score < floor, !seed.isEmpty { continue }
             // 种子全是目录未装时，优先补其他目录项，避免冲进无关已安装技能。
@@ -339,7 +343,7 @@ enum SkillIntentMatcher {
             result.append(hit)
             seen.insert(hit.manifest.id)
         }
-        return Array(result.prefix(maxSuggestionChoices))
+        return Array(result.prefix(maxSuggestionPool))
     }
 
     static func shouldPresentSuggestion(_ result: SkillMatchResult) -> Bool {
@@ -347,12 +351,27 @@ enum SkillIntentMatcher {
         return result.primary != nil || result.catalogOnlyPicks.first != nil
     }
 
-    /// 推荐条可选列表：已安装优先，再目录未装。
+    /// 推荐条可选列表：已安装优先，再目录未装（完整池；UI 再按页切片）。
     static func suggestionChoices(from result: SkillMatchResult) -> [SkillSearchHit] {
         var list = result.picks
         for hit in result.catalogOnlyPicks where !list.contains(where: { $0.manifest.id == hit.manifest.id }) {
             list.append(hit)
         }
-        return Array(list.prefix(maxSuggestionChoices))
+        return Array(list.prefix(maxSuggestionPool))
+    }
+
+    /// 当前页切片；`page` 从 0 起，越界时夹到合法页。
+    static func suggestionPage(
+        choices: [SkillSearchHit],
+        page: Int,
+        pageSize: Int = suggestionPageSize
+    ) -> (items: [SkillSearchHit], page: Int, pageCount: Int) {
+        let size = max(1, pageSize)
+        let pageCount = max(1, Int(ceil(Double(choices.count) / Double(size))))
+        let clamped = min(max(0, page), pageCount - 1)
+        let start = clamped * size
+        let end = min(start + size, choices.count)
+        let items = start < end ? Array(choices[start..<end]) : []
+        return (items, clamped, pageCount)
     }
 }
