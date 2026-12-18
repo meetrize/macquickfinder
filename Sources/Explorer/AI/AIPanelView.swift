@@ -753,6 +753,12 @@ struct AIPanelView: View {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.12))
             )
+            .onChange(of: chat.draft) { draft in
+                // 发送清空后强制收回单行高度（不依赖 Representable 在 update 期间写 State）。
+                if draft.isEmpty {
+                    composerHeight = AIChatComposerMetrics.minHeight
+                }
+            }
 
             HStack(spacing: 6) {
                 modePickerMenu

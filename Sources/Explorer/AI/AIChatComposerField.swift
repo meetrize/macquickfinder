@@ -149,6 +149,9 @@ struct AIChatComposerField: NSViewRepresentable {
         func syncTextIfNeeded(_ newText: String) {
             guard !suppressSync, textView?.string != newText else { return }
             textView?.string = newText
+            // 外部清空（发送后）时强制重测，避免沿用旧 usedRect 高度。
+            lastReportedHeight = -1
+            recalculateHeight()
         }
 
         func textDidChange(_ notification: Notification) {
@@ -159,18 +162,62 @@ struct AIChatComposerField: NSViewRepresentable {
             recalculateHeight()
         }
 
+        /// 有内容按文字高度适配；无内容回落单行。发送清空后也必须走这条路径。
         func recalculateHeight() {
             guard let textView, let scrollView, let container = textView.textContainer else { return }
-            textView.layoutManager?.ensureLayout(for: container)
-            let used = textView.layoutManager?.usedRect(for: container).height ?? 0
-            let inset = textView.textContainerInset.height * 2
-            let contentHeight = ceil(used + inset)
-            let clamped = min(max(contentHeight, minHeight), maxHeight)
-            if abs(clamped - lastReportedHeight) > 0.5 {
-                lastReportedHeight = clamped
-                onHeightChange(clamped)
+
+            let raw = textView.string
+            let hasContent = !raw.isEmpty
+            guard hasContent else {
+                applyHeight(minHeight, contentExceedsMax: false, scrollView: scrollView)
+                scrollView.documentView?.scroll(.zero)
+                return
             }
-            scrollView.hasVerticalScroller = contentHeight > maxHeight + 0.5
+
+            let width = max(scrollView.contentSize.width, scrollView.bounds.width, 1)
+            container.containerSize = NSSize(
+                width: width,
+                height: CGFloat.greatestFiniteMagnitude
+            )
+            if let layoutManager = textView.layoutManager {
+                let fullRange = NSRange(location: 0, length: (raw as NSString).length)
+                layoutManager.invalidateLayout(forCharacterRange: fullRange, actualCharacterRange: nil)
+                layoutManager.ensureLayout(for: container)
+            }
+
+            let measured = measuredTextHeight(in: textView, width: width)
+            let used = textView.layoutManager?.usedRect(for: container).height ?? 0
+            // 以字符串测量为准（增删/清空都能收回高度）；usedRect 仅在测量失败时回退。
+            let textHeight = measured > 0.5 ? measured : used
+            let inset = textView.textContainerInset.height * 2
+            let contentHeight = ceil(textHeight + inset)
+            let clamped = min(max(contentHeight, minHeight), maxHeight)
+            applyHeight(clamped, contentExceedsMax: contentHeight > maxHeight + 0.5, scrollView: scrollView)
+        }
+
+        private func measuredTextHeight(in textView: NSTextView, width: CGFloat) -> CGFloat {
+            let font = textView.font ?? NSFont.systemFont(ofSize: 12)
+            let rect = (textView.string as NSString).boundingRect(
+                with: NSSize(width: max(width, 1), height: CGFloat.greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: [.font: font]
+            )
+            return ceil(rect.height)
+        }
+
+        private func applyHeight(
+            _ height: CGFloat,
+            contentExceedsMax: Bool,
+            scrollView: NSScrollView
+        ) {
+            scrollView.hasVerticalScroller = contentExceedsMax
+            guard abs(height - lastReportedHeight) > 0.5 else { return }
+            lastReportedHeight = height
+            // updateNSView 同步写 @State 会被 SwiftUI 丢弃；统一异步回传高度。
+            let report = onHeightChange
+            DispatchQueue.main.async {
+                report(height)
+            }
         }
     }
 }
