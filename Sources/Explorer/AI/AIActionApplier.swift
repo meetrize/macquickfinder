@@ -14,6 +14,7 @@ enum AIActionApplier {
     static func apply(
         _ suggestions: [AIFileActionSuggestion],
         cwd: String,
+        chat: AIChatController,
         relatedAssistantMessageID: UUID? = nil,
         requireApproval: Bool = true,
         onProgress: (([AIFileActionSuggestion]) -> Void)? = nil
@@ -22,6 +23,7 @@ enum AIActionApplier {
         return await executeSequentially(
             suggestions,
             cwd: cwd,
+            chat: chat,
             relatedAssistantMessageID: relatedAssistantMessageID,
             onProgress: onProgress
         )
@@ -31,6 +33,7 @@ enum AIActionApplier {
     static func executeSequentially(
         _ suggestions: [AIFileActionSuggestion],
         cwd: String,
+        chat: AIChatController,
         relatedAssistantMessageID: UUID? = nil,
         onProgress: (([AIFileActionSuggestion]) -> Void)? = nil
     ) async -> [AIFileActionSuggestion] {
@@ -69,7 +72,7 @@ enum AIActionApplier {
         }
 
         if !summaries.isEmpty {
-            AIChatController.shared.appendActionResultSummary(
+            chat.appendActionResultSummary(
                 summaries.joined(separator: "\n\n"),
                 relatedAssistantMessageID: relatedAssistantMessageID,
                 status: localActionStatus(from: results),

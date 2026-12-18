@@ -1,0 +1,31 @@
+---
+description: AI 多窗口对话隔离（共享历史 / 每窗工作区）；实现 MW-01~MW-09 时必须遵循
+alwaysApply: false
+---
+
+# AI 多窗口对话 — Cursor 开发计划规则
+
+当用户或任务涉及 **多窗口 AI**、**AI 面板同步**、**每窗会话**、**MW-0x**、或 `ai-multi-window-chat` 时，按本规则执行。
+
+## 权威文档
+
+| 文档 | 用途 |
+|------|------|
+| [docs/ai-multi-window-chat-plan.md](../../docs/ai-multi-window-chat-plan.md) | Issue、验收、顺序 |
+| [docs/ai-assistant-design.md](../../docs/ai-assistant-design.md) §7.18 | 多窗口绑定规则 |
+| [docs/ai-assistant-plan.md](../../docs/ai-assistant-plan.md) | P7 总表入口 |
+
+## 自动推进
+
+1. 打开 plan，找第一个未勾选的 MW Issue，按序实现，勿跳步。  
+2. `swift build` + 相关测试；阶段 A 收尾执行 `./build_install.sh`。  
+3. 勾选 plan；用户未要求不提交。  
+4. 继续下一 Issue，直到阶段完成或阻塞。
+
+## 硬约束
+
+- **历史**（`AISessionStore`）进程共享；**当前会话 / 草稿 / 附件 / 流式**按 Explorer 窗口隔离。  
+- **禁止** AI 面板再绑定全局唯一 `AIChatController.shared` 作为 UI 状态源。  
+- 新窗口默认新会话或空态，**禁止**静默克隆他窗 `activeSessionID` / draft。  
+- 本窗文件入口写入本窗 controller；CLI 展示只影响 key window，不广播到所有面板。  
+- 不要为每窗起独立 App 进程；不要做互不可见的私有会话库。

@@ -11,7 +11,7 @@ struct AIPanelView: View {
     var cwd: String = ""
     var selectedPaths: [String] = []
 
-    @ObservedObject private var chat = AIChatController.shared
+    @EnvironmentObject private var chat: AIChatController
     @ObservedObject private var sessions = AISessionStore.shared
     @State private var isDropTargeted = false
     @State private var showHistory = false
@@ -987,26 +987,20 @@ struct AIPanelView: View {
         let choices = SkillIntentMatcher.suggestionChoices(from: suggestion.result)
         let selected = choices.first(where: { $0.manifest.id == selectedSkillPickID }) ?? choices.first
         let selectedInstalled = selected.map { $0.manifest.installState != .catalogOnly } ?? false
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
                 Image(systemName: "puzzlepiece.extension")
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.blue)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(
-                        choices.count > 1
-                            ? L10n.AI.Skills.chooseOne
-                            : L10n.AI.Skills.suggestTitle(selected?.manifest.name ?? "")
-                    )
-                    .font(.system(size: 12, weight: .semibold))
-                    Text(suggestion.result.reason)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if choices.contains(where: { $0.manifest.installState == .catalogOnly }) {
-                        Text(L10n.AI.Skills.catalogHint)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.tertiary)
-                    }
+                Text(
+                    choices.count > 1
+                        ? L10n.AI.Skills.chooseOne
+                        : L10n.AI.Skills.suggestTitle(selected?.manifest.name ?? "")
+                )
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(1)
+                if choices.count == 1, let only = selected {
+                    skillInstallStatusLabel(only.manifest.installState)
                 }
                 Spacer(minLength: 0)
                 Button {
@@ -1018,7 +1012,7 @@ struct AIPanelView: View {
                 .buttonStyle(.plain)
                 .help(L10n.Action.cancel)
             }
-            // 单候选：悬停标题区弹出与 chip 相同的简介浮动层。
+            // 单候选：悬停标题区弹出简介（含网页介绍）。
             .background {
                 if choices.count == 1, let only = selected {
                     skillInfoHoverAnchor(for: only.manifest)
@@ -1028,23 +1022,14 @@ struct AIPanelView: View {
                 guard choices.count == 1, let only = selected else { return }
                 updateSkillInfoHover(id: only.manifest.id, hovering: hovering)
             }
+            .help(suggestion.result.reason)
 
             if choices.count > 1 {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     ForEach(choices) { hit in
                         skillChoiceRow(hit, isSelected: hit.manifest.id == selected?.manifest.id)
                     }
                 }
-                .padding(.horizontal, 2)
-            } else if let only = selected, let pageURL = only.manifest.hubPageURL {
-                Button {
-                    NSWorkspace.shared.open(pageURL)
-                } label: {
-                    Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
-                        .font(.system(size: 11, weight: .medium))
-                }
-                .buttonStyle(.link)
-                .help(pageURL.absoluteString)
             }
 
             HStack(spacing: 8) {
@@ -1077,53 +1062,29 @@ struct AIPanelView: View {
                     .help(L10n.AI.Skills.enableAutoHelp)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
         }
         .padding(.horizontal, 10)
-        .padding(.top, 8)
+        .padding(.vertical, 8)
         .background(Color.accentColor.opacity(0.06))
     }
 
+    /// 单行：选中态 + 标题 + 安装状态；简介走悬停浮层。
     private func skillChoiceRow(_ hit: SkillSearchHit, isSelected: Bool) -> some View {
         let manifest = hit.manifest
-        return HStack(alignment: .top, spacing: 8) {
+        return HStack(spacing: 6) {
             Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                .font(.system(size: 12))
+                .font(.system(size: 11))
                 .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(manifest.name)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(2)
-                Text(manifest.description)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                HStack(spacing: 10) {
-                    if let pageURL = manifest.hubPageURL {
-                        Button {
-                            NSWorkspace.shared.open(pageURL)
-                        } label: {
-                            Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
-                                .font(.system(size: 10, weight: .medium))
-                        }
-                        .buttonStyle(.link)
-                    }
-                    Text(
-                        manifest.installState == .catalogOnly
-                            ? L10n.Settings.AI.skillSourceCatalog
-                            : L10n.Settings.AI.skillSourceInstalled
-                    )
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
-                }
-            }
+            Text(manifest.name)
+                .font(.system(size: 11, weight: .semibold))
+                .lineLimit(1)
+            skillInstallStatusLabel(manifest.installState)
             Spacer(minLength: 0)
         }
-        .padding(6)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
         )
         .background {
@@ -1136,6 +1097,14 @@ struct AIPanelView: View {
         .onTapGesture {
             selectedSkillPickID = manifest.id
         }
+    }
+
+    private func skillInstallStatusLabel(_ state: SkillInstallState) -> some View {
+        let installed = state != .catalogOnly
+        return Text(installed ? L10n.AI.Skills.installStatusInstalled : L10n.AI.Skills.installStatusNotInstalled)
+            .font(.system(size: 10))
+            .foregroundStyle(installed ? Color.secondary : Color.orange)
+            .lineLimit(1)
     }
 
     private func modeSuggestionBanner(_ suggestion: AIModeSuggestion) -> some View {

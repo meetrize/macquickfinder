@@ -15,7 +15,8 @@ enum AICLIRequestHandler {
         let sessions = AISessionStore.shared
         let providers = AIProviderStore.shared
         let session = resolveSession(request: request, store: sessions)
-        AIChatController.shared.selectSession(id: session.id)
+        // CLI 写入共享 Store；仅切 key window（或兜底）的当前会话，不广播到所有窗口面板。
+        ActiveWindowAICenter.shared.resolveChat().selectSession(id: session.id)
 
         let wantsVision = request.files.contains { path in
             AIAttachmentResolver.pendingAttachment(at: path).kind == .image

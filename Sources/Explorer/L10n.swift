@@ -1463,6 +1463,12 @@ enum L10n {
             static var chooseOne: String {
                 ModuleLocalization.localized("ai.skills.choose_one", bundle: .module)
             }
+            static var installStatusInstalled: String {
+                ModuleLocalization.localized("ai.skills.install_status_installed", bundle: .module)
+            }
+            static var installStatusNotInstalled: String {
+                ModuleLocalization.localized("ai.skills.install_status_not_installed", bundle: .module)
+            }
             static var multipleFound: String {
                 ModuleLocalization.localized("ai.skills.multiple_found", bundle: .module)
             }

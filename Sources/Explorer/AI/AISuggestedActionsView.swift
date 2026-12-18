@@ -6,7 +6,7 @@ struct AISuggestedActionsView: View {
     let cwd: String
     var onApplied: (() -> Void)?
 
-    @ObservedObject private var chat = AIChatController.shared
+    @EnvironmentObject private var chat: AIChatController
     /// 内联待确认（替代系统弹窗）。
     @State private var awaitingConfirmation = false
     @State private var isApplying = false
@@ -178,6 +178,7 @@ struct AISuggestedActionsView: View {
             let updated = await AIActionApplier.executeSequentially(
                 suggestions,
                 cwd: cwd,
+                chat: chat,
                 relatedAssistantMessageID: messageID,
                 onProgress: { next in
                     suggestions = next

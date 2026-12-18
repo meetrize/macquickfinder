@@ -31,7 +31,7 @@ enum AIBridge {
 
     static func sendPrompt(_ text: String, attachmentPaths: [String] = []) {
         focusAIPanel()
-        AIChatController.shared.sendExternalPrompt(text, attachmentPaths: attachmentPaths)
+        ActiveWindowAICenter.shared.resolveChat().sendExternalPrompt(text, attachmentPaths: attachmentPaths)
     }
 
     static func sendPreviewSelection(_ text: String, filePath: String?) {

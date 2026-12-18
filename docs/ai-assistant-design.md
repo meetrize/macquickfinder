@@ -402,7 +402,17 @@ Output 面板里某次 Shell/Snippet 执行失败（非零退出码）时，在 
 | 空白区右键 | 在现有「在此打开终端」旁增加 **「在此向 AI 提问」**（引用当前目录，不含具体文件） |
 | 菜单「显示 AI」 | 与 ✨ 相同；「隐藏/关闭」走 Dock `closeKind(.ai)` |
 
-多窗口场景下，每个 Explorer 窗口的 AI 上下文 **默认绑定该窗口的 `path` + `selection`**，避免 A 窗口的文件引用误进 B 窗口的对话。  
+多窗口场景下：
+
+| 绑定项 | 作用域 | 说明 |
+|--------|--------|------|
+| `path` + `selection`（发送时 cwd / 引用） | **每窗口** | 避免 A 窗文件引用误进 B 窗对话 |
+| 当前会话、草稿、附件、流式 UI | **每窗口** | 各窗持有独立 `AIChatController`（或等价窗口态）；**禁止**全 App 单一 `activeSessionID` 镜像到所有 AI 面板 |
+| 会话历史持久化、CLI↔GUI | **进程共享** | 仍用同一 `AISessionStore`，历史列表可见全部会话 |
+| 供应商 / 模型 / 用量 / 模式类偏好 | **App 共享** | 设置与 UserDefaults |
+
+**新窗口默认**：新工作会话（或空态），不继承他窗正在查看的会话与草稿。用户可在本窗历史里主动打开旧会话。  
+**外部入口**：本窗右键 / 本窗 Output → 本窗 controller；CLI → 写共享 Store，展示时只切 **key window**（详见 [ai-multi-window-chat-plan.md](./ai-multi-window-chat-plan.md)）。  
 **显示在右还是底**：不由本入口决定，以该窗口当前 `WindowDockLayout` 为准（用户可随时搬家）。
 
 ### 7.19 预览与 AI 并排（不再单独做特殊布局）

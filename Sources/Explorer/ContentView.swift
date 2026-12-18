@@ -434,6 +434,8 @@ struct ContentView: View {
     @Environment(\.interfaceLanguageRevision) private var languageRevision
     @Environment(\.openWindow) private var openWindow
     @StateObject private var layout = ExplorerWindowLayoutState()
+    /// 本窗 AI 工作区（草稿 / 活跃会话 / 流式）；历史仍共享 `AISessionStore`。
+    @StateObject private var aiChat = AIChatController.makeWindowScoped()
     @StateObject private var gitStatusStore = GitStatusStore()
     @AppStorage("blankDoubleClickAction")
     private var blankDoubleClickActionRaw = BlankDoubleClickAction.navigateToParent.rawValue
@@ -811,6 +813,10 @@ struct ContentView: View {
             }
             .focusedValue(\.textFieldEditing, isAnyTextFieldEditing)
             .background(TextEditingKeyMonitor(isActive: isAnyTextFieldEditing))
+        }
+        .environmentObject(aiChat)
+        .onAppear {
+            ActiveWindowAICenter.shared.register(aiChat, for: layout)
         }
         .background(WindowKeyLayoutTracker(layout: layout).frame(width: 0, height: 0).accessibilityHidden(true))
         .background(
@@ -3346,7 +3352,7 @@ struct ContentView: View {
             },
             addToAIChat: { items in
                 _ = layout.focusOrCreatePanel(.ai, defaultRegion: .bottom)
-                AIChatController.shared.addAttachments(from: items)
+                aiChat.addAttachments(from: items)
             },
             aiCompare: { items in
                 AIBridge.compareItems(items)

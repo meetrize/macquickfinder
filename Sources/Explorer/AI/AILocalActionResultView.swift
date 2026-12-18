@@ -8,7 +8,7 @@ struct AILocalActionResultView: View {
     var selectedPaths: [String] = []
     var showsContinueButton: Bool = true
 
-    @ObservedObject private var chat = AIChatController.shared
+    @EnvironmentObject private var chat: AIChatController
 
     private var parsed: AILocalActionResultParser.Parsed {
         AILocalActionResultParser.parse(

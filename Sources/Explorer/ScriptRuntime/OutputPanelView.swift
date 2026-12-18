@@ -900,7 +900,9 @@ struct OutputPanelView: View {
             stderr: stderrTail,
             stdout: stdoutTail
         )
-        AIChatController.shared.sendExternalPrompt(prompt)
+        ActiveWindowAICenter.shared
+            .resolveChat(preferredLayout: layout)
+            .sendExternalPrompt(prompt)
     }
 
     private func outputText(job: JobRecord) -> some View {

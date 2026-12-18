@@ -276,6 +276,8 @@
 "ai.skills.enable_auto" = "始终自动挂载";
 "ai.skills.enable_auto_help" = "将匹配模式设为自动，并在本次发送中挂载该技能。";
 "ai.skills.install_and_send" = "安装并发送";
+"ai.skills.install_status_installed" = "已安装";
+"ai.skills.install_status_not_installed" = "未安装";
 "ai.skills.match_intent" = "匹配技能";
 "ai.skills.match_intent_help" = "开启后，发送前按意图推荐/挂载技能；关闭则为普通对话，不匹配技能。";
 "ai.skills.matching" = "正在根据意图匹配技能…";

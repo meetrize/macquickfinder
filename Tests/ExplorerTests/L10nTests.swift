@@ -155,6 +155,8 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Skills.viewOnHub, "ai.skills.view_on_hub")
         XCTAssertNotEqual(L10n.AI.Skills.suggestTitle("Demo"), "ai.skills.suggest_title %@")
         XCTAssertNotEqual(L10n.AI.Skills.autoAttached("X"), "ai.skills.auto_attached %@")
+        XCTAssertNotEqual(L10n.AI.Skills.installStatusInstalled, "ai.skills.install_status_installed")
+        XCTAssertNotEqual(L10n.AI.Skills.installStatusNotInstalled, "ai.skills.install_status_not_installed")
         XCTAssertNotEqual(L10n.AI.Actions.allowWithoutApproval, "ai.actions.allow_without_approval")
         XCTAssertNotEqual(L10n.AI.Actions.allowWithoutApprovalHelp, "ai.actions.allow_without_approval_help")
         XCTAssertNotEqual(L10n.AI.Actions.opLabel(.write, done: false), "ai.actions.op.write")

@@ -276,6 +276,8 @@
 "ai.skills.enable_auto" = "Always auto-attach";
 "ai.skills.enable_auto_help" = "Switch match mode to Auto and attach this skill for this send.";
 "ai.skills.install_and_send" = "Install & Send";
+"ai.skills.install_status_installed" = "Installed";
+"ai.skills.install_status_not_installed" = "Not installed";
 "ai.skills.match_intent" = "Match skills";
 "ai.skills.match_intent_help" = "When on, MeoFind matches SkillHub skills by your intent before sending. When off, messages go as a normal chat.";
 "ai.skills.matching" = "Matching skills for your intent…";

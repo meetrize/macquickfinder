@@ -4,13 +4,34 @@ import Foundation
 import FileList
 
 /// AI 面板会话状态与发送编排。
+///
+/// - 面板 / 本窗入口：每 Explorer 窗口一份（`makeWindowScoped()`），经 `ActiveWindowAICenter` 注册。
+/// - `shared`：仅作无窗口时的兜底，以及设置页读写 UserDefaults 偏好；**禁止**再作为多窗 AI 面板的 UI 状态源。
 @MainActor
 final class AIChatController: ObservableObject {
     static let shared = AIChatController(
         sessions: AISessionStore.shared,
         providers: AIProviderStore.shared,
-        skills: SkillStore.shared
+        skills: SkillStore.shared,
+        bootstrap: .none
     )
+
+    /// 新 Explorer 窗口：空工作区（无活跃会话），首次发送 / 加附件时 `ensureSession` 建新会话。
+    static func makeWindowScoped() -> AIChatController {
+        AIChatController(
+            sessions: AISessionStore.shared,
+            providers: AIProviderStore.shared,
+            skills: SkillStore.shared,
+            bootstrap: .emptyWorkspace
+        )
+    }
+
+    enum Bootstrap {
+        /// 不选中任何会话（设置页 / 兜底）。
+        case none
+        /// 新窗口：独立空工作区，不继承他窗活跃会话。
+        case emptyWorkspace
+    }
 
     @Published private(set) var activeSessionID: UUID?
     @Published var draft: String = ""
@@ -33,15 +54,21 @@ final class AIChatController: ObservableObject {
         }
     }
     @Published private(set) var modeSuggestion: AIModeSuggestion?
+    private var suppressPreferenceBroadcast = false
+
     @Published var autoSwitchChatMode: Bool {
         didSet {
             UserDefaults.standard.set(autoSwitchChatMode, forKey: AppPreferences.AI.autoSwitchChatMode)
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
     /// 应用「应用建议」前是否需要确认；关闭后自动应用且跳过非破坏性确认。
     @Published var requireActionApproval: Bool {
         didSet {
             UserDefaults.standard.set(requireActionApproval, forKey: AppPreferences.AI.requireActionApproval)
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
     /// Skills 意图推荐条（suggest / auto 低置信回退）。
@@ -70,7 +97,8 @@ final class AIChatController: ObservableObject {
     init(
         sessions: AISessionStore,
         providers: AIProviderStore,
-        skills: SkillStore
+        skills: SkillStore,
+        bootstrap: Bootstrap = .none
     ) {
         self.sessions = sessions
         self.providers = providers
@@ -81,6 +109,7 @@ final class AIChatController: ObservableObject {
         } else {
             self.chatMode = .ask
         }
+        // 先写入属性，避免 didSet 在 init 完成前广播。
         self.autoSwitchChatMode = UserDefaults.standard.bool(forKey: AppPreferences.AI.autoSwitchChatMode)
         if UserDefaults.standard.object(forKey: AppPreferences.AI.requireActionApproval) == nil {
             self.requireActionApproval = true
@@ -89,8 +118,9 @@ final class AIChatController: ObservableObject {
                 forKey: AppPreferences.AI.requireActionApproval
             )
         }
-        if let first = sessions.sessions.first {
-            activeSessionID = first.id
+        switch bootstrap {
+        case .none, .emptyWorkspace:
+            activeSessionID = nil
         }
         // 冷启动：磁盘里的历史建议一律视为已放弃，禁止自动执行。
         abandonHistoricalActionAutoApply()
@@ -102,6 +132,34 @@ final class AIChatController: ObservableObject {
             Task { @MainActor in
                 self?.abandonAllPendingActionTasks()
             }
+        }
+        NotificationCenter.default.addObserver(
+            forName: .aiChatPreferencesDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.reloadPreferencesFromDefaults()
+            }
+        }
+    }
+
+    /// 设置页或其它实例改写 UserDefaults 后，同步本窗缓存的偏好，避免多窗各持一份旧值。
+    private func reloadPreferencesFromDefaults() {
+        let nextAuto = UserDefaults.standard.bool(forKey: AppPreferences.AI.autoSwitchChatMode)
+        let nextApproval: Bool = {
+            if UserDefaults.standard.object(forKey: AppPreferences.AI.requireActionApproval) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: AppPreferences.AI.requireActionApproval)
+        }()
+        suppressPreferenceBroadcast = true
+        defer { suppressPreferenceBroadcast = false }
+        if autoSwitchChatMode != nextAuto {
+            autoSwitchChatMode = nextAuto
+        }
+        if requireActionApproval != nextApproval {
+            requireActionApproval = nextApproval
         }
     }
 
