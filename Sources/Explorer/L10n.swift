@@ -861,6 +861,9 @@ enum L10n {
             static var expand: String {
                 ModuleLocalization.localized("ai.panel.expand", bundle: .module)
             }
+            static var openSettings: String {
+                ModuleLocalization.localized("ai.panel.open_settings", bundle: .module)
+            }
         }
 
         enum Chat {
@@ -1467,6 +1470,9 @@ enum L10n {
             }
             static var matchIntentHelp: String {
                 ModuleLocalization.localized("ai.skills.match_intent_help", bundle: .module)
+            }
+            static var chipNoDescription: String {
+                ModuleLocalization.localized("ai.skills.chip_no_description", bundle: .module)
             }
         }
 

@@ -244,6 +244,7 @@ final class SkillIntentMatcherTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Skills.multipleFound, "ai.skills.multiple_found")
         XCTAssertNotEqual(L10n.AI.Skills.matchIntent, "ai.skills.match_intent")
         XCTAssertNotEqual(L10n.AI.Skills.matchIntentHelp, "ai.skills.match_intent_help")
+        XCTAssertNotEqual(L10n.AI.Skills.chipNoDescription, "ai.skills.chip_no_description")
         XCTAssertNotEqual(L10n.Settings.AI.skillsSection, "settings.ai.skills_section")
         XCTAssertNotEqual(L10n.Settings.AI.skillMatchSuggest, "settings.ai.skill_match_suggest")
         XCTAssertNotEqual(L10n.AI.Skills.suggestTitle("X"), "ai.skills.suggest_title %@")

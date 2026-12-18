@@ -25,6 +25,12 @@ struct AIPanelView: View {
     @State private var scrollBottomTrigger: UInt = 0
     /// 技能推荐多候选时，用户当前选中的 skill id。
     @State private var selectedSkillPickID: String?
+    /// 对话框已挂载技能 chip：悬停简介浮动层。
+    @State private var hoveredAttachedSkillID: String?
+    @State private var dismissAttachedSkillHoverTask: Task<Void, Never>?
+    /// 对话框已挂技能 chip 悬停简介。
+    @State private var hoveredPendingSkillID: String?
+    @State private var pendingSkillHoverDismissTask: Task<Void, Never>?
 
     /// 右侧堆叠：顶栏与 Preview/Snippets 同高，会话按钮并入标题栏。
     private var isStackChrome: Bool { chromeDensity == .full }
@@ -197,6 +203,9 @@ struct AIPanelView: View {
                 ) {
                     chat.deleteActiveSession()
                 }
+                stackChromeIconButton(systemName: "gearshape", help: L10n.AI.Panel.openSettings) {
+                    openAISettings()
+                }
             } else {
                 Spacer(minLength: 0)
             }
@@ -234,7 +243,7 @@ struct AIPanelView: View {
         .help(help)
     }
 
-    /// 标签/底栏嵌入：矮顶栏（仅标题与关闭）。
+    /// 标签/底栏嵌入：矮顶栏（标题、设置、关闭）。
     private var embeddedTopBar: some View {
         HStack(spacing: 8) {
             if chromeDensity.showsKindTitle {
@@ -244,6 +253,18 @@ struct AIPanelView: View {
                     .labelStyle(.titleAndIcon)
             }
             Spacer(minLength: 0)
+            Button {
+                openAISettings()
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(
+                        width: OutputPanelMetrics.titleBarIconWidth,
+                        height: OutputPanelMetrics.titleBarHeight
+                    )
+            }
+            .buttonStyle(.plain)
+            .help(L10n.AI.Panel.openSettings)
             if chromeDensity.showsCollapseAndClose {
                 Button {
                     showAI = false
@@ -294,6 +315,14 @@ struct AIPanelView: View {
             .buttonStyle(.borderless)
             .disabled(chat.activeSessionID == nil || chat.isStreaming)
             .help(L10n.AI.Chat.deleteSession)
+
+            Button {
+                openAISettings()
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .buttonStyle(.borderless)
+            .help(L10n.AI.Panel.openSettings)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -856,31 +885,110 @@ struct AIPanelView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(chat.pendingSkillIDs, id: \.self) { id in
-                    let name = chat.skills.installed.first { $0.id == id }?.name
-                        ?? chat.skills.matchableRecords.first { $0.id == id }?.name
-                        ?? id
-                    HStack(spacing: 4) {
-                        Image(systemName: "puzzlepiece.extension")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text(L10n.AI.Skills.attached(name))
-                            .font(.system(size: 11))
-                            .lineLimit(1)
-                        Button {
-                            chat.removePendingSkill(id: id)
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
-                    )
+                    attachedSkillChip(id: id)
                 }
             }
+        }
+    }
+
+    private func attachedSkillManifest(id: String) -> SkillManifest? {
+        chat.skills.installed.first { $0.id == id }
+            ?? chat.skills.matchableRecords.first { $0.id == id }
+    }
+
+    @ViewBuilder
+    private func attachedSkillChip(id: String) -> some View {
+        let manifest = attachedSkillManifest(id: id)
+        let name = manifest?.name ?? id
+        HStack(spacing: 4) {
+            Image(systemName: "puzzlepiece.extension")
+                .font(.system(size: 10, weight: .semibold))
+            Text(L10n.AI.Skills.attached(name))
+                .font(.system(size: 11))
+                .lineLimit(1)
+            Button {
+                chat.removePendingSkill(id: id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color.accentColor.opacity(0.12))
+        )
+        .onHover { hovering in
+            updateAttachedSkillHover(id: id, hovering: hovering)
+        }
+        .popover(
+            isPresented: Binding(
+                get: { hoveredAttachedSkillID == id },
+                set: { presented in
+                    if !presented, hoveredAttachedSkillID == id {
+                        hoveredAttachedSkillID = nil
+                    }
+                }
+            ),
+            arrowEdge: .top
+        ) {
+            attachedSkillInfoPopover(manifest: manifest, fallbackID: id)
+        }
+    }
+
+    private func updateAttachedSkillHover(id: String, hovering: Bool) {
+        dismissAttachedSkillHoverTask?.cancel()
+        dismissAttachedSkillHoverTask = nil
+        if hovering {
+            hoveredAttachedSkillID = id
+            return
+        }
+        // 短暂延迟，便于鼠标移到浮动层内点链接。
+        dismissAttachedSkillHoverTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            guard !Task.isCancelled else { return }
+            if hoveredAttachedSkillID == id {
+                hoveredAttachedSkillID = nil
+            }
+        }
+    }
+
+    private func attachedSkillInfoPopover(manifest: SkillManifest?, fallbackID: String) -> some View {
+        let title = manifest?.name ?? fallbackID
+        let description = manifest?.description.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let pageURL = manifest?.hubPageURL
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(2)
+            if description.isEmpty {
+                Text(L10n.AI.Skills.chipNoDescription)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(description)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 280, alignment: .leading)
+            }
+            if let pageURL {
+                Button {
+                    NSWorkspace.shared.open(pageURL)
+                } label: {
+                    Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(.link)
+                .help(pageURL.absoluteString)
+            }
+        }
+        .padding(12)
+        .frame(minWidth: 200, maxWidth: 300, alignment: .leading)
+        .onHover { hovering in
+            updateAttachedSkillHover(id: manifest?.id ?? fallbackID, hovering: hovering)
         }
     }
 

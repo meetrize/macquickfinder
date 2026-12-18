@@ -62,6 +62,9 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openGeneralSettingsRequested)) { _ in
             selectedTab = .general
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openAISettingsRequested)) { _ in
+            selectedTab = .ai
+        }
     }
 }
 

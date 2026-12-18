@@ -328,20 +328,30 @@ final class SkillStore: ObservableObject {
         try? data.write(to: catalogURL, options: .atomic)
     }
 
-    /// 已安装但 manifest 空描述/空触发词时，从 SKILL.md（及 catalog）回填。
+    /// 已安装但 manifest 空描述/空触发词/缺 SkillHub 链接时，从 SKILL.md（及 catalog）回填。
     private func enrichInstalledFromSkillMarkdownIfNeeded() {
         var changed = false
         for skill in installed {
-            let needs =
+            let catalogHit = catalog.first(where: {
+                $0.id == skill.id || $0.slug == skill.id || $0.hubSlug == skill.hubSlug
+                    || ($0.hubSlug != nil && $0.hubSlug == skill.slug)
+            })
+            let needsBodyEnrich =
                 skill.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 || skill.triggers.isEmpty
                 || skill.tags.isEmpty
                 || skill.name == skill.id
-            guard needs, let body = readSkillBody(id: skill.id) else { continue }
-            var enriched = SkillFrontmatter.enrich(skill, markdown: body)
-            if let catalogHit = catalog.first(where: {
-                $0.id == skill.id || $0.slug == skill.id || $0.hubSlug == skill.hubSlug
-            }) {
+            let needsHubLink =
+                skill.hubPageURL == nil
+                && skill.installState != .builtin
+                && catalogHit?.hubPageURL != nil
+            guard needsBodyEnrich || needsHubLink else { continue }
+
+            var enriched = skill
+            if needsBodyEnrich, let body = readSkillBody(id: skill.id) {
+                enriched = SkillFrontmatter.enrich(skill, markdown: body)
+            }
+            if let catalogHit {
                 if enriched.description.isEmpty { enriched.description = catalogHit.description }
                 if enriched.tags.isEmpty { enriched.tags = catalogHit.tags }
                 if enriched.triggers.isEmpty {
@@ -351,6 +361,16 @@ final class SkillStore: ObservableObject {
                 }
                 if enriched.name == enriched.id, !catalogHit.name.isEmpty {
                     enriched.name = catalogHit.name
+                }
+                if enriched.homepage == nil || enriched.homepage?.isEmpty == true {
+                    enriched.homepage = catalogHit.homepage
+                }
+                if enriched.hubSlug == nil || enriched.hubSlug?.isEmpty == true {
+                    enriched.hubSlug = catalogHit.hubSlug ?? catalogHit.slug
+                }
+                if !enriched.source.localizedCaseInsensitiveContains("skillhub"),
+                   catalogHit.source.localizedCaseInsensitiveContains("skillhub") {
+                    enriched.source = catalogHit.source
                 }
             }
             guard enriched != skill else { continue }

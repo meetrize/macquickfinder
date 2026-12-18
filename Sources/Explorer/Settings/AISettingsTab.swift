@@ -498,6 +498,16 @@ struct AISettingsTab: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
+                        if let pageURL = skill.hubPageURL {
+                            Button {
+                                NSWorkspace.shared.open(pageURL)
+                            } label: {
+                                Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.link)
+                            .help(pageURL.absoluteString)
+                        }
                         HStack {
                             Toggle(
                                 L10n.Settings.AI.skillBlacklist,

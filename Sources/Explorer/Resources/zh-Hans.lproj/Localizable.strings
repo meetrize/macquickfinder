@@ -256,6 +256,7 @@
 "ai.organize.prompt %@" = "请为该目录给出只读整理方案，并用 meofind-actions 给出 mkdir/move/rename 建议（用户确认后再执行）。\n目录：%@";
 "ai.panel.collapse" = "折叠";
 "ai.panel.expand" = "展开";
+"ai.panel.open_settings" = "AI 设置";
 "ai.panel.placeholder_subtitle" = "在「设置 → AI」配置模型后，在下方输入即可对话。";
 "ai.panel.placeholder_title" = "AI 助手";
 "ai.preview.send_prompt %@" = "请解释下面选中的文本：\n\n%@";
@@ -269,6 +270,7 @@
 "ai.skills.attached %@" = "技能：%@";
 "ai.skills.auto_attached %@" = "已自动挂载：%@";
 "ai.skills.catalog_hint" = "SkillHub 目录中有相关技能（尚未安装）。";
+"ai.skills.chip_no_description" = "该技能暂无简介。";
 "ai.skills.choose_one" = "推荐多个技能，请选择一个";
 "ai.skills.enable_auto" = "始终自动挂载";
 "ai.skills.enable_auto_help" = "将匹配模式设为自动，并在本次发送中挂载该技能。";
