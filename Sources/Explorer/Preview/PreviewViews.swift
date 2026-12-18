@@ -121,10 +121,18 @@ struct FilePreviewView: View {
         }
         .onChange(of: directoryPath) { _ in
             lastNonEmptySelection = selection
+            // 换目录时退出 AI 网页遮罩，恢复文件预览。
+            dismissAIURLPreviewIfNeeded()
         }
         .onChange(of: selection) { newSelection in
             handleSelectionChange(to: newSelection)
         }
+    }
+
+    /// AI `open` 网页会盖在文件预览上；用户再点文件/换目录时必须收起，否则会一直只见网页。
+    private func dismissAIURLPreviewIfNeeded() {
+        guard aiURLPreview.isActive else { return }
+        aiURLPreview.dismiss()
     }
 
     /// 列表顺序下的首个真实选中项，保证多选扩展时预览主文件稳定。
@@ -144,6 +152,9 @@ struct FilePreviewView: View {
         }
         let previousSelection = lastNonEmptySelection
         lastNonEmptySelection = newSelection
+
+        // 用户点了文件：收起 AI 网页遮罩，让底下的文件预览重新可见。
+        dismissAIURLPreviewIfNeeded()
 
         // 未保存文本编辑：确认后再接受新选中（拒绝则写回列表选中）。
         guard PreviewSessionStore.shared.inlineSessionWithUnsavedTextEdits(

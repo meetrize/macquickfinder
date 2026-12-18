@@ -91,6 +91,7 @@ final class AIURLPreviewController: ObservableObject {
         }
     }
 
+    /// 关闭网页遮罩并恢复文件预览。用户点选文件、换目录，或点面板 X 时调用。
     func dismiss() {
         timeoutTask?.cancel()
         timeoutTask = nil
