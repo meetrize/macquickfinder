@@ -518,16 +518,30 @@ struct AISettingsTab: View {
                     set: { chat.taskAcceptanceEnabled = $0 }
                 )
             )
-            Stepper(
-                value: Binding(
-                    get: { chat.taskAcceptanceMaxRounds },
-                    set: { chat.taskAcceptanceMaxRounds = $0 }
-                ),
-                in: 1...20
-            ) {
-                Text("\(L10n.Settings.AI.taskAcceptanceMaxRounds): \(chat.taskAcceptanceMaxRounds)")
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(L10n.Settings.AI.taskAcceptanceMaxRounds)
+                    Spacer(minLength: 8)
+                    Text("\(chat.taskAcceptanceMaxRounds)")
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(
+                            "\(L10n.Settings.AI.taskAcceptanceMaxRounds): \(chat.taskAcceptanceMaxRounds)"
+                        )
+                }
+                Slider(
+                    value: Binding(
+                        get: { Double(chat.taskAcceptanceMaxRounds) },
+                        set: { chat.taskAcceptanceMaxRounds = Int($0.rounded()) }
+                    ),
+                    in: 1...Double(AIChatController.maxConfigurableVerifyRounds),
+                    step: 1
+                )
+                Text(L10n.Settings.AI.taskAcceptanceMaxRoundsFooter)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .disabled(!chat.taskAcceptanceEnabled)
 
             Toggle(
                 L10n.Settings.AI.taskAcceptanceVisionEnabled,

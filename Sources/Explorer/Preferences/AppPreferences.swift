@@ -183,7 +183,7 @@ enum AppPreferences {
         static let requireFileOpApproval = "ai.requireFileOpApproval"
         /// 是否启用任务验收闭环（默认 true；未写入时视为 true）。
         static let taskAcceptanceEnabled = "ai.taskAcceptanceEnabled"
-        /// 任务验收自动续跑轮次上限（默认与 preview verify 对齐为 8）。
+        /// 本机结果自动续跑轮次上限（设置页滑条，默认 8，范围 1…40）。
         static let taskAcceptanceMaxRounds = "ai.taskAcceptanceMaxRounds"
         /// TAP 证据模糊时是否用预览截图 + Vision 模型辅助 Judge（默认 false）。
         static let taskAcceptanceVisionEnabled = "ai.taskAcceptanceVisionEnabled"

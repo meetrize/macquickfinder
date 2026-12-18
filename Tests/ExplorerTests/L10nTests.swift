@@ -187,6 +187,11 @@ final class ExplorerL10nTests: XCTestCase {
             L10n.Settings.AI.taskAcceptanceVisionEnabledFooter,
             "settings.ai.task_acceptance_vision_enabled_footer"
         )
+        XCTAssertNotEqual(
+            L10n.Settings.AI.taskAcceptanceMaxRoundsFooter,
+            "settings.ai.task_acceptance_max_rounds_footer"
+        )
+        XCTAssertNotEqual(L10n.AI.Acceptance.dismissProgress, "ai.acceptance.dismiss_progress")
         XCTAssertNotEqual(L10n.AI.Acceptance.progressTitle, "ai.acceptance.progress_title")
         XCTAssertNotEqual(L10n.AI.Acceptance.kindHTMLDataViz, "ai.acceptance.kind.html_data_viz")
         XCTAssertNotEqual(L10n.Settings.AI.localActionsSection, "settings.ai.local_actions_section")
@@ -280,9 +285,17 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Chat.metaCWD("Demo"), "ai.chat.meta_cwd %@")
         XCTAssertNotEqual(L10n.AI.Chat.metaMode("Ask"), "ai.chat.meta_mode %@")
         XCTAssertNotEqual(L10n.AI.Chat.metaSelected("a.py"), "ai.chat.meta_selected %@")
-        XCTAssertNotEqual(
-            L10n.AI.Chat.workspaceContext(cwd: "/tmp", selectedSummary: "a.py"),
-            "ai.chat.workspace_context %@ %@"
+        let workspace = L10n.AI.Chat.workspaceContext(cwd: "/tmp", selectedSummary: "a.py")
+        XCTAssertNotEqual(workspace, "ai.chat.workspace_context %@ %@")
+        // HTML 交付必须 write+open，禁止只贴聊天源码（TAP 入口）。
+        XCTAssertTrue(
+            workspace.contains("HARD RULE") || workspace.contains("硬性规则"),
+            "workspace_context should require write+open for HTML deliverables"
+        )
+        XCTAssertTrue(
+            workspace.localizedCaseInsensitiveContains("write")
+                && workspace.localizedCaseInsensitiveContains("open"),
+            "workspace_context should mention write and open"
         )
         XCTAssertNotEqual(L10n.AI.Chat.workspaceNoSelection, "ai.chat.workspace_no_selection")
         XCTAssertNotEqual(L10n.AI.Actions.overwriteTitle, "ai.actions.overwrite_title")

@@ -432,6 +432,9 @@ enum L10n {
             static var taskAcceptanceMaxRounds: String {
                 ModuleLocalization.localized("settings.ai.task_acceptance_max_rounds", bundle: .module)
             }
+            static var taskAcceptanceMaxRoundsFooter: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_max_rounds_footer", bundle: .module)
+            }
             static var taskAcceptanceVisionEnabled: String {
                 ModuleLocalization.localized("settings.ai.task_acceptance_vision_enabled", bundle: .module)
             }
@@ -1471,6 +1474,9 @@ enum L10n {
         enum Acceptance {
             static var progressTitle: String {
                 ModuleLocalization.localized("ai.acceptance.progress_title", bundle: .module)
+            }
+            static var dismissProgress: String {
+                ModuleLocalization.localized("ai.acceptance.dismiss_progress", bundle: .module)
             }
             static var defaultGoal: String {
                 ModuleLocalization.localized("ai.acceptance.default_goal", bundle: .module)

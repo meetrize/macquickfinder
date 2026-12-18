@@ -21,6 +21,16 @@ struct AITaskAcceptanceProgressView: View {
                     Text(L10n.AI.Acceptance.roundLabel(plan.round, plan.maxRounds))
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
+                    Button {
+                        chat.clearAcceptancePlan()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.AI.Acceptance.dismissProgress)
+                    .accessibilityLabel(L10n.AI.Acceptance.dismissProgress)
                 }
 
                 Text(plan.goal)

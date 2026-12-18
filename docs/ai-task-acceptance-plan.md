@@ -47,6 +47,7 @@ P5  TAP-D… Vision（阶段 D，已完成）
 - [x] `ask_ai_advance_prompt`：HTML/图表必须再 `open` 采证，禁止仅凭 write 收工  
 - [x] `ask_ai_synthesize_prompt`：页文错误时禁止宣称完成  
 - [x] `workspace_context`：补充 open 页文验收约定  
+- [x]（续）硬性规则：用户要单文件 HTML/查看器时必须 `write`+`open`，禁止只在聊天贴源码交付  
 
 ### TAP-A04 测试
 

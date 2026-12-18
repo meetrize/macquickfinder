@@ -89,10 +89,10 @@ final class AIChatController: ObservableObject {
             ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
-    /// TAP 自动续跑轮次上限（与 preview verify 预算可分开配置）。
+    /// 本机结果自动续跑轮次上限（设置页滑条；默认 8，范围 1…40）。
     @Published var taskAcceptanceMaxRounds: Int {
         didSet {
-            let clamped = min(20, max(1, taskAcceptanceMaxRounds))
+            let clamped = min(Self.maxConfigurableVerifyRounds, max(1, taskAcceptanceMaxRounds))
             if clamped != taskAcceptanceMaxRounds {
                 taskAcceptanceMaxRounds = clamped
                 return
@@ -372,9 +372,10 @@ final class AIChatController: ObservableObject {
         return (hasText || !pendingAttachments.isEmpty) && !isStreaming
     }
 
-    /// 本机结果自动追问上限默认值（失败修复 + 成功解读 + 变更后续步共用）。
-    /// 网站等工作流常分多批 write，需高于 3。开启 TAP 时优先用 `taskAcceptanceMaxRounds`。
+    /// 本机结果自动追问默认值（失败修复 + 成功解读 + 变更后续步共用）。
     static let maxPreviewVerifyAutoRounds = 8
+    /// 设置页滑条上限。
+    static let maxConfigurableVerifyRounds = 40
 
     /// 当前会话已自动追问次数（达上限后停在手动按钮）。
     @Published private(set) var previewVerifyAutoRound: Int = 0
@@ -390,9 +391,9 @@ final class AIChatController: ObservableObject {
         case advance
     }
 
-    /// 自动续跑额度：TAP 开启时用设置中的验收轮次。
+    /// 自动续跑额度：始终跟设置页滑条（`taskAcceptanceMaxRounds`）。
     var effectivePreviewVerifyMaxRounds: Int {
-        taskAcceptanceEnabled ? taskAcceptanceMaxRounds : Self.maxPreviewVerifyAutoRounds
+        taskAcceptanceMaxRounds
     }
 
     /// 自动续跑仍在额度内（可能正在排队/流式中）——此时不应再露手动「继续」。
@@ -1093,7 +1094,9 @@ final class AIChatController: ObservableObject {
         wireText: String? = nil
     ) {
         if !preserveVerifyRound {
+            // 用户发起新一轮对话：重置自动续跑额度，并收起上一任务的验收面板。
             resetPreviewVerifyAutoRounds()
+            clearAcceptancePlan()
         }
         // wireText：本机合成/修复跟进等系统回流，不写入输入框，也不走 slash 展开。
         let isWireSend = wireText != nil
