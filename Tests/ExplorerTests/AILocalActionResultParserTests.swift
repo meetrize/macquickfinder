@@ -221,6 +221,21 @@ final class AILocalActionResultParserTests: XCTestCase {
         XCTAssertTrue(parsed.needsObservationSynthesis)
     }
 
+    func testOpenedInPreviewIsSuccess() {
+        let sample = """
+        [MeoFind open]
+        url: /tmp/chart.html
+        status: opened_in_preview
+        /tmp/chart.html
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertEqual(parsed.blocks.count, 1)
+        XCTAssertEqual(parsed.blocks[0].kind, .open)
+        XCTAssertEqual(parsed.blocks[0].outcome, .ok)
+        XCTAssertEqual(parsed.blocks[0].openStatus, "opened_in_preview")
+        XCTAssertFalse(parsed.needsAIIntervention)
+    }
+
     @MainActor
     func testClipPageTextTruncates() {
         let long = String(repeating: "a", count: AIURLPreviewController.pageTextMaxChars + 50)

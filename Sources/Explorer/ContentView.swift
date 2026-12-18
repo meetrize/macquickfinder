@@ -76,6 +76,13 @@ extension ContentView {
         }
     }
 
+    /// AI `open` 本地可预览文件：本窗选中并打开/聚焦预览面板（不关 AI Dock）。
+    private func applyAIActionOpenInPreview(path filePath: String) {
+        applyAIActionSelect(paths: [filePath])
+        activePaneChrome.showPreview = true
+        _ = layout.focusOrCreatePanel(.preview, defaultRegion: .trailing)
+    }
+
     func applyExternalNavigationTarget(_ target: ExternalNavigationTarget) {
         pendingExternalSelectionPath = target.selectionPath.map {
             ExternalSelectionPathMatcher.standardizedPath($0)
@@ -1315,6 +1322,11 @@ struct ContentView: View {
             let paths = AIActionNavigationBridge.paths(from: notification)
                 .map { ExternalSelectionPathMatcher.standardizedPath($0) }
             applyAIActionSelect(paths: paths)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .aiActionOpenInPreview)) { notification in
+            guard shouldHandleAIActionNavigation else { return }
+            guard let raw = AIActionNavigationBridge.path(from: notification) else { return }
+            applyAIActionOpenInPreview(path: ExternalSelectionPathMatcher.standardizedPath(raw))
         }
         .onChange(of: contentSearchSession.filter) { filter in
             persistContentSearchFilter(filter)

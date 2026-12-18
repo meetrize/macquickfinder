@@ -374,7 +374,7 @@ enum AILocalActionResultParser {
         var outcome: BlockOutcome
         var attention: String?
         switch openStatus?.lowercased() {
-        case "loaded", "opened_externally", "ok":
+        case "loaded", "opened_externally", "opened_in_preview", "ok":
             outcome = .ok
         case "failed", "timedout", "timed_out":
             outcome = .failed
@@ -427,7 +427,7 @@ enum AILocalActionResultParser {
 
     private static func outcomeFromStatus(_ status: String?) -> BlockOutcome {
         switch status {
-        case "ok", "loaded", "opened_externally": return .ok
+        case "ok", "loaded", "opened_externally", "opened_in_preview": return .ok
         case "failed": return .failed
         case "skipped": return .skipped
         default: return status == nil ? .unknown : .ok

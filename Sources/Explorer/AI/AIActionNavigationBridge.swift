@@ -6,9 +6,11 @@ extension Notification.Name {
     static let aiActionNavigate = Notification.Name("explorer.aiActionNavigate")
     /// userInfo: `paths` ([String]) — 在主窗口选中路径集合。
     static let aiActionSelect = Notification.Name("explorer.aiActionSelect")
+    /// userInfo: `path` (String) — 在当前窗选中文件并打开预览面板。
+    static let aiActionOpenInPreview = Notification.Name("explorer.aiActionOpenInPreview")
 }
 
-/// AI 本机 navigate / select / reveal 与 Explorer 窗口的桥接。
+/// AI 本机 navigate / select / reveal / open-in-preview 与 Explorer 窗口的桥接。
 @MainActor
 enum AIActionNavigationBridge {
     private static let pathKey = "path"
@@ -35,6 +37,22 @@ enum AIActionNavigationBridge {
             name: .aiActionSelect,
             object: nil,
             userInfo: [pathsKey: cleaned]
+        )
+    }
+
+    /// 本窗选中文件并打开/聚焦预览面板（不经 NSWorkspace，避免 MeoFind 自开自跳）。
+    static func requestOpenInPreview(path: String) throws {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw BridgeError.invalidPaths }
+        let standardized = (trimmed as NSString).standardizingPath
+        guard FileManager.default.fileExists(atPath: standardized) else {
+            throw BridgeError.invalidPaths
+        }
+        guard hasExplorerWindow else { throw BridgeError.noExplorerWindow }
+        NotificationCenter.default.post(
+            name: .aiActionOpenInPreview,
+            object: nil,
+            userInfo: [pathKey: standardized]
         )
     }
 

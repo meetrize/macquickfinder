@@ -633,12 +633,52 @@ enum AIActionApplier {
             }
         }
 
-        guard NSWorkspace.shared.open(url) else { throw ApplyError.openFailed }
-        return openSummary(
-            requested: url.absoluteString,
-            status: "opened_externally",
-            detail: url.path
-        )
+        // 本地路径：可预览 → 本窗预览；目录 → navigate；其余才走系统打开。
+        let fileURL = url.isFileURL ? url : URL(fileURLWithPath: url.path)
+        switch localOpenRoute(for: fileURL) {
+        case .navigateDirectory(let path):
+            try AIActionNavigationBridge.requestNavigate(path: path)
+            return openSummary(
+                requested: path,
+                status: "ok",
+                detail: "navigated: \(path)"
+            )
+        case .openInPreview(let path):
+            try AIActionNavigationBridge.requestOpenInPreview(path: path)
+            return openSummary(
+                requested: path,
+                status: "opened_in_preview",
+                detail: path
+            )
+        case .openExternally(let target):
+            guard NSWorkspace.shared.open(target) else { throw ApplyError.openFailed }
+            return openSummary(
+                requested: target.absoluteString,
+                status: "opened_externally",
+                detail: target.path
+            )
+        }
+    }
+
+    /// 本地 `open` 路由（供单测断言：可预览文件不走必然回跳的系统打开）。
+    enum LocalOpenRoute: Equatable {
+        case navigateDirectory(String)
+        case openInPreview(String)
+        case openExternally(URL)
+    }
+
+    static func localOpenRoute(for url: URL) -> LocalOpenRoute {
+        let fileURL = url.isFileURL ? url : URL(fileURLWithPath: url.path)
+        let path = (fileURL.path as NSString).standardizingPath
+        var isDirectory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+        if exists, isDirectory.boolValue {
+            return .navigateDirectory(path)
+        }
+        if exists, ExternalPreviewFileClassifier.isExternalPreviewCandidate(fileURL) {
+            return .openInPreview(path)
+        }
+        return .openExternally(fileURL)
     }
 
     private static func resolveOpenURL(_ raw: String, cwd: String) throws -> URL {

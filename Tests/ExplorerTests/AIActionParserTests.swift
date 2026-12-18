@@ -305,3 +305,48 @@ struct AIExplainFailureTests {
         #expect(text.contains("error: boom"))
     }
 }
+
+struct AILocalOpenRouteTests {
+    @MainActor
+    @Test func previewableHTMLOpensInPreviewNotExternally() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory
+            .appendingPathComponent("meofind-ai-open-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        let html = dir.appendingPathComponent("chart.html")
+        try "<html><body>ok</body></html>\n".write(to: html, atomically: true, encoding: .utf8)
+
+        let route = AIActionApplier.localOpenRoute(for: html)
+        guard case .openInPreview(let path) = route else {
+            return #expect(Bool(false), "expected openInPreview, got \(route)")
+        }
+        #expect(path == (html.path as NSString).standardizingPath)
+    }
+
+    @MainActor
+    @Test func directoryUsesNavigate() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory
+            .appendingPathComponent("meofind-ai-open-dir-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+
+        let route = AIActionApplier.localOpenRoute(for: dir)
+        guard case .navigateDirectory(let path) = route else {
+            return #expect(Bool(false), "expected navigateDirectory, got \(route)")
+        }
+        #expect(path == (dir.path as NSString).standardizingPath)
+    }
+
+    @MainActor
+    @Test func openInPreviewNotificationCarriesPath() {
+        let note = Notification(
+            name: .aiActionOpenInPreview,
+            object: nil,
+            userInfo: ["path": "/tmp/chart.html"]
+        )
+        #expect(AIActionNavigationBridge.path(from: note) == "/tmp/chart.html")
+    }
+}
