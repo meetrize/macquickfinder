@@ -227,6 +227,9 @@ final class AILocalActionResultParserTests: XCTestCase {
         url: /tmp/chart.html
         status: opened_in_preview
         /tmp/chart.html
+        --- page ---
+        常山北明 日线 K线
+        开盘 收盘 成交量
         """
         let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
         XCTAssertEqual(parsed.blocks.count, 1)
@@ -234,6 +237,39 @@ final class AILocalActionResultParserTests: XCTestCase {
         XCTAssertEqual(parsed.blocks[0].outcome, .ok)
         XCTAssertEqual(parsed.blocks[0].openStatus, "opened_in_preview")
         XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertTrue(parsed.needsObservationSynthesis)
+    }
+
+    func testOpenedInPreviewQuoteLoadFailedNeedsAttention() {
+        let sample = """
+        [MeoFind open]
+        url: /tmp/changshan_beiming_kline_6m.html
+        status: opened_in_preview
+        /tmp/changshan_beiming_kline_6m.html
+        --- page ---
+        常山北明 K线
+        行情加载失败，请检查网络后刷新
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertEqual(parsed.blocks[0].outcome, .needsAttention)
+        XCTAssertTrue(parsed.needsAIIntervention)
+        XCTAssertFalse(parsed.needsObservationSynthesis)
+        XCTAssertTrue(
+            parsed.blocks[0].attentionReason?.contains("行情加载失败") == true
+        )
+    }
+
+    func testOpenedInPreviewPageTextUnavailableNeedsAttention() {
+        let sample = """
+        [MeoFind open]
+        url: /tmp/chart.html
+        status: opened_in_preview
+        /tmp/chart.html
+        page_text: unavailable
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertEqual(parsed.blocks[0].outcome, .needsAttention)
+        XCTAssertTrue(parsed.needsAIIntervention)
     }
 
     @MainActor

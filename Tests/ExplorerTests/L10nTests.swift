@@ -179,6 +179,16 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Settings.AI.requireActionApprovalFooter, "settings.ai.require_action_approval_footer")
         XCTAssertNotEqual(L10n.Settings.AI.requireFileOpApproval, "settings.ai.require_file_op_approval")
         XCTAssertNotEqual(L10n.Settings.AI.requireFileOpApprovalFooter, "settings.ai.require_file_op_approval_footer")
+        XCTAssertNotEqual(L10n.Settings.AI.taskAcceptanceSection, "settings.ai.task_acceptance_section")
+        XCTAssertNotEqual(L10n.Settings.AI.taskAcceptanceEnabled, "settings.ai.task_acceptance_enabled")
+        XCTAssertNotEqual(L10n.Settings.AI.taskAcceptanceChecksHeader, "settings.ai.task_acceptance_checks_header")
+        XCTAssertNotEqual(L10n.Settings.AI.taskAcceptanceVisionEnabled, "settings.ai.task_acceptance_vision_enabled")
+        XCTAssertNotEqual(
+            L10n.Settings.AI.taskAcceptanceVisionEnabledFooter,
+            "settings.ai.task_acceptance_vision_enabled_footer"
+        )
+        XCTAssertNotEqual(L10n.AI.Acceptance.progressTitle, "ai.acceptance.progress_title")
+        XCTAssertNotEqual(L10n.AI.Acceptance.kindHTMLDataViz, "ai.acceptance.kind.html_data_viz")
         XCTAssertNotEqual(L10n.Settings.AI.localActionsSection, "settings.ai.local_actions_section")
         XCTAssertNotEqual(L10n.Settings.AI.localActionsFooter, "settings.ai.local_actions_footer")
         XCTAssertNotEqual(L10n.Settings.AI.localActionsDestructive, "settings.ai.local_actions_destructive")

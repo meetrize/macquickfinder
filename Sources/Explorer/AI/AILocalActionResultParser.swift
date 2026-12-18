@@ -80,6 +80,21 @@ enum AILocalActionResultParser {
         "Forbidden",
         "Internal Server Error",
         "Something went wrong",
+        // 行情 / 图表 HTML 假完成（open 成功但页内业务失败）
+        "行情加载失败",
+        "加载失败，请检查网络",
+        "请检查网络后刷新",
+        "数据加载失败",
+        "获取行情失败",
+        "接口请求失败",
+        "CORS",
+        "cors",
+        "net::ERR_",
+        "TypeError:",
+        "NetworkError",
+        "Load failed",
+        "page_load_failed:",
+        "page_text: unavailable",
     ]
 
     static func parse(

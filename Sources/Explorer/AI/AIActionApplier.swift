@@ -699,10 +699,22 @@ enum AIActionApplier {
             )
         case .openInPreview(let path):
             try AIActionNavigationBridge.requestOpenInPreview(path: path)
+            // 验收采证：仅 HTML 离屏抓可见正文（图表/看板假完成依赖此证据）。
+            var detail = path
+            let previewURL = URL(fileURLWithPath: path)
+            let ext = previewURL.pathExtension.lowercased()
+            if ["html", "htm", "xhtml"].contains(ext) {
+                let pageText = await AILocalHTMLPageProbe.captureVisibleText(fileURL: previewURL)
+                if pageText.isEmpty {
+                    detail += "\npage_text: unavailable"
+                } else {
+                    detail += "\n--- page ---\n\(pageText)"
+                }
+            }
             return openSummary(
                 requested: path,
                 status: "opened_in_preview",
-                detail: path
+                detail: detail
             )
         case .openExternally(let target):
             guard NSWorkspace.shared.open(target) else { throw ApplyError.openFailed }

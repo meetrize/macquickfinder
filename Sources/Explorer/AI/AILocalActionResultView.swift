@@ -61,7 +61,7 @@ struct AILocalActionResultView: View {
             } else if shouldShowAutoContinueProgress(for: result) {
                 Text(L10n.AI.Actions.localAutoRetryProgress(
                     chat.previewVerifyAutoRound,
-                    AIChatController.maxPreviewVerifyAutoRounds
+                    chat.effectivePreviewVerifyMaxRounds
                 ))
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
@@ -144,7 +144,7 @@ struct AILocalActionResultView: View {
             }
             if chat.didExhaustPreviewVerifyAutoRounds {
                 Text(L10n.AI.Actions.localAutoRetryExhausted(
-                    AIChatController.maxPreviewVerifyAutoRounds
+                    chat.effectivePreviewVerifyMaxRounds
                 ))
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)

@@ -160,6 +160,7 @@ struct AISettingsTab: View {
                     specializedDefaultsSection
                     chatModeSettingsSection
                     actionApprovalSection
+                    taskAcceptanceSection
                 }
                 .formStyle(.grouped)
                 .padding(.horizontal, 8)
@@ -503,6 +504,72 @@ struct AISettingsTab: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.Settings.AI.requireActionApprovalFooter)
                 Text(L10n.Settings.AI.requireFileOpApprovalFooter)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var taskAcceptanceSection: some View {
+        Section {
+            Toggle(
+                L10n.Settings.AI.taskAcceptanceEnabled,
+                isOn: Binding(
+                    get: { chat.taskAcceptanceEnabled },
+                    set: { chat.taskAcceptanceEnabled = $0 }
+                )
+            )
+            Stepper(
+                value: Binding(
+                    get: { chat.taskAcceptanceMaxRounds },
+                    set: { chat.taskAcceptanceMaxRounds = $0 }
+                ),
+                in: 1...20
+            ) {
+                Text("\(L10n.Settings.AI.taskAcceptanceMaxRounds): \(chat.taskAcceptanceMaxRounds)")
+            }
+            .disabled(!chat.taskAcceptanceEnabled)
+
+            Toggle(
+                L10n.Settings.AI.taskAcceptanceVisionEnabled,
+                isOn: Binding(
+                    get: { chat.taskAcceptanceVisionEnabled },
+                    set: { chat.taskAcceptanceVisionEnabled = $0 }
+                )
+            )
+            .disabled(!chat.taskAcceptanceEnabled)
+
+            Text(L10n.Settings.AI.taskAcceptanceTemplatesHeader)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+
+            ForEach(AITaskAcceptanceKind.allCases) { kind in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AITaskAcceptanceTemplates.kindTitle(kind))
+                        .font(.system(size: 12, weight: .medium))
+                    Text(AITaskAcceptanceTemplates.kindSummary(kind))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 2)
+            }
+
+            Text(L10n.Settings.AI.taskAcceptanceChecksHeader)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 6)
+
+            Text(AITaskAcceptanceChecks.registeredCheckIDs.joined(separator: " · "))
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } header: {
+            Text(L10n.Settings.AI.taskAcceptanceSection)
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Settings.AI.taskAcceptanceEnabledFooter)
+                Text(L10n.Settings.AI.taskAcceptanceVisionEnabledFooter)
             }
             .fixedSize(horizontal: false, vertical: true)
         }

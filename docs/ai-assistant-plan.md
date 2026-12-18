@@ -102,6 +102,7 @@
 | 高 | 通用文件管理 Actions 扩展 | §7.3 | ✅ [ai-meofind-actions-expand-plan.md](./ai-meofind-actions-expand-plan.md) MFA-01~12（copy/trash/tag/archive/navigate 等） |
 | 高 | 本机执行结果挂 AI 气泡（非「你」泡） | §7.3 续 | ✅ [ai-local-action-results-plan.md](./ai-local-action-results-plan.md) LAR-01~09 |
 | 高 | 本机成功结果自动解读（Observation→Synthesis） | §7.3 续 | ✅ [ai-local-action-synthesize-plan.md](./ai-local-action-synthesize-plan.md) LAS-01~08 |
+| 高 | 任务验收闭环（假完成门禁 / TAP） | §7.3 续 | ✅ 阶段 A/B/C/D：[ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md)（D=Vision 辅助，设置默认关） |
 | 高 | Slash Commands（`/summarize` 等） | §7.5 | ✅ `/summarize` `/rename` `/translate` `/find-duplicates` `/readme` |
 | 中 | Output 失败 →「让 AI 解释」→ `focusOrCreate(.ai)` | §7.13 | ✅ 失败横幅按钮 |
 | 中 | 预览区划词发送到 AI | §7.2 | ✅ 文本预览右键「发送选区到 AI」 |

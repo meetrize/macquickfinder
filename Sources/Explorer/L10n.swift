@@ -420,6 +420,30 @@ enum L10n {
             static var requireFileOpApprovalFooter: String {
                 ModuleLocalization.localized("settings.ai.require_file_op_approval_footer", bundle: .module)
             }
+            static var taskAcceptanceSection: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_section", bundle: .module)
+            }
+            static var taskAcceptanceEnabled: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_enabled", bundle: .module)
+            }
+            static var taskAcceptanceEnabledFooter: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_enabled_footer", bundle: .module)
+            }
+            static var taskAcceptanceMaxRounds: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_max_rounds", bundle: .module)
+            }
+            static var taskAcceptanceVisionEnabled: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_vision_enabled", bundle: .module)
+            }
+            static var taskAcceptanceVisionEnabledFooter: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_vision_enabled_footer", bundle: .module)
+            }
+            static var taskAcceptanceChecksHeader: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_checks_header", bundle: .module)
+            }
+            static var taskAcceptanceTemplatesHeader: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_templates_header", bundle: .module)
+            }
             static var localActionsSection: String {
                 ModuleLocalization.localized("settings.ai.local_actions_section", bundle: .module)
             }
@@ -1441,6 +1465,115 @@ enum L10n {
 
             static var tagFailed: String {
                 ModuleLocalization.localized("ai.actions.tag_failed", bundle: .module)
+            }
+        }
+
+        enum Acceptance {
+            static var progressTitle: String {
+                ModuleLocalization.localized("ai.acceptance.progress_title", bundle: .module)
+            }
+            static var defaultGoal: String {
+                ModuleLocalization.localized("ai.acceptance.default_goal", bundle: .module)
+            }
+            static var statusComplete: String {
+                ModuleLocalization.localized("ai.acceptance.status_complete", bundle: .module)
+            }
+            static var statusNeedsFix: String {
+                ModuleLocalization.localized("ai.acceptance.status_needs_fix", bundle: .module)
+            }
+            static var detailWeakDataSignal: String {
+                ModuleLocalization.localized("ai.acceptance.detail_weak_data_signal", bundle: .module)
+            }
+            static var detailVerifyOptional: String {
+                ModuleLocalization.localized("ai.acceptance.detail_verify_optional", bundle: .module)
+            }
+            static func roundLabel(_ current: Int, _ max: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.acceptance.round %lld %lld",
+                        bundle: .module
+                    ),
+                    Int64(current),
+                    Int64(max)
+                )
+            }
+            static var stepProduceHTML: String {
+                ModuleLocalization.localized("ai.acceptance.step.produce_html", bundle: .module)
+            }
+            static var stepOpenPreview: String {
+                ModuleLocalization.localized("ai.acceptance.step.open_preview", bundle: .module)
+            }
+            static var stepNoErrorUI: String {
+                ModuleLocalization.localized("ai.acceptance.step.no_error_ui", bundle: .module)
+            }
+            static var stepHasData: String {
+                ModuleLocalization.localized("ai.acceptance.step.has_data", bundle: .module)
+            }
+            static var stepAllowDone: String {
+                ModuleLocalization.localized("ai.acceptance.step.allow_done", bundle: .module)
+            }
+            static var stepRunProbe: String {
+                ModuleLocalization.localized("ai.acceptance.step.run_probe", bundle: .module)
+            }
+            static var stepFriendlyAnswer: String {
+                ModuleLocalization.localized("ai.acceptance.step.friendly_answer", bundle: .module)
+            }
+            static var stepOpenURL: String {
+                ModuleLocalization.localized("ai.acceptance.step.open_url", bundle: .module)
+            }
+            static var stepMutateOK: String {
+                ModuleLocalization.localized("ai.acceptance.step.mutate_ok", bundle: .module)
+            }
+            static var stepOptionalVerify: String {
+                ModuleLocalization.localized("ai.acceptance.step.optional_verify", bundle: .module)
+            }
+            static var stepProduceScript: String {
+                ModuleLocalization.localized("ai.acceptance.step.produce_script", bundle: .module)
+            }
+            static var stepRunScript: String {
+                ModuleLocalization.localized("ai.acceptance.step.run_script", bundle: .module)
+            }
+            static var stepRunActions: String {
+                ModuleLocalization.localized("ai.acceptance.step.run_actions", bundle: .module)
+            }
+            static var stepNeedEvidence: String {
+                ModuleLocalization.localized("ai.acceptance.step.need_evidence", bundle: .module)
+            }
+            static var kindHTMLDataViz: String {
+                ModuleLocalization.localized("ai.acceptance.kind.html_data_viz", bundle: .module)
+            }
+            static var kindLocalQuery: String {
+                ModuleLocalization.localized("ai.acceptance.kind.local_query", bundle: .module)
+            }
+            static var kindWebPreview: String {
+                ModuleLocalization.localized("ai.acceptance.kind.web_preview", bundle: .module)
+            }
+            static var kindFileMutate: String {
+                ModuleLocalization.localized("ai.acceptance.kind.file_mutate", bundle: .module)
+            }
+            static var kindScriptTool: String {
+                ModuleLocalization.localized("ai.acceptance.kind.script_tool", bundle: .module)
+            }
+            static var kindGeneric: String {
+                ModuleLocalization.localized("ai.acceptance.kind.generic", bundle: .module)
+            }
+            static var kindHTMLDataVizSummary: String {
+                ModuleLocalization.localized("ai.acceptance.kind.html_data_viz_summary", bundle: .module)
+            }
+            static var kindLocalQuerySummary: String {
+                ModuleLocalization.localized("ai.acceptance.kind.local_query_summary", bundle: .module)
+            }
+            static var kindWebPreviewSummary: String {
+                ModuleLocalization.localized("ai.acceptance.kind.web_preview_summary", bundle: .module)
+            }
+            static var kindFileMutateSummary: String {
+                ModuleLocalization.localized("ai.acceptance.kind.file_mutate_summary", bundle: .module)
+            }
+            static var kindScriptToolSummary: String {
+                ModuleLocalization.localized("ai.acceptance.kind.script_tool_summary", bundle: .module)
+            }
+            static var kindGenericSummary: String {
+                ModuleLocalization.localized("ai.acceptance.kind.generic_summary", bundle: .module)
             }
         }
 

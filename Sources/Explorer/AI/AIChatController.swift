@@ -81,6 +81,40 @@ final class AIChatController: ObservableObject {
             ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
+    /// 任务验收闭环（TAP）：采证失败则续跑，设置页可关。
+    @Published var taskAcceptanceEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(taskAcceptanceEnabled, forKey: AppPreferences.AI.taskAcceptanceEnabled)
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
+    /// TAP 自动续跑轮次上限（与 preview verify 预算可分开配置）。
+    @Published var taskAcceptanceMaxRounds: Int {
+        didSet {
+            let clamped = min(20, max(1, taskAcceptanceMaxRounds))
+            if clamped != taskAcceptanceMaxRounds {
+                taskAcceptanceMaxRounds = clamped
+                return
+            }
+            UserDefaults.standard.set(clamped, forKey: AppPreferences.AI.taskAcceptanceMaxRounds)
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
+    /// TAP 弱证据时附加 HTML 预览截图，走 Vision 槽模型 Judge（默认关）。
+    @Published var taskAcceptanceVisionEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(
+                taskAcceptanceVisionEnabled,
+                forKey: AppPreferences.AI.taskAcceptanceVisionEnabled
+            )
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
+    /// 当前会话可见的任务验收进度。
+    @Published private(set) var activeAcceptancePlan: AITaskAcceptancePlan?
 
     /// AI 面板内联文件确认（覆盖等）；替代应用级 NSAlert。
     struct InlineFileOpConfirmation: Equatable {
@@ -150,6 +184,18 @@ final class AIChatController: ObservableObject {
                 forKey: AppPreferences.AI.requireFileOpApproval
             )
         }
+        if UserDefaults.standard.object(forKey: AppPreferences.AI.taskAcceptanceEnabled) == nil {
+            self.taskAcceptanceEnabled = true
+        } else {
+            self.taskAcceptanceEnabled = UserDefaults.standard.bool(
+                forKey: AppPreferences.AI.taskAcceptanceEnabled
+            )
+        }
+        let storedRounds = UserDefaults.standard.integer(forKey: AppPreferences.AI.taskAcceptanceMaxRounds)
+        self.taskAcceptanceMaxRounds = storedRounds > 0 ? storedRounds : Self.maxPreviewVerifyAutoRounds
+        self.taskAcceptanceVisionEnabled = UserDefaults.standard.bool(
+            forKey: AppPreferences.AI.taskAcceptanceVisionEnabled
+        )
         switch bootstrap {
         case .none, .emptyWorkspace:
             activeSessionID = nil
@@ -191,6 +237,17 @@ final class AIChatController: ObservableObject {
             }
             return UserDefaults.standard.bool(forKey: AppPreferences.AI.requireFileOpApproval)
         }()
+        let nextAcceptanceEnabled: Bool = {
+            if UserDefaults.standard.object(forKey: AppPreferences.AI.taskAcceptanceEnabled) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: AppPreferences.AI.taskAcceptanceEnabled)
+        }()
+        let storedRounds = UserDefaults.standard.integer(forKey: AppPreferences.AI.taskAcceptanceMaxRounds)
+        let nextRounds = storedRounds > 0 ? storedRounds : Self.maxPreviewVerifyAutoRounds
+        let nextVision = UserDefaults.standard.bool(
+            forKey: AppPreferences.AI.taskAcceptanceVisionEnabled
+        )
         suppressPreferenceBroadcast = true
         defer { suppressPreferenceBroadcast = false }
         if autoSwitchChatMode != nextAuto {
@@ -202,6 +259,48 @@ final class AIChatController: ObservableObject {
         if requireFileOpApproval != nextFileOpApproval {
             requireFileOpApproval = nextFileOpApproval
         }
+        if taskAcceptanceEnabled != nextAcceptanceEnabled {
+            taskAcceptanceEnabled = nextAcceptanceEnabled
+        }
+        if taskAcceptanceMaxRounds != nextRounds {
+            taskAcceptanceMaxRounds = nextRounds
+        }
+        if taskAcceptanceVisionEnabled != nextVision {
+            taskAcceptanceVisionEnabled = nextVision
+        }
+    }
+
+    func clearAcceptancePlan() {
+        activeAcceptancePlan = nil
+    }
+
+    /// 用本机结果刷新 / 创建 TAP，并可能改写续跑策略。
+    @discardableResult
+    func updateAcceptancePlan(
+        from parsed: AILocalActionResultParser.Parsed,
+        relatedAssistantMessageID: UUID?,
+        goalHint: String? = nil
+    ) -> AITaskAcceptancePlan? {
+        guard taskAcceptanceEnabled else { return activeAcceptancePlan }
+        var plan = activeAcceptancePlan
+        if plan == nil, let kind = AITaskAcceptanceEvaluator.inferKind(from: parsed) {
+            let trimmedGoal = goalHint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let goal = trimmedGoal.isEmpty ? L10n.AI.Acceptance.defaultGoal : trimmedGoal
+            plan = AITaskAcceptanceTemplates.makePlan(
+                kind: kind,
+                goal: goal,
+                maxRounds: taskAcceptanceMaxRounds,
+                relatedAssistantMessageID: relatedAssistantMessageID
+            )
+        }
+        guard var current = plan else { return nil }
+        if let relatedAssistantMessageID {
+            current.relatedAssistantMessageID = relatedAssistantMessageID
+        }
+        current.maxRounds = taskAcceptanceMaxRounds
+        AITaskAcceptanceEvaluator.apply(parsed: parsed, to: &current)
+        activeAcceptancePlan = current
+        return current
     }
 
     /// 写入覆盖等：在 AI 对话内询问；返回是否继续。
@@ -273,8 +372,8 @@ final class AIChatController: ObservableObject {
         return (hasText || !pendingAttachments.isEmpty) && !isStreaming
     }
 
-    /// 本机结果自动追问上限（失败修复 + 成功解读 + 变更后续步共用）。
-    /// 网站等工作流常分多批 write，需高于 3。
+    /// 本机结果自动追问上限默认值（失败修复 + 成功解读 + 变更后续步共用）。
+    /// 网站等工作流常分多批 write，需高于 3。开启 TAP 时优先用 `taskAcceptanceMaxRounds`。
     static let maxPreviewVerifyAutoRounds = 8
 
     /// 当前会话已自动追问次数（达上限后停在手动按钮）。
@@ -289,6 +388,11 @@ final class AIChatController: ObservableObject {
         case repair
         case synthesize
         case advance
+    }
+
+    /// 自动续跑额度：TAP 开启时用设置中的验收轮次。
+    var effectivePreviewVerifyMaxRounds: Int {
+        taskAcceptanceEnabled ? taskAcceptanceMaxRounds : Self.maxPreviewVerifyAutoRounds
     }
 
     /// 自动续跑仍在额度内（可能正在排队/流式中）——此时不应再露手动「继续」。
@@ -327,40 +431,181 @@ final class AIChatController: ObservableObject {
             content: wrapped,
             messageStatus: status
         )
-        // write/mkdir 与 shell 同批时优先 advance：网站等工作流尚未结束，勿走「只给最终答案」的 synthesize。
-        let hasMutateOK = parsed.blocks.contains {
-            ($0.kind == .write || $0.kind == .other) && $0.outcome == .ok
+        let acceptance = updateAcceptancePlan(
+            from: parsed,
+            relatedAssistantMessageID: relatedAssistantMessageID
+        )
+
+        guard allowAutoVerifyContinue, !isStreaming else { return }
+        guard !autoContinuedLocalActionIDs.contains(message.id) else { return }
+
+        // 证据模糊时先走短 Judge，再决定 repair / synthesize / advance。
+        if taskAcceptanceEnabled,
+           let plan = acceptance,
+           AITaskAcceptanceJudge.shouldInvoke(plan: plan, parsed: parsed) {
+            scheduleLocalActionContinue(
+                message: message,
+                cwd: cwd,
+                selectedPaths: selectedPaths
+            ) {
+                await self.runAcceptanceJudgeThenContinue(
+                    message: message,
+                    parsed: parsed,
+                    cwd: cwd,
+                    selectedPaths: selectedPaths
+                )
+            }
+            return
         }
-        let followKind: LocalActionContinueKind
-        if parsed.needsAIIntervention {
-            followKind = .repair
-        } else if hasMutateOK || parsed.needsWorkflowContinue {
-            followKind = .advance
-        } else if parsed.needsObservationSynthesis {
-            followKind = .synthesize
-        } else {
+
+        guard let followKind = resolveLocalActionContinueKind(
+            parsed: parsed,
+            acceptance: acceptance
+        ) else {
             previewVerifyAutoRound = 0
             didExhaustPreviewVerifyAutoRounds = false
             return
         }
-        guard allowAutoVerifyContinue, !isStreaming else { return }
-        guard !autoContinuedLocalActionIDs.contains(message.id) else { return }
-        if previewVerifyAutoRound < Self.maxPreviewVerifyAutoRounds {
+        scheduleLocalActionContinue(
+            message: message,
+            cwd: cwd,
+            selectedPaths: selectedPaths
+        ) {
+            self.continueFromLocalActionResult(
+                message,
+                cwd: cwd,
+                selectedPaths: selectedPaths,
+                isAutomatic: true,
+                kind: followKind
+            )
+        }
+    }
+
+    /// 根据解析结果与 TAP 决定续跑意图；无需续跑时返回 nil。
+    func resolveLocalActionContinueKind(
+        parsed: AILocalActionResultParser.Parsed,
+        acceptance: AITaskAcceptancePlan?
+    ) -> LocalActionContinueKind? {
+        let hasMutateOK = parsed.blocks.contains {
+            ($0.kind == .write || $0.kind == .other) && $0.outcome == .ok
+        }
+        if let acceptance,
+           AITaskAcceptanceJudge.isHardFailure(plan: acceptance, parsed: parsed)
+            || acceptance.hasFailedStep {
+            return .repair
+        }
+        if parsed.needsAIIntervention {
+            return .repair
+        }
+        if acceptance?.isComplete == true {
+            if parsed.needsObservationSynthesis || acceptance?.kind == .htmlDataViz {
+                return .synthesize
+            }
+            return nil
+        }
+        if hasMutateOK || parsed.needsWorkflowContinue
+            || (acceptance != nil && acceptance?.isComplete != true && acceptance?.kind == .htmlDataViz) {
+            return .advance
+        }
+        if parsed.needsObservationSynthesis {
+            return .synthesize
+        }
+        return nil
+    }
+
+    private func scheduleLocalActionContinue(
+        message: AIChatMessage,
+        cwd: String,
+        selectedPaths: [String],
+        body: @escaping @MainActor () async -> Void
+    ) {
+        if previewVerifyAutoRound < effectivePreviewVerifyMaxRounds {
             previewVerifyAutoRound += 1
             didExhaustPreviewVerifyAutoRounds = false
             autoContinuedLocalActionIDs.insert(message.id)
             Task { @MainActor in
-                self.continueFromLocalActionResult(
-                    message,
-                    cwd: cwd,
-                    selectedPaths: selectedPaths,
-                    isAutomatic: true,
-                    kind: followKind
-                )
+                await body()
             }
         } else {
             didExhaustPreviewVerifyAutoRounds = true
         }
+    }
+
+    /// 开启 Vision 验收且存在本地 HTML 时，离屏截图作为 Judge 附图。
+    private func prepareAcceptanceVisionImage(
+        for parsed: AILocalActionResultParser.Parsed
+    ) async -> AIChatImagePayload? {
+        guard taskAcceptanceEnabled, taskAcceptanceVisionEnabled else { return nil }
+        guard let vision = providers.resolvedModel(for: .vision),
+              vision.1.capabilities.contains(.vision)
+        else { return nil }
+        guard let htmlURL = AITaskAcceptanceVision.htmlFileURL(from: parsed) else { return nil }
+        return await AITaskAcceptanceVision.capturePreviewImage(fileURL: htmlURL)
+    }
+
+    /// 短 Judge → 更新 TAP → 再续跑。
+    private func runAcceptanceJudgeThenContinue(
+        message: AIChatMessage,
+        parsed: AILocalActionResultParser.Parsed,
+        cwd: String,
+        selectedPaths: [String]
+    ) async {
+        guard var plan = activeAcceptancePlan else {
+            continueFromLocalActionResult(
+                message,
+                cwd: cwd,
+                selectedPaths: selectedPaths,
+                isAutomatic: true,
+                kind: .repair
+            )
+            return
+        }
+
+        let verdict: AITaskAcceptanceJudgeVerdict
+        let previewImage = await prepareAcceptanceVisionImage(for: parsed)
+        let pair: (AIProviderConfig, AIModelConfig)? = {
+            if previewImage != nil,
+               let vision = providers.resolvedModel(for: .vision),
+               vision.1.capabilities.contains(.vision) {
+                return vision
+            }
+            return effectiveModelPair
+        }()
+        if let pair {
+            let apiKey = providers.apiKey(for: pair.0.id)
+            verdict = await AITaskAcceptanceJudge.evaluate(
+                plan: plan,
+                parsed: parsed,
+                provider: pair.0,
+                model: pair.1,
+                apiKey: apiKey,
+                previewImage: previewImage
+            )
+        } else {
+            verdict = .missing(steps: plan.currentStep.map { [$0.id] } ?? [], reason: "no_model")
+        }
+
+        AITaskAcceptanceJudge.apply(verdict, to: &plan)
+        activeAcceptancePlan = plan
+
+        let kind: LocalActionContinueKind
+        switch verdict {
+        case .complete:
+            if plan.kind == .localQuery {
+                AITaskAcceptanceEvaluator.markSynthesizeAnswered(&plan)
+                activeAcceptancePlan = plan
+            }
+            kind = .synthesize
+        case .missing:
+            kind = .repair
+        }
+        continueFromLocalActionResult(
+            message,
+            cwd: cwd,
+            selectedPaths: selectedPaths,
+            isAutomatic: true,
+            kind: kind
+        )
     }
 
     /// 用本机结果发起新一轮：失败修复或成功解读。
@@ -530,6 +775,7 @@ final class AIChatController: ObservableObject {
         actionApplyInFlightMessageIDs = []
         actionAutoApplyEligibleMessageIDs = []
         resetPreviewVerifyAutoRounds()
+        clearAcceptancePlan()
     }
 
     func ensureSession() {

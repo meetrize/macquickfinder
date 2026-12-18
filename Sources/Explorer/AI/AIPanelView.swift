@@ -93,6 +93,11 @@ struct AIPanelView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                 }
+                if chat.taskAcceptanceEnabled, chat.activeAcceptancePlan != nil {
+                    AITaskAcceptanceProgressView()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
                 Divider()
                 composer
             }
