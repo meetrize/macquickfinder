@@ -72,13 +72,20 @@ struct AISuggestedActionsView: View {
                 .fill(Color.accentColor.opacity(0.08))
         )
         .onAppear {
-            autoApplyIfAllowed()
+            autoApplyIfAllowed(userInitiated: false)
         }
         .onChange(of: chat.requireActionApproval) { requiresApproval in
             if !requiresApproval {
                 awaitingConfirmation = false
-                // 仅对「尚未尝试过」的消息自动应用一次；已取消/已跑过的不再重入。
-                autoApplyIfAllowed()
+                // 用户刚勾选「允许自动应用」：立即执行本卡片待办，不要求「刚流式完成」资格。
+                chat.reopenAutoApplyForUserToggle(messageID: messageID)
+                autoApplyIfAllowed(userInitiated: true)
+            }
+        }
+        .onChange(of: chat.isStreaming) { streaming in
+            // 流式结束且已开启自动应用时补一次（避免 onAppear 早于资格写入）。
+            if !streaming {
+                autoApplyIfAllowed(userInitiated: false)
             }
         }
     }
@@ -211,11 +218,17 @@ struct AISuggestedActionsView: View {
         }
     }
 
-    private func autoApplyIfAllowed() {
+    /// - Parameter userInitiated: 用户刚打开「允许自动应用」时为 true，跳过「仅限刚流式完成」限制。
+    private func autoApplyIfAllowed(userInitiated: Bool) {
         guard !chat.requireActionApproval else { return }
-        // 仅本进程内刚流式完成的回复可自动应用；冷启动历史 / 已放弃任务不会进入。
-        guard chat.isEligibleForAutoApply(messageID: messageID) else { return }
         guard pendingCount > 0 else { return }
+        guard !isApplying else { return }
+        if userInitiated {
+            // 用户明确打开自动应用：对本条仍 pending 的建议立刻执行。
+        } else {
+            // 静默自动应用：仅本进程刚流式完成、且尚未尝试过的消息。
+            guard chat.isEligibleForAutoApply(messageID: messageID) else { return }
+        }
         awaitingConfirmation = false
         performApply()
     }

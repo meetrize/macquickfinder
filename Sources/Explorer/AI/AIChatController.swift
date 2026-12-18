@@ -390,6 +390,12 @@ final class AIChatController: ObservableObject {
         actionAutoApplyEligibleMessageIDs.insert(messageID)
     }
 
+    /// 用户在面板勾选「允许自动应用」时：重新打开本条建议的自动执行资格（仍有 pending 时立刻跑）。
+    func reopenAutoApplyForUserToggle(messageID: UUID) {
+        actionApplyAttemptedMessageIDs.remove(messageID)
+        actionAutoApplyEligibleMessageIDs.insert(messageID)
+    }
+
     /// 开始应用；若已在飞则返回 false。
     @discardableResult
     func beginActionApply(for messageID: UUID, markAttempted: Bool = true) -> Bool {
