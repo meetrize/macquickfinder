@@ -104,7 +104,7 @@ struct AIPanelView: View {
         .onAppear {
             sessions.reloadFromDisk()
             chat.ensureSession()
-            // 从磁盘载入的历史建议不再自动执行（关闭应用 = 放弃未完成任务）。
+            // 历史建议不再自动执行；进行中的流式助手消息会被跳过，避免毒化本轮自动应用资格。
             chat.abandonHistoricalActionAutoApply()
             // 触发 messageList 在布局后贴底（见 scrollBottomTrigger）。
             scrollBottomTrigger &+= 1

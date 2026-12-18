@@ -350,3 +350,27 @@ struct AILocalOpenRouteTests {
         #expect(AIActionNavigationBridge.path(from: note) == "/tmp/chart.html")
     }
 }
+
+struct AIAutoApplyEligibilityTests {
+    @MainActor
+    @Test func allowAutoApplyClearsPrematureAttemptedMark() {
+        let chat = AIChatController.makeWindowScoped()
+        let messageID = UUID()
+        // 模拟面板 onAppear / abandonHistorical 在流式结束前把消息标成 attempted。
+        chat.markActionApplyAttempted(for: messageID)
+        #expect(!chat.isEligibleForAutoApply(messageID: messageID))
+
+        chat.allowAutoApply(for: messageID)
+        #expect(chat.isEligibleForAutoApply(messageID: messageID))
+        #expect(chat.autoApplySignal > 0)
+    }
+
+    @MainActor
+    @Test func reopenAutoApplyForUserToggleRestoresEligibility() {
+        let chat = AIChatController.makeWindowScoped()
+        let messageID = UUID()
+        chat.markActionApplyAttempted(for: messageID)
+        chat.reopenAutoApplyForUserToggle(messageID: messageID)
+        #expect(chat.isEligibleForAutoApply(messageID: messageID))
+    }
+}

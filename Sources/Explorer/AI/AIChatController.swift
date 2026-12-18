@@ -352,6 +352,8 @@ final class AIChatController: ObservableObject {
 
     /// 按助手消息缓存建议状态（含已应用 / 失败 / 跳过）。
     @Published private(set) var actionSuggestionsByMessageID: [UUID: [AIFileActionSuggestion]] = [:]
+    /// 递增后通知「应用建议」卡片再尝试自动应用（流式刚结束 / 用户勾选）。
+    @Published private(set) var autoApplySignal: UInt = 0
     /// 已尝试过自动/手动应用的消息（含用户取消），禁止再次自动跑。
     private var actionApplyAttemptedMessageIDs: Set<UUID> = []
     /// 正在应用中的消息，防止 onAppear / 切标签重入。
@@ -395,14 +397,19 @@ final class AIChatController: ObservableObject {
     }
 
     /// 本进程内助手流式成功结束后调用，允许一次自动应用。
+    /// - Important: 必须清掉 `attempted`。面板 `onAppear` 的 `abandonHistorical` 可能在流式未结束时
+    ///   已把该消息标成 attempted；若不清除，勾选了「允许自动应用」也会一直停在「应用所选」。
     func allowAutoApply(for messageID: UUID) {
+        actionApplyAttemptedMessageIDs.remove(messageID)
         actionAutoApplyEligibleMessageIDs.insert(messageID)
+        autoApplySignal &+= 1
     }
 
     /// 用户在面板勾选「允许自动应用」时：重新打开本条建议的自动执行资格（仍有 pending 时立刻跑）。
     func reopenAutoApplyForUserToggle(messageID: UUID) {
         actionApplyAttemptedMessageIDs.remove(messageID)
         actionAutoApplyEligibleMessageIDs.insert(messageID)
+        autoApplySignal &+= 1
     }
 
     /// 开始应用；若已在飞则返回 false。
@@ -424,12 +431,13 @@ final class AIChatController: ObservableObject {
     }
 
     /// 将磁盘中已有助手消息标为不可自动应用（关闭应用 = 放弃未跑完的任务）。
+    /// 跳过：已获自动应用资格、以及正在流式输出的助手消息（避免毒化本轮）。
     func abandonHistoricalActionAutoApply() {
+        let streamingID = streamingAssistantID
         for session in sessions.sessions {
             for message in session.messages where message.role == .assistant {
-                if actionAutoApplyEligibleMessageIDs.contains(message.id) {
-                    continue
-                }
+                if message.id == streamingID { continue }
+                if actionAutoApplyEligibleMessageIDs.contains(message.id) { continue }
                 actionApplyAttemptedMessageIDs.insert(message.id)
             }
         }

@@ -74,6 +74,10 @@ struct AISuggestedActionsView: View {
         .onAppear {
             autoApplyIfAllowed(userInitiated: false)
         }
+        // LazyVStack / 流式结束后卡片才插入时，`.task` 比单次 onAppear 更稳。
+        .task(id: messageID) {
+            autoApplyIfAllowed(userInitiated: false)
+        }
         .onChange(of: chat.requireActionApproval) { requiresApproval in
             if !requiresApproval {
                 awaitingConfirmation = false
@@ -87,6 +91,9 @@ struct AISuggestedActionsView: View {
             if !streaming {
                 autoApplyIfAllowed(userInitiated: false)
             }
+        }
+        .onChange(of: chat.autoApplySignal) { _ in
+            autoApplyIfAllowed(userInitiated: false)
         }
     }
 
