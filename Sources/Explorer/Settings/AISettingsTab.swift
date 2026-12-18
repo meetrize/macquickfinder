@@ -1,11 +1,42 @@
 import AppKit
 import SwiftUI
 
+private enum AISettingsSection: String, CaseIterable, Identifiable, Hashable {
+    case providers
+    case conversation
+    case localActions
+    case skills
+    case usageTools
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .providers: return L10n.Settings.AI.Section.providers
+        case .conversation: return L10n.Settings.AI.Section.conversation
+        case .localActions: return L10n.Settings.AI.Section.localActions
+        case .skills: return L10n.Settings.AI.Section.skills
+        case .usageTools: return L10n.Settings.AI.Section.usageTools
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .providers: return "server.rack"
+        case .conversation: return "bubble.left.and.bubble.right"
+        case .localActions: return "hammer"
+        case .skills: return "puzzlepiece.extension"
+        case .usageTools: return "chart.bar"
+        }
+    }
+}
+
 struct AISettingsTab: View {
     @ObservedObject private var store = AIProviderStore.shared
     @ObservedObject private var usage = AIUsageStore.shared
     @ObservedObject private var chat = AIChatController.shared
     @ObservedObject private var skills = SkillStore.shared
+    @State private var selectedSection: AISettingsSection = .providers
     @State private var selectedProviderID: UUID?
     @State private var cliInstallMessage: String?
     @State private var cliInstallSucceeded: Bool?
@@ -25,23 +56,12 @@ struct AISettingsTab: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                providerModelBrowser
-                    .frame(minHeight: 320)
-
-                Form {
-                    specializedDefaultsSection
-                    chatModeSettingsSection
-                    actionApprovalSection
-                    localActionsSection
-                    skillsSection
-                    usageSection
-                    toolsSection
-                }
-                .formStyle(.grouped)
-            }
-            .padding()
+        HStack(spacing: 0) {
+            sectionSidebar
+                .frame(width: 168)
+            Divider()
+            sectionDetail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear {
             if selectedProviderID == nil {
@@ -106,15 +126,86 @@ struct AISettingsTab: View {
         }
     }
 
+    // MARK: - Nested section navigation
+
+    private var sectionSidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L10n.Settings.AI.Section.sidebarTitle)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+
+            List(selection: $selectedSection) {
+                ForEach(AISettingsSection.allCases) { section in
+                    Label(section.title, systemImage: section.systemImage)
+                        .tag(section)
+                }
+            }
+            .listStyle(.sidebar)
+        }
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    @ViewBuilder
+    private var sectionDetail: some View {
+        switch selectedSection {
+        case .providers:
+            providerModelBrowser
+                .padding(12)
+        case .conversation:
+            ScrollView {
+                Form {
+                    specializedDefaultsSection
+                    chatModeSettingsSection
+                    actionApprovalSection
+                }
+                .formStyle(.grouped)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            }
+        case .localActions:
+            ScrollView {
+                Form {
+                    localActionsSection
+                }
+                .formStyle(.grouped)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            }
+        case .skills:
+            ScrollView {
+                Form {
+                    skillsSection
+                }
+                .formStyle(.grouped)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            }
+        case .usageTools:
+            ScrollView {
+                Form {
+                    usageSection
+                    toolsSection
+                }
+                .formStyle(.grouped)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
     // MARK: - Two-pane browser
 
     private var providerModelBrowser: some View {
         HStack(alignment: .top, spacing: 12) {
             providerColumn
-                .frame(minWidth: 280, idealWidth: 320, maxWidth: 360)
+                .frame(minWidth: 240, idealWidth: 280, maxWidth: 320)
             modelsColumn
                 .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var providerColumn: some View {

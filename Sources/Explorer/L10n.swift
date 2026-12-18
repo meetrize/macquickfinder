@@ -296,6 +296,15 @@ enum L10n {
         }
 
         enum AI {
+            enum Section {
+                static var sidebarTitle: String { ModuleLocalization.localized("settings.ai.section.sidebar_title", bundle: .module) }
+                static var providers: String { ModuleLocalization.localized("settings.ai.section.providers", bundle: .module) }
+                static var conversation: String { ModuleLocalization.localized("settings.ai.section.conversation", bundle: .module) }
+                static var localActions: String { ModuleLocalization.localized("settings.ai.section.local_actions", bundle: .module) }
+                static var skills: String { ModuleLocalization.localized("settings.ai.section.skills", bundle: .module) }
+                static var usageTools: String { ModuleLocalization.localized("settings.ai.section.usage_tools", bundle: .module) }
+            }
+
             static var providersSection: String { ModuleLocalization.localized("settings.ai.providers_section", bundle: .module) }
             static var providersFooter: String { ModuleLocalization.localized("settings.ai.providers_footer", bundle: .module) }
             static var emptyProviders: String { ModuleLocalization.localized("settings.ai.empty_providers", bundle: .module) }

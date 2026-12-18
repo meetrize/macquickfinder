@@ -1209,6 +1209,12 @@
 "settings.ai.require_action_approval" = "Require approval before applying";
 "settings.ai.require_action_approval_footer" = "When off, MeoFind auto-applies suggestions (write/shell/open, etc.) without asking. You can also allow this from the suggestion card.";
 "settings.ai.save_api_key" = "Save API Key";
+"settings.ai.section.conversation" = "Chat & Defaults";
+"settings.ai.section.local_actions" = "Local Actions";
+"settings.ai.section.providers" = "Providers & Models";
+"settings.ai.section.sidebar_title" = "AI Settings";
+"settings.ai.section.skills" = "Skills";
+"settings.ai.section.usage_tools" = "Usage & Tools";
 "settings.ai.select_all_discovered" = "Select All";
 "settings.ai.select_provider_hint" = "Select a provider on the left";
 "settings.ai.set_as_default" = "Set as Default";

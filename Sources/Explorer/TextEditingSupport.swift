@@ -353,7 +353,15 @@ struct KeyEquivalentAPIKeyField: NSViewRepresentable {
             next.bezelStyle = .roundedBezel
             next.isEditable = true
             next.isSelectable = true
-            next.font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+            // 长 Key 保持单行，超出宽度横向滚动，禁止换行撑高表单。
+            next.usesSingleLineMode = true
+            next.lineBreakMode = .byClipping
+            next.maximumNumberOfLines = 1
+            if let cell = next.cell as? NSTextFieldCell {
+                cell.wraps = false
+                cell.isScrollable = true
+            }
+            next.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             next.placeholderString = placeholder
             next.delegate = self
             next.stringValue = current
@@ -367,7 +375,7 @@ struct KeyEquivalentAPIKeyField: NSViewRepresentable {
                 next.trailingAnchor.constraint(equalTo: container.trailingAnchor),
                 next.topAnchor.constraint(equalTo: container.topAnchor),
                 next.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-                next.heightAnchor.constraint(greaterThanOrEqualToConstant: 22),
+                next.heightAnchor.constraint(equalToConstant: 22),
             ])
             field = next
         }

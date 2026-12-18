@@ -108,25 +108,31 @@ struct AIProviderEditorSheet: View {
                     }
 
                 if kind.requiresAPIKey {
-                    HStack(spacing: 8) {
-                        KeyEquivalentAPIKeyField(
-                            text: $apiKey,
-                            isVisible: isAPIKeyVisible,
-                            placeholder: L10n.Settings.AI.apiKey,
-                            onSubmit: nil
-                        )
-                        .frame(maxWidth: .infinity, minHeight: 22)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L10n.Settings.AI.apiKey)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            KeyEquivalentAPIKeyField(
+                                text: $apiKey,
+                                isVisible: isAPIKeyVisible,
+                                placeholder: L10n.Settings.AI.apiKey,
+                                onSubmit: nil
+                            )
+                            .frame(maxWidth: .infinity, minHeight: 22, maxHeight: 22)
+                            .layoutPriority(1)
 
-                        Button {
-                            isAPIKeyVisible.toggle()
-                        } label: {
-                            Image(systemName: isAPIKeyVisible ? "eye.slash" : "eye")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
+                            Button {
+                                isAPIKeyVisible.toggle()
+                            } label: {
+                                Image(systemName: isAPIKeyVisible ? "eye.slash" : "eye")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 24, height: 24)
+                            }
+                            .buttonStyle(.plain)
+                            .help(isAPIKeyVisible ? L10n.Settings.AI.hideAPIKey : L10n.Settings.AI.showAPIKey)
                         }
-                        .buttonStyle(.plain)
-                        .help(isAPIKeyVisible ? L10n.Settings.AI.hideAPIKey : L10n.Settings.AI.showAPIKey)
                     }
                 } else {
                     Text(L10n.Settings.AI.noAPIKeyNeeded)
@@ -161,6 +167,7 @@ struct AIProviderEditorSheet: View {
             .formStyle(.grouped)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
             Divider()
 
@@ -175,8 +182,13 @@ struct AIProviderEditorSheet: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
         }
-        .frame(width: 460)
+        .frame(minWidth: 420, idealWidth: 520, maxWidth: .infinity, minHeight: 380, idealHeight: 460, maxHeight: .infinity)
         .background(FieldEditorTextEditingKeyMonitor())
+        .background(
+            ResizableSheetWindowConfigurator(
+                minSize: NSSize(width: 420, height: 380)
+            )
+        )
     }
 
     private func commit() {
@@ -227,6 +239,33 @@ struct AIProviderEditorSheet: View {
             testSucceeded = false
             testMessage = message
         }
+    }
+}
+
+/// 让 SwiftUI `.sheet` 宿主窗口可拖边调整宽高。
+private struct ResizableSheetWindowConfigurator: NSViewRepresentable {
+    var minSize: NSSize
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            Self.apply(to: view.window, minSize: minSize)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async {
+            Self.apply(to: nsView.window, minSize: minSize)
+        }
+    }
+
+    private static func apply(to window: NSWindow?, minSize: NSSize) {
+        guard let window else { return }
+        if !window.styleMask.contains(.resizable) {
+            window.styleMask.insert(.resizable)
+        }
+        window.minSize = minSize
     }
 }
 

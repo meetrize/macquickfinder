@@ -1209,6 +1209,12 @@
 "settings.ai.require_action_approval" = "应用前需要批准";
 "settings.ai.require_action_approval_footer" = "关闭后，AI 建议（写入/运行命令/打开网页等）将自动执行且不再询问。也可在「应用建议」卡片中勾选「允许自动应用」。";
 "settings.ai.save_api_key" = "保存 API Key";
+"settings.ai.section.conversation" = "对话与默认";
+"settings.ai.section.local_actions" = "本机操作";
+"settings.ai.section.providers" = "供应商与模型";
+"settings.ai.section.sidebar_title" = "AI 设置";
+"settings.ai.section.skills" = "技能";
+"settings.ai.section.usage_tools" = "用量与工具";
 "settings.ai.select_all_discovered" = "全选";
 "settings.ai.select_provider_hint" = "请在左侧选择供应商";
 "settings.ai.set_as_default" = "设为默认";
