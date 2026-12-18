@@ -1,4 +1,30 @@
+import AppKit
 import SwiftUI
+
+/// 右/底停靠区标签栏配色：浅灰栏底 + 选中白底，避免未选标签与内容区糊成一片。
+enum DockTabChromeStyle {
+    /// 标签栏浅灰底（随外观自适应）。
+    static var barBackground: Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return isDark
+                ? NSColor(calibratedWhite: 0.17, alpha: 1)
+                : NSColor(calibratedWhite: 0.90, alpha: 1)
+        })
+    }
+
+    /// 选中标签：白底贴内容区，与灰栏形成对比。
+    static var selectedTabBackground: Color {
+        Color(nsColor: .controlBackgroundColor)
+    }
+
+    /// 未选标签：透出栏底灰，不再单独铺白。
+    static var unselectedTabBackground: Color { .clear }
+
+    static var barSeparator: Color {
+        Color(nsColor: .separatorColor).opacity(0.55)
+    }
+}
 
 /// 右/底停靠区共用的标签芯片：标题、选中态、关闭、拖放钩子与上下文菜单。
 struct DockTabChip<ContextMenuContent: View>: View {
@@ -35,7 +61,9 @@ struct DockTabChip<ContextMenuContent: View>: View {
         .modifier(DockTabChipHorizontalSizing(fixedSizeHorizontally: fixedSizeHorizontally))
         .background(
             Rectangle()
-                .fill(isSelected ? Color(nsColor: .windowBackgroundColor) : Color(nsColor: .controlBackgroundColor))
+                .fill(isSelected
+                    ? DockTabChromeStyle.selectedTabBackground
+                    : DockTabChromeStyle.unselectedTabBackground)
         )
         // 底边强调线：右/底宿主共用，选中态一眼可辨，不挤占标题区。
         .overlay(alignment: .bottom) {

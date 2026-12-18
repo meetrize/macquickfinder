@@ -363,7 +363,7 @@
 "dock.move.to_bottom" = "Move to Bottom";
 "dock.move.to_trailing" = "Move to Right Panel";
 "dock.output.new_bottom_panel" = "Show Terminal";
-"dock.panel.ai" = "AI";
+"dock.panel.ai" = "AI Assistant";
 "dock.panel.output" = "Output";
 "dock.panel.terminal" = "Terminal";
 "dock.trailing.close_tab" = "Close";

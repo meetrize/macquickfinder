@@ -363,7 +363,7 @@
 "dock.move.to_bottom" = "移到底部";
 "dock.move.to_trailing" = "移到右侧面板";
 "dock.output.new_bottom_panel" = "显示终端";
-"dock.panel.ai" = "AI";
+"dock.panel.ai" = "AI助手";
 "dock.panel.output" = "输出";
 "dock.panel.terminal" = "终端";
 "dock.trailing.close_tab" = "关闭";

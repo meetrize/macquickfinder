@@ -34,7 +34,13 @@ struct RightPanelTabBar: View {
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: tabHeight)
         .clipped()
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(DockTabChromeStyle.barBackground)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(DockTabChromeStyle.barSeparator)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
         .dockDropHighlight(isBarTargeted, cornerRadius: 0)
         .onDrop(
             of: DockPanelDragPayload.readableTypes,

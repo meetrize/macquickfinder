@@ -286,7 +286,13 @@ struct BottomDockHostView: View {
             }
         }
         .frame(height: OutputPanelMetrics.titleBarHeight)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(DockTabChromeStyle.barBackground)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(DockTabChromeStyle.barSeparator)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
     }
 
     /// 标题栏直接露出双栏入口，不藏在 ⋯ 里。
