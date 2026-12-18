@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 
 enum SettingsWindowMetrics {
-    static let defaultWidth: CGFloat = 560
-    static let defaultHeight: CGFloat = 560
-    static let minWidth: CGFloat = 520
-    static let minHeight: CGFloat = 420
+    static let defaultWidth: CGFloat = 860
+    static let defaultHeight: CGFloat = 720
+    static let minWidth: CGFloat = 760
+    static let minHeight: CGFloat = 560
 }
 
 @MainActor
@@ -41,6 +41,20 @@ final class SettingsWindowPresenter: NSObject {
 
     func show() {
         if let window {
+            let frame = window.frame
+            let needsGrow =
+                frame.width < SettingsWindowMetrics.minWidth
+                || frame.height < SettingsWindowMetrics.minHeight
+            if needsGrow {
+                var next = frame
+                next.size.width = max(frame.width, SettingsWindowMetrics.defaultWidth)
+                next.size.height = max(frame.height, SettingsWindowMetrics.defaultHeight)
+                window.setFrame(next, display: true)
+            }
+            window.minSize = NSSize(
+                width: SettingsWindowMetrics.minWidth,
+                height: SettingsWindowMetrics.minHeight
+            )
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             // 窗已在：切 tab 靠 Notification；丢掉冷启动 pending，避免下次误用

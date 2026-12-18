@@ -39,14 +39,83 @@ final class AIProviderStore: ObservableObject {
 
     // MARK: - CRUD
 
-    func addProvider(kind: AIProviderKind) {
+    @discardableResult
+    func addProvider(
+        kind: AIProviderKind,
+        displayName: String? = nil,
+        baseURL: String? = nil,
+        apiKey: String? = nil,
+        setAsDefault: Bool = false
+    ) -> UUID {
         var provider = AIProviderPresets.makeProvider(kind: kind)
+        let trimmedName = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmedName.isEmpty {
+            provider.displayName = trimmedName
+        }
+        let trimmedURL = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmedURL.isEmpty {
+            provider.baseURL = trimmedURL
+        }
         if kind.requiresAPIKey {
             provider.apiKeyRef = provider.id.uuidString
         }
         providers.append(provider)
         persistProviders()
+
+        let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if kind.requiresAPIKey, !trimmedKey.isEmpty {
+            try? setAPIKey(trimmedKey, for: provider.id)
+        }
+
+        if setAsDefault {
+            setDefaultProvider(id: provider.id)
+        } else {
+            ensureDefaultIfNeeded()
+        }
+        return provider.id
+    }
+
+    /// 将供应商设为默认：若全局默认已指向该供应商下的模型则保留，否则落到其首个模型。
+    func setDefaultProvider(id: UUID) {
+        guard let provider = providers.first(where: { $0.id == id }) else { return }
+        if let global = defaults.global,
+           global.providerID == id,
+           lookup(global) != nil {
+            return
+        }
+        guard let model = provider.models.first else {
+            defaults.global = nil
+            persistDefaults()
+            return
+        }
+        setDefault(.global, to: AIModelRef(providerID: id, modelConfigID: model.id))
+    }
+
+    func clearDefaultProvider(id: UUID) {
+        guard defaults.global?.providerID == id else { return }
+        defaults.global = nil
+        persistDefaults()
         ensureDefaultIfNeeded()
+    }
+
+    func setDefaultModel(providerID: UUID, modelConfigID: UUID) {
+        setDefault(.global, to: AIModelRef(providerID: providerID, modelConfigID: modelConfigID))
+    }
+
+    func clearDefaultModel(providerID: UUID, modelConfigID: UUID) {
+        let ref = AIModelRef(providerID: providerID, modelConfigID: modelConfigID)
+        guard defaults.global == ref else { return }
+        defaults.global = nil
+        persistDefaults()
+        ensureDefaultIfNeeded()
+    }
+
+    func isDefaultProvider(_ id: UUID) -> Bool {
+        defaults.global?.providerID == id
+    }
+
+    func isDefaultModel(providerID: UUID, modelConfigID: UUID) -> Bool {
+        defaults.global == AIModelRef(providerID: providerID, modelConfigID: modelConfigID)
     }
 
     func updateProvider(_ provider: AIProviderConfig) {
@@ -54,6 +123,11 @@ final class AIProviderStore: ObservableObject {
         providers[index] = provider
         persistProviders()
         pruneInvalidDefaults()
+    }
+
+    func moveProviders(fromOffsets source: IndexSet, toOffset destination: Int) {
+        providers.move(fromOffsets: source, toOffset: destination)
+        persistProviders()
     }
 
     /// 按 `modelID` 去重追加模型；已存在的与入参批次内重复项均跳过。

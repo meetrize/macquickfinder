@@ -302,6 +302,18 @@ enum L10n {
             static var addProvider: String { ModuleLocalization.localized("settings.ai.add_provider", bundle: .module) }
             static var removeProvider: String { ModuleLocalization.localized("settings.ai.remove_provider", bundle: .module) }
             static var disabledBadge: String { ModuleLocalization.localized("settings.ai.disabled_badge", bundle: .module) }
+            static var providersColumn: String { ModuleLocalization.localized("settings.ai.providers_column", bundle: .module) }
+            static var modelsColumn: String { ModuleLocalization.localized("settings.ai.models_column", bundle: .module) }
+            static var selectProviderHint: String { ModuleLocalization.localized("settings.ai.select_provider_hint", bundle: .module) }
+            static var protocolKind: String { ModuleLocalization.localized("settings.ai.protocol_kind", bundle: .module) }
+            static var setAsDefault: String { ModuleLocalization.localized("settings.ai.set_as_default", bundle: .module) }
+            static var defaultBadge: String { ModuleLocalization.localized("settings.ai.default_badge", bundle: .module) }
+            static var addProviderSheetTitle: String { ModuleLocalization.localized("settings.ai.add_provider_sheet_title", bundle: .module) }
+            static var editProviderSheetTitle: String { ModuleLocalization.localized("settings.ai.edit_provider_sheet_title", bundle: .module) }
+            static var editProvider: String { ModuleLocalization.localized("settings.ai.edit_provider", bundle: .module) }
+            static var reorderProvidersHint: String { ModuleLocalization.localized("settings.ai.reorder_providers_hint", bundle: .module) }
+            static var addModelSheetTitle: String { ModuleLocalization.localized("settings.ai.add_model_sheet_title", bundle: .module) }
+            static var fetchModelsSheetTitle: String { ModuleLocalization.localized("settings.ai.fetch_models_sheet_title", bundle: .module) }
             static var providerDetailSection: String { ModuleLocalization.localized("settings.ai.provider_detail_section", bundle: .module) }
             static var displayName: String { ModuleLocalization.localized("settings.ai.display_name", bundle: .module) }
             static var baseURL: String { ModuleLocalization.localized("settings.ai.base_url", bundle: .module) }

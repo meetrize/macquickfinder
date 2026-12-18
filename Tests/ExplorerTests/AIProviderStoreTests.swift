@@ -89,6 +89,55 @@ struct AIProviderStoreTests {
         #expect(store.providers[0].models.contains { $0.modelID == "default" && $0.displayName != "Default again" })
     }
 
+    @Test func addProviderWithDetailsAndDefault() throws {
+        let (store, _) = makeStore()
+        let id = store.addProvider(
+            kind: .openAICompatible,
+            displayName: "Local Gateway",
+            baseURL: "http://127.0.0.1:9000/v1",
+            apiKey: "sk-local",
+            setAsDefault: true
+        )
+        #expect(store.providers[0].displayName == "Local Gateway")
+        #expect(store.providers[0].baseURL == "http://127.0.0.1:9000/v1")
+        #expect(store.apiKey(for: id) == "sk-local")
+        #expect(store.isDefaultProvider(id))
+    }
+
+    @Test func defaultProviderAndModelAreExclusive() {
+        let (store, _) = makeStore()
+        let a = store.addProvider(kind: .ollama, setAsDefault: true)
+        let b = store.addProvider(kind: .openAICompatible, setAsDefault: false)
+        #expect(store.isDefaultProvider(a))
+        store.setDefaultProvider(id: b)
+        #expect(store.isDefaultProvider(b))
+        #expect(!store.isDefaultProvider(a))
+
+        store.addModels([AIModelConfig(modelID: "extra", displayName: "Extra")], to: b)
+        let providerB = store.providers.first { $0.id == b }!
+        let model0 = providerB.models[0]
+        let model1 = providerB.models.first { $0.modelID == "extra" }!
+        store.setDefaultModel(providerID: b, modelConfigID: model1.id)
+        #expect(store.isDefaultModel(providerID: b, modelConfigID: model1.id))
+        #expect(!store.isDefaultModel(providerID: b, modelConfigID: model0.id))
+        store.setDefaultModel(providerID: b, modelConfigID: model0.id)
+        #expect(store.isDefaultModel(providerID: b, modelConfigID: model0.id))
+        #expect(!store.isDefaultModel(providerID: b, modelConfigID: model1.id))
+    }
+
+    @Test func moveProvidersReordersPersistedList() throws {
+        let (store, url) = makeStore()
+        let first = store.addProvider(kind: .ollama, displayName: "A")
+        let second = store.addProvider(kind: .openAICompatible, displayName: "B")
+        #expect(store.providers.map(\.id) == [first, second])
+        store.moveProviders(fromOffsets: IndexSet(integer: 1), toOffset: 0)
+        #expect(store.providers.map(\.id) == [second, first])
+
+        struct FilePayload: Codable { var providers: [AIProviderConfig] }
+        let decoded = try JSONDecoder().decode(FilePayload.self, from: Data(contentsOf: url))
+        #expect(decoded.providers.map(\.id) == [second, first])
+    }
+
     @Test func removeModelPrunesDefaults() {
         let (store, _) = makeStore()
         store.addProvider(kind: .ollama)
