@@ -209,4 +209,19 @@ final class PreviewSessionTextEditTests: XCTestCase {
         XCTAssertEqual(session.text.displayMode, .viewing)
         XCTAssertFalse(session.text.hasUnsavedChanges)
     }
+
+    func testShowsPreviewTextSearchWhileEditing() throws {
+        let url = try makeWritableFile(named: "sample.py", content: "print('hello')\n")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let session = PreviewSession(hostWindowID: UUID(), file: makeFileItem(url: url))
+        session.content.textContent = "print('hello')\n"
+        session.content.loadPhase = .loaded
+        XCTAssertTrue(session.showsPreviewTextSearch(for: session.file))
+
+        session.enterTextEditMode()
+
+        XCTAssertEqual(session.text.displayMode, .editing)
+        XCTAssertTrue(session.showsPreviewTextSearch(for: session.file))
+    }
 }

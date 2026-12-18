@@ -76,7 +76,7 @@ private struct DetachedPreviewWindowContent: View {
             PreviewChromeView(
                 session: session,
                 title: session.browseTarget.name,
-                titleMaxWidth: 160,
+                titleMaxWidth: .infinity,
                 isContentCollapsed: false,
                 placement: .detachedWindow,
                 actions: PreviewChromeActions(

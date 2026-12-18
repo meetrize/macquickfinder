@@ -6,6 +6,15 @@ enum TextSyntaxHighlighter {
         case swift
         case javascript
         case python
+        case php
+        case java
+        case go
+        case ruby
+        case cFamily
+        case css
+        case html
+        case sql
+        case yaml
         case json
         case shell
         case rust
@@ -40,6 +49,10 @@ enum TextSyntaxHighlighter {
         )
     }
 
+    static func supportsHighlighting(fileExtension: String) -> Bool {
+        language(for: fileExtension) != nil
+    }
+
     static func highlightedText(
         text: String,
         fileExtension: String,
@@ -58,8 +71,33 @@ enum TextSyntaxHighlighter {
         }
         let palette = palette(isDark: isDark)
         let result = highlight(text: text, language: language, fontSize: fontSize, palette: palette)
-        cache.setObject(result, forKey: key as NSString)
+        cache.setObject(result, forKey: key as NSString, cost: max(1, text.utf8.count))
         return result
+    }
+
+    /// 仅同步前景色/字体，避免整段 `setAttributedString` 破坏编辑光标与 Undo。
+    static func applyHighlightColorsInPlace(
+        to storage: NSTextStorage,
+        from highlighted: NSAttributedString
+    ) {
+        let length = storage.length
+        guard length > 0, length == highlighted.length else {
+            storage.setAttributedString(highlighted)
+            return
+        }
+        let fullRange = NSRange(location: 0, length: length)
+        storage.beginEditing()
+        if let font = highlighted.attribute(.font, at: 0, effectiveRange: nil) as? NSFont {
+            storage.addAttribute(.font, value: font, range: fullRange)
+        }
+        if let plain = highlighted.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor {
+            storage.addAttribute(.foregroundColor, value: plain, range: fullRange)
+        }
+        highlighted.enumerateAttribute(.foregroundColor, in: fullRange) { value, range, _ in
+            guard let color = value as? NSColor else { return }
+            storage.addAttribute(.foregroundColor, value: color, range: range)
+        }
+        storage.endEditing()
     }
 
     static func clearCache() {
@@ -80,11 +118,29 @@ enum TextSyntaxHighlighter {
         switch ext.lowercased() {
         case "swift":
             return .swift
-        case "js", "jsx", "ts", "tsx":
+        case "js", "jsx", "ts", "tsx", "mjs", "cjs":
             return .javascript
-        case "py":
+        case "py", "pyw":
             return .python
-        case "json":
+        case "php", "phtml":
+            return .php
+        case "java", "kt", "kts":
+            return .java
+        case "go":
+            return .go
+        case "rb":
+            return .ruby
+        case "c", "h", "cpp", "cc", "cxx", "hpp", "hh", "m", "mm", "cs":
+            return .cFamily
+        case "css", "scss", "less":
+            return .css
+        case "html", "htm", "xml", "xhtml", "svg":
+            return .html
+        case "sql":
+            return .sql
+        case "yaml", "yml":
+            return .yaml
+        case "json", "jsonc":
             return .json
         case "sh", "bash", "zsh":
             return .shell
@@ -108,8 +164,9 @@ enum TextSyntaxHighlighter {
                 key: NSColor(calibratedRed: 0.91, green: 0.60, blue: 0.78, alpha: 1)
             )
         }
+        // 浅色面板（含编辑白底）：不用动态 labelColor，避免被系统外观二次改写。
         return Palette(
-            plain: NSColor.labelColor,
+            plain: NSColor(calibratedWhite: 0.12, alpha: 1),
             keyword: NSColor(calibratedRed: 0.07, green: 0.32, blue: 0.79, alpha: 1),
             string: NSColor(calibratedRed: 0.13, green: 0.53, blue: 0.17, alpha: 1),
             comment: NSColor(calibratedRed: 0.42, green: 0.47, blue: 0.52, alpha: 1),
@@ -157,6 +214,52 @@ enum TextSyntaxHighlighter {
             apply(pythonCommentRegex, color: palette.comment, protectedToken: true)
             apply(pythonStringRegex, color: palette.string, protectedToken: true)
             apply(pythonKeywordRegex, color: palette.keyword)
+            apply(numberRegex, color: palette.number)
+        case .php:
+            apply(phpCommentRegex, color: palette.comment, protectedToken: true)
+            apply(phpStringRegex, color: palette.string, protectedToken: true)
+            apply(phpKeywordRegex, color: palette.keyword)
+            apply(phpVariableRegex, color: palette.number)
+            apply(numberRegex, color: palette.number)
+        case .java:
+            apply(cCommentRegex, color: palette.comment, protectedToken: true)
+            apply(cStringRegex, color: palette.string, protectedToken: true)
+            apply(javaKeywordRegex, color: palette.keyword)
+            apply(numberRegex, color: palette.number)
+        case .go:
+            apply(cCommentRegex, color: palette.comment, protectedToken: true)
+            apply(cStringRegex, color: palette.string, protectedToken: true)
+            apply(goKeywordRegex, color: palette.keyword)
+            apply(numberRegex, color: palette.number)
+        case .ruby:
+            apply(rubyCommentRegex, color: palette.comment, protectedToken: true)
+            apply(rubyStringRegex, color: palette.string, protectedToken: true)
+            apply(rubyKeywordRegex, color: palette.keyword)
+            apply(numberRegex, color: palette.number)
+        case .cFamily:
+            apply(cCommentRegex, color: palette.comment, protectedToken: true)
+            apply(cStringRegex, color: palette.string, protectedToken: true)
+            apply(cKeywordRegex, color: palette.keyword)
+            apply(numberRegex, color: palette.number)
+        case .css:
+            apply(cCommentRegex, color: palette.comment, protectedToken: true)
+            apply(cssStringRegex, color: palette.string, protectedToken: true)
+            apply(cssKeywordRegex, color: palette.keyword)
+            apply(numberRegex, color: palette.number)
+        case .html:
+            apply(htmlCommentRegex, color: palette.comment, protectedToken: true)
+            apply(htmlTagRegex, color: palette.key)
+            apply(htmlAttrRegex, color: palette.keyword)
+            apply(htmlStringRegex, color: palette.string, protectedToken: true)
+        case .sql:
+            apply(sqlCommentRegex, color: palette.comment, protectedToken: true)
+            apply(sqlStringRegex, color: palette.string, protectedToken: true)
+            apply(sqlKeywordRegex, color: palette.keyword)
+            apply(numberRegex, color: palette.number)
+        case .yaml:
+            apply(yamlCommentRegex, color: palette.comment, protectedToken: true)
+            apply(yamlKeyRegex, color: palette.key)
+            apply(yamlStringRegex, color: palette.string, protectedToken: true)
             apply(numberRegex, color: palette.number)
         case .json:
             apply(jsonStringRegex, color: palette.string, protectedToken: true)
@@ -228,8 +331,52 @@ enum TextSyntaxHighlighter {
     private static let pythonCommentRegex = try! NSRegularExpression(pattern: #"(?m)#.*$"#)
     private static let pythonStringRegex = try! NSRegularExpression(pattern: #"'''[\s\S]*?'''|"""[\s\S]*?"""|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*""#)
     private static let pythonKeywordRegex = try! NSRegularExpression(
-        pattern: #"\b(?:def|class|if|elif|else|for|while|try|except|finally|return|import|from|as|with|lambda|yield|async|await|pass|break|continue|None|True|False)\b"#
+        pattern: #"\b(?:def|class|if|elif|else|for|while|try|except|finally|return|import|from|as|with|lambda|yield|async|await|pass|break|continue|None|True|False|and|or|not|in|is|global|nonlocal|raise|assert|del)\b"#
     )
+
+    private static let phpCommentRegex = try! NSRegularExpression(pattern: #"//.*|/\*[\s\S]*?\*/|(?m)#.*$"#)
+    private static let phpStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
+    private static let phpKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(?:php|echo|print|function|class|interface|trait|extends|implements|public|private|protected|static|const|var|if|else|elseif|endif|for|foreach|while|do|switch|case|break|continue|return|try|catch|finally|throw|new|clone|instanceof|namespace|use|as|array|true|false|null|and|or|xor)\b"#
+    )
+    private static let phpVariableRegex = try! NSRegularExpression(pattern: #"\$[A-Za-z_][A-Za-z0-9_]*"#)
+
+    private static let cCommentRegex = try! NSRegularExpression(pattern: #"//.*|/\*[\s\S]*?\*/"#)
+    private static let cStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
+    private static let cKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(?:include|define|ifdef|ifndef|endif|pragma|auto|break|case|char|const|continue|default|do|double|else|enum|extern|float|for|goto|if|inline|int|long|register|return|short|signed|sizeof|static|struct|switch|typedef|union|unsigned|void|volatile|while|class|public|private|protected|namespace|template|typename|using|true|false|nullptr|bool|nullptr_t|override|virtual|friend|operator|new|delete|this|try|catch|throw|nil|YES|NO|instancetype|nonatomic|atomic|strong|weak|copy|assign|readonly|readwrite|IBOutlet|IBAction)\b"#
+    )
+    private static let javaKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|final|finally|float|for|goto|if|implements|import|instanceof|int|interface|long|native|new|package|private|protected|public|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|void|volatile|while|true|false|null|var|record|sealed|permits|when|fun|val|object|companion|data|override|suspend)\b"#
+    )
+    private static let goKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(?:break|case|chan|const|continue|default|defer|else|fallthrough|for|func|go|goto|if|import|interface|map|package|range|return|select|struct|switch|type|var|true|false|nil|iota)\b"#
+    )
+    private static let rubyCommentRegex = try! NSRegularExpression(pattern: #"(?m)#.*$"#)
+    private static let rubyStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
+    private static let rubyKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(?:alias|and|begin|break|case|class|def|defined|do|else|elsif|end|ensure|false|for|if|in|module|next|nil|not|or|redo|rescue|retry|return|self|super|then|true|undef|unless|until|when|while|yield)\b"#
+    )
+
+    private static let cssStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
+    private static let cssKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(?:important|from|to|and|or|not|only|screen|print|var|url|rgb|rgba|hsl|hsla|calc|attr)\b|@[\w-]+"#
+    )
+
+    private static let htmlCommentRegex = try! NSRegularExpression(pattern: #"<!--[\s\S]*?-->"#)
+    private static let htmlTagRegex = try! NSRegularExpression(pattern: #"</?[A-Za-z][\w:-]*"#)
+    private static let htmlAttrRegex = try! NSRegularExpression(pattern: #"\s[\w:-]+(?=\=)"#)
+    private static let htmlStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
+
+    private static let sqlCommentRegex = try! NSRegularExpression(pattern: #"--.*|/\*[\s\S]*?\*/"#)
+    private static let sqlStringRegex = try! NSRegularExpression(pattern: #"'(?:[^']|'')*'|"(?:[^"\\]|\\.)*""#)
+    private static let sqlKeywordRegex = try! NSRegularExpression(
+        pattern: #"\b(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR|NOT|NULL|JOIN|LEFT|RIGHT|INNER|OUTER|ON|AS|INTO|VALUES|SET|CREATE|ALTER|DROP|TABLE|INDEX|VIEW|PRIMARY|KEY|FOREIGN|REFERENCES|ORDER|BY|GROUP|HAVING|LIMIT|OFFSET|DISTINCT|UNION|ALL|EXISTS|IN|BETWEEN|LIKE|IS|CASE|WHEN|THEN|ELSE|END|TRUE|FALSE)\b"#
+    )
+
+    private static let yamlCommentRegex = try! NSRegularExpression(pattern: #"(?m)#.*$"#)
+    private static let yamlKeyRegex = try! NSRegularExpression(pattern: #"(?m)^(?:\s*)([A-Za-z_][\w-]*)(?=\s*:)"#)
+    private static let yamlStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
 
     private static let jsonStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*""#)
     private static let jsonKeyRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"(?=\s*:)"#)

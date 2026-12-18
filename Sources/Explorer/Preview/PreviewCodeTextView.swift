@@ -63,7 +63,8 @@ final class PreviewCodeTextView: NSTextView {
 
     override func paste(_ sender: Any?) {
         guard allowsEditing else { return }
-        super.paste(sender)
+        // 强制纯文本，避免粘贴 RTF/HTML 污染语法着色字体与颜色。
+        pasteAsPlainText(sender)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

@@ -84,17 +84,14 @@ struct FilePreviewSessionHost: View {
         PreviewCapability.canDetach(session: session, selectedItem: selectedItem)
     }
 
-    private var previewToolbarTitleMaxWidth: CGFloat {
-        session.isShowingFolderChildPreview ? 56 : 72
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             PreviewChromeView(
                 session: session,
                 // 标题跟列表选中走；session 尚未 replace 时也显示当前文件名。
                 title: selectedItem.name,
-                titleMaxWidth: previewToolbarTitleMaxWidth,
+                // 由顶栏按可用宽度分配，尽量显示完整文件名。
+                titleMaxWidth: .infinity,
                 isContentCollapsed: isEffectivelyCollapsed,
                 placement: .inlinePanel,
                 actions: PreviewChromeActions(

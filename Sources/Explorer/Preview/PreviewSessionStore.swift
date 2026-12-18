@@ -59,10 +59,10 @@ final class PreviewSessionStore: ObservableObject {
     }
 
     /// 切走标签时：保留会话对象，但释放已解码的大图/PDF/文本，避免多标签常驻占内存与主线程。
-    /// 有未保存文本编辑时不清理，以免丢草稿。
+    /// 文本编辑模式中不清理（含未改内容）：否则失焦回来会 `beginLoadTask` → 强制回到预览。
     func suspendInlineLoadedContent(forHostWindowID hostWindowID: UUID) {
         for session in sessions.values where session.hostWindowID == hostWindowID && !session.location.isDetached {
-            if session.text.isEditing && session.text.hasUnsavedChanges {
+            if session.text.isEditing {
                 continue
             }
             session.browseContentPrefetcher.cancel()

@@ -20,4 +20,10 @@ enum RightPanelChromeMetrics {
     static let searchMinWidth: CGFloat = 72
     /// 窄到一定程度后隐藏匹配计数与上下翻页，只留输入。
     static let searchCompactBelow: CGFloat = 140
+
+    /// 文件名标题最小可视宽度；更窄时优先压缩/隐藏搜索，而不是一上来就省略文件名。
+    static let titleMinWidth: CGFloat = 48
+
+    /// 溢出工具栏（图标按钮区）保底宽度。
+    static let overflowToolbarFloor: CGFloat = 28
 }

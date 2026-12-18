@@ -83,4 +83,35 @@ final class PreviewSessionStoreTests: XCTestCase {
 
         store.remove(detached.id)
     }
+
+    func testSuspendInlineLoadedContentKeepsEditingSessionEvenWithoutDirtyChanges() {
+        let store = PreviewSessionStore.shared
+        let hostID = UUID()
+        let editing = PreviewSession(hostWindowID: hostID, file: makeFileItem(id: "editing"))
+        editing.content.textContent = "hello"
+        editing.content.loadPhase = .loaded
+        editing.text.displayMode = .editing
+        editing.text.hasUnsavedChanges = false
+
+        let viewing = PreviewSession(hostWindowID: hostID, file: makeFileItem(id: "viewing"))
+        viewing.content.textContent = "world"
+        viewing.content.loadPhase = .loaded
+        viewing.text.displayMode = .viewing
+
+        store.register(editing)
+        store.register(viewing)
+        defer {
+            store.remove(editing.id)
+            store.remove(viewing.id)
+        }
+
+        store.suspendInlineLoadedContent(forHostWindowID: hostID)
+
+        XCTAssertEqual(editing.content.textContent, "hello")
+        XCTAssertEqual(editing.text.displayMode, .editing)
+        XCTAssertFalse(editing.needsReloadAfterTabSuspend)
+
+        XCTAssertEqual(viewing.content.textContent, "")
+        XCTAssertTrue(viewing.needsReloadAfterTabSuspend)
+    }
 }

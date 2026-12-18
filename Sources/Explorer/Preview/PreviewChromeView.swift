@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import FileList
 
@@ -73,25 +74,18 @@ struct PreviewChromeView: View {
         let secondaryReserve = CGFloat(secondaryCount) * (icon + spacing)
 
         let middleBudget = max(0, remainingAfterChrome - secondaryReserve)
-        let titleBudget = min(titleMaxWidth, max(24, middleBudget * 0.35))
-        let afterTitle = max(0, middleBudget - titleBudget - spacing)
-
-        let wantsSearch = showsToolbarItems
-            && session.toolbarFileItem.map { session.showsPreviewTextSearch(for: $0) } == true
-        let wantsEpub = showsToolbarItems
-            && session.toolbarFileItem.map { session.showsEpubChapterPicker(for: $0) } == true
-        let showEpub = wantsEpub && afterTitle >= icon + RightPanelChromeMetrics.searchRevealWidth
-        let epubReserve = showEpub ? icon + spacing : 0
-
-        let searchBudget = max(0, afterTitle - epubReserve)
-        let showSearch = wantsSearch && searchBudget >= RightPanelChromeMetrics.searchMinWidth
-        let searchWidth = showSearch
-            ? min(RightPanelChromeMetrics.searchIdealWidth, searchBudget)
-            : 0
-        let afterSearch = max(0, searchBudget - (showSearch ? searchWidth + spacing : 0))
-        let showOverflowToolbar = showsToolbarItems
-            && session.toolbarFileItem != nil
-            && afterSearch >= 28
+        let layout = Self.resolveToolbarLayout(
+            title: title,
+            titleMaxWidth: titleMaxWidth,
+            middleBudget: middleBudget,
+            spacing: spacing,
+            icon: icon,
+            wantsSearch: showsToolbarItems
+                && session.toolbarFileItem.map { session.showsPreviewTextSearch(for: $0) } == true,
+            wantsEpub: showsToolbarItems
+                && session.toolbarFileItem.map { session.showsEpubChapterPicker(for: $0) } == true,
+            wantsOverflow: showsToolbarItems && session.toolbarFileItem != nil
+        )
 
         HStack(spacing: spacing) {
             if showsCollapse, let onToggleCollapse = actions.onToggleCollapse {
@@ -120,10 +114,12 @@ struct PreviewChromeView: View {
                 .font(.callout)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .frame(minWidth: 0, maxWidth: titleBudget, alignment: .leading)
-                .layoutPriority(0)
+                .frame(minWidth: 0, maxWidth: layout.titleBudget, alignment: .leading)
+                .layoutPriority(2)
+                .help(title)
 
-            if let archiveSelectionCaption = session.archiveSelectionCaption, middleBudget > titleBudget + 48 {
+            if let archiveSelectionCaption = session.archiveSelectionCaption,
+               middleBudget > layout.titleBudget + layout.searchWidth + 64 {
                 Text(archiveSelectionCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -133,24 +129,25 @@ struct PreviewChromeView: View {
             }
 
             Spacer(minLength: 0)
+                .layoutPriority(0)
 
-            if showEpub {
+            if layout.showEpub {
                 PreviewEpubChapterMenu(session: session)
-                    .layoutPriority(1)
+                    .layoutPriority(3)
             }
 
-            if showSearch {
-                PreviewTextSearchToolbarControls(session: session, maxWidth: searchWidth)
-                    .layoutPriority(1)
-            }
-
-            if showOverflowToolbar, let item = session.toolbarFileItem {
+            if layout.showOverflowToolbar, let item = session.toolbarFileItem {
                 PreviewToolbarOverflowLayout(
                     spacing: 4,
                     items: session.previewToolbarItems(for: item)
                 )
-                .frame(minWidth: 0, maxWidth: afterSearch, alignment: .trailing)
-                .layoutPriority(1)
+                .frame(minWidth: 0, maxWidth: layout.overflowMaxWidth, alignment: .trailing)
+                .layoutPriority(3)
+            }
+
+            if layout.showSearch {
+                PreviewTextSearchToolbarControls(session: session, maxWidth: layout.searchWidth)
+                    .layoutPriority(4)
             }
 
             if showSecondaryWindowActions {
@@ -207,5 +204,101 @@ struct PreviewChromeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .clipped()
+    }
+
+    private struct ToolbarLayout {
+        var titleBudget: CGFloat
+        var showSearch: Bool
+        var searchWidth: CGFloat
+        var showEpub: Bool
+        var showOverflowToolbar: Bool
+        var overflowMaxWidth: CGFloat
+    }
+
+    /// 优先保证文件名完整显示；搜索靠右。面板变窄时先压缩搜索，再省略文件名。
+    private static func resolveToolbarLayout(
+        title: String,
+        titleMaxWidth: CGFloat,
+        middleBudget: CGFloat,
+        spacing: CGFloat,
+        icon: CGFloat,
+        wantsSearch: Bool,
+        wantsEpub: Bool,
+        wantsOverflow: Bool
+    ) -> ToolbarLayout {
+        let minTitle = RightPanelChromeMetrics.titleMinWidth
+        let overflowFloor = wantsOverflow ? RightPanelChromeMetrics.overflowToolbarFloor : 0
+        let preferredTitle = min(titleMaxWidth, max(minTitle, measuredTitleWidth(title)))
+
+        let epubCostIfShown = wantsEpub ? icon + spacing : 0
+        let overflowCostIfShown = overflowFloor > 0 ? overflowFloor + spacing : 0
+
+        // 1) 搜索：在保住最小文件名后，尽量给到理想宽度；不够则压缩，再不够则隐藏。
+        let spaceForSearch = max(
+            0,
+            middleBudget - preferredTitle - spacing - epubCostIfShown - overflowCostIfShown
+        )
+        let showSearch: Bool
+        let searchWidth: CGFloat
+        if wantsSearch, spaceForSearch >= RightPanelChromeMetrics.searchIdealWidth {
+            showSearch = true
+            searchWidth = RightPanelChromeMetrics.searchIdealWidth
+        } else if wantsSearch {
+            // 文件名保 preferred；搜索吃剩余（可压到 min）。
+            let squeezed = max(
+                0,
+                middleBudget - minTitle - spacing - epubCostIfShown - overflowCostIfShown
+            )
+            if squeezed >= RightPanelChromeMetrics.searchMinWidth {
+                showSearch = true
+                searchWidth = min(RightPanelChromeMetrics.searchIdealWidth, squeezed)
+            } else {
+                showSearch = false
+                searchWidth = 0
+            }
+        } else {
+            showSearch = false
+            searchWidth = 0
+        }
+        let searchCost = showSearch ? searchWidth + spacing : 0
+
+        // 2) Epub
+        let remainingAfterSearch = max(0, middleBudget - searchCost)
+        let showEpub = wantsEpub
+            && remainingAfterSearch >= minTitle + spacing + icon + overflowCostIfShown
+        let epubCost = showEpub ? icon + spacing : 0
+
+        // 3) 标题 vs 溢出工具栏：优先完整文件名，工具栏拿剩余。
+        let remaining = max(0, middleBudget - searchCost - epubCost)
+        let showOverflowToolbar = wantsOverflow && remaining >= minTitle + spacing + overflowFloor
+        let titleBudget: CGFloat
+        let overflowMaxWidth: CGFloat
+        if showOverflowToolbar {
+            if remaining >= preferredTitle + spacing + overflowFloor {
+                titleBudget = preferredTitle
+                overflowMaxWidth = remaining - preferredTitle - spacing
+            } else {
+                titleBudget = max(minTitle, remaining - overflowFloor - spacing)
+                overflowMaxWidth = max(overflowFloor, remaining - titleBudget - spacing)
+            }
+        } else {
+            titleBudget = min(titleMaxWidth, max(minTitle, remaining))
+            overflowMaxWidth = 0
+        }
+
+        return ToolbarLayout(
+            titleBudget: titleBudget,
+            showSearch: showSearch,
+            searchWidth: searchWidth,
+            showEpub: showEpub,
+            showOverflowToolbar: showOverflowToolbar,
+            overflowMaxWidth: overflowMaxWidth
+        )
+    }
+
+    private static func measuredTitleWidth(_ title: String) -> CGFloat {
+        let font = NSFont.preferredFont(forTextStyle: .callout)
+        let width = (title as NSString).size(withAttributes: [.font: font]).width
+        return ceil(width) + 4
     }
 }

@@ -49,12 +49,13 @@ struct TextFilePreview: NSViewRepresentable {
         textView.allowsEditing = isEditing
         textView.isEditable = isEditing
         textView.isSelectable = true
-        textView.isRichText = !isEditing
+        // 保持富文本，语法着色依赖 attributed foreground；粘贴走纯文本。
+        textView.isRichText = true
         textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         textView.textContainer?.lineFragmentPadding = 0
         Self.applyTextContainerInset(to: textView, showLineNumbers: showLineNumbers, edgeInset: textContentInset)
         textView.textStorage?.setAttributedString(
-            Self.makeDisplayAttributedString(text: text, fontSize: fontSize, isEditing: isEditing)
+            TextSyntaxHighlighter.makePlainText(text: text, fontSize: fontSize)
         )
         PreviewTextWrapLayout.applyParagraphWrapStyle(to: textView, wrapLines: wrapLines)
         Self.applyEditingChrome(to: textView, scrollView: scrollView, isEditing: isEditing)
@@ -68,6 +69,11 @@ struct TextFilePreview: NSViewRepresentable {
         }
         context.coordinator.installSelectionTracking(for: textView)
         context.coordinator.installTextChangeTracking(for: textView, isEditing: isEditing)
+        context.coordinator.rememberEditingHighlightContext(
+            fileExtension: fileExtension,
+            fontSize: fontSize,
+            wrapLines: wrapLines
+        )
         context.coordinator.wrapLayout.wrapLinesEnabled = wrapLines
         context.coordinator.wrapLayout.lastWrapLines = wrapLines
         context.coordinator.lastShowLineNumbers = showLineNumbers
@@ -87,17 +93,19 @@ struct TextFilePreview: NSViewRepresentable {
             coordinator: context.coordinator.wrapLayout
         )
         PreviewTextWrapLayout.scheduleDeferredLayout(textView: textView, scrollView: scrollView, wrapLines: wrapLines)
-        if !isEditing {
-            let isDark = textView.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            context.coordinator.lastHighlightKey = "\(text.hashValue)|\(fileExtension)|\(fontSize)|\(isDark)"
-            context.coordinator.applyHighlight(
-                text: text,
-                fileExtension: fileExtension,
-                fontSize: fontSize,
-                wrapLines: wrapLines,
-                textView: textView
-            )
-        }
+        let isDark = isEditing
+            ? false
+            : textView.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        context.coordinator.lastHighlightKey = "\(text.hashValue)|\(fileExtension)|\(fontSize)|\(isDark)|edit:\(isEditing)"
+        context.coordinator.applyHighlight(
+            text: text,
+            fileExtension: fileExtension,
+            fontSize: fontSize,
+            wrapLines: wrapLines,
+            textView: textView,
+            forceLightAppearance: isEditing,
+            replaceStorage: true
+        )
         if isEditing {
             context.coordinator.activateEditingFocus(on: textView)
         }
@@ -124,12 +132,17 @@ struct TextFilePreview: NSViewRepresentable {
         } else {
             Self.applyEditingChrome(to: textView, scrollView: scrollView, isEditing: isEditing)
         }
+        context.coordinator.rememberEditingHighlightContext(
+            fileExtension: fileExtension,
+            fontSize: fontSize,
+            wrapLines: wrapLines
+        )
 
         if let previewTextView = textView as? PreviewCodeTextView {
             previewTextView.allowsEditing = isEditing
         }
         textView.isEditable = isEditing
-        textView.isRichText = !isEditing
+        textView.isRichText = true
 
         if !isEditing, textView.string != text {
             textView.textStorage?.setAttributedString(TextSyntaxHighlighter.makePlainText(text: text, fontSize: fontSize))
@@ -142,11 +155,12 @@ struct TextFilePreview: NSViewRepresentable {
             context.coordinator.lineNumberRuler?.needsDisplay = true
         }
         if textView.font?.pointSize != fontSize {
-            textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+            // 不直接改 textView.font，避免冲掉语法着色；交给高亮刷新字体。
+            context.coordinator.lastHighlightKey = nil
         }
         if !isEditing {
             let isDark = textView.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let highlightKey = "\(text.hashValue)|\(fileExtension)|\(fontSize)|\(isDark)"
+            let highlightKey = "\(text.hashValue)|\(fileExtension)|\(fontSize)|\(isDark)|edit:false"
             if context.coordinator.lastHighlightKey != highlightKey {
                 context.coordinator.lastHighlightKey = highlightKey
                 context.coordinator.applyHighlight(
@@ -154,7 +168,9 @@ struct TextFilePreview: NSViewRepresentable {
                     fileExtension: fileExtension,
                     fontSize: fontSize,
                     wrapLines: wrapLines,
-                    textView: textView
+                    textView: textView,
+                    forceLightAppearance: false,
+                    replaceStorage: true
                 )
             }
         }
@@ -222,8 +238,6 @@ struct TextFilePreview: NSViewRepresentable {
             }
         }
 
-        guard !isEditing else { return }
-
         let coordinator = context.coordinator
         let hasActiveContentSearchJump =
             contentSearchJumpLine != nil
@@ -234,6 +248,7 @@ struct TextFilePreview: NSViewRepresentable {
         if coordinator.lastSearchQuery != searchQuery {
             coordinator.lastSearchQuery = searchQuery
             coordinator.searchCurrentIndex = 0
+            coordinator.invalidateSearchRangeCache()
             coordinator.applySearchHighlightsInPlace(
                 textView: textView,
                 // 有待处理的内容搜索跳转时不要滚到第 0 个匹配，避免盖住目标行。
@@ -277,6 +292,9 @@ struct TextFilePreview: NSViewRepresentable {
                 scrollToCurrent: true
             )
         }
+
+        // 目录内容搜索跳转仅在只读预览时处理，避免打断编辑光标。
+        guard !isEditing else { return }
 
         if (coordinator.lastContentSearchJumpToken != contentSearchJumpToken
             || coordinator.lastContentSearchJumpEpoch != contentSearchJumpEpoch),
@@ -335,6 +353,10 @@ struct TextFilePreview: NSViewRepresentable {
         private var cachedSearchRangeTextLength = -1
         private var cachedSyntaxHighlight: NSAttributedString?
         private var renderWorkItem: DispatchWorkItem?
+        private var editingHighlightWorkItem: DispatchWorkItem?
+        private var editingHighlightFileExtension: String = ""
+        private var editingHighlightFontSize: CGFloat = NSFont.systemFontSize
+        private var editingHighlightWrapLines: Bool = true
         private var generation: UInt64 = 0
         private var selectionObserver: NSObjectProtocol?
         private var firstResponderObserver: NSObjectProtocol?
@@ -358,6 +380,7 @@ struct TextFilePreview: NSViewRepresentable {
 
         deinit {
             renderWorkItem?.cancel()
+            editingHighlightWorkItem?.cancel()
             deferredJumpWorkItem?.cancel()
             if let selectionObserver {
                 NotificationCenter.default.removeObserver(selectionObserver)
@@ -373,10 +396,42 @@ struct TextFilePreview: NSViewRepresentable {
                 previewTextView.onTextContentChanged = { [weak self, weak textView] in
                     guard let self, let textView else { return }
                     self.onLiveContentChange?(textView.string)
+                    self.invalidateSearchRangeCache()
+                    self.scheduleEditingHighlightRefresh(for: textView)
                 }
             } else {
+                editingHighlightWorkItem?.cancel()
+                editingHighlightWorkItem = nil
                 previewTextView.onTextContentChanged = nil
             }
+        }
+
+        func rememberEditingHighlightContext(
+            fileExtension: String,
+            fontSize: CGFloat,
+            wrapLines: Bool
+        ) {
+            editingHighlightFileExtension = fileExtension
+            editingHighlightFontSize = fontSize
+            editingHighlightWrapLines = wrapLines
+        }
+
+        private func scheduleEditingHighlightRefresh(for textView: NSTextView) {
+            editingHighlightWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self, weak textView] in
+                guard let self, let textView else { return }
+                self.applyHighlight(
+                    text: textView.string,
+                    fileExtension: self.editingHighlightFileExtension,
+                    fontSize: self.editingHighlightFontSize,
+                    wrapLines: self.editingHighlightWrapLines,
+                    textView: textView,
+                    forceLightAppearance: true,
+                    replaceStorage: false
+                )
+            }
+            editingHighlightWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: work)
         }
 
         func activateEditingFocus(on textView: NSTextView) {
@@ -403,29 +458,45 @@ struct TextFilePreview: NSViewRepresentable {
             scrollView: NSScrollView
         ) {
             renderWorkItem?.cancel()
-            lastHighlightedSearchRanges = []
-            invalidateSearchRangeCache()
-            if searchMatchCount != 0 { searchMatchCount = 0 }
-            publishSearchCurrentIndex()
+            rememberEditingHighlightContext(
+                fileExtension: fileExtension,
+                fontSize: fontSize,
+                wrapLines: wrapLines
+            )
 
             switch newMode {
             case .editing:
+                editingHighlightWorkItem?.cancel()
                 lastHighlightKey = nil
-                let plain = textView.string.isEmpty ? text : textView.string
-                textView.textStorage?.setAttributedString(
-                    TextFilePreview.makeDisplayAttributedString(text: plain, fontSize: fontSize, isEditing: true)
-                )
-                PreviewTextWrapLayout.applyParagraphWrapStyle(to: textView, wrapLines: wrapLines)
-                textView.isRichText = false
+                // 保留搜索词；高亮会在语法着色完成后重新叠上。
+                lastHighlightedSearchRanges = []
+                invalidateSearchRangeCache()
+                textView.isRichText = true
                 textView.isEditable = true
                 if let previewTextView = textView as? PreviewCodeTextView {
                     previewTextView.allowsEditing = true
                 }
                 TextFilePreview.applyEditingChrome(to: textView, scrollView: scrollView, isEditing: true)
+                let live = textView.string.isEmpty ? text : textView.string
+                let isDark = false
+                lastHighlightKey = "\(live.hashValue)|\(fileExtension)|\(fontSize)|\(isDark)|edit:true"
+                applyHighlight(
+                    text: live,
+                    fileExtension: fileExtension,
+                    fontSize: fontSize,
+                    wrapLines: wrapLines,
+                    textView: textView,
+                    forceLightAppearance: true,
+                    replaceStorage: true
+                )
                 lineNumberRuler?.needsDisplay = true
                 onLiveContentChange?(textView.string)
                 activateEditingFocus(on: textView)
             case .viewing:
+                editingHighlightWorkItem?.cancel()
+                editingHighlightWorkItem = nil
+                lastHighlightedSearchRanges = []
+                invalidateSearchRangeCache()
                 textView.isEditable = false
                 textView.isRichText = true
                 if let previewTextView = textView as? PreviewCodeTextView {
@@ -438,13 +509,15 @@ struct TextFilePreview: NSViewRepresentable {
                 PreviewTextWrapLayout.applyParagraphWrapStyle(to: textView, wrapLines: wrapLines)
                 PreviewTextWrapLayout.invalidateLayout(textView: textView)
                 let isDark = textView.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                lastHighlightKey = "\(text.hashValue)|\(fileExtension)|\(fontSize)|\(isDark)"
+                lastHighlightKey = "\(text.hashValue)|\(fileExtension)|\(fontSize)|\(isDark)|edit:false"
                 applyHighlight(
                     text: text,
                     fileExtension: fileExtension,
                     fontSize: fontSize,
                     wrapLines: wrapLines,
-                    textView: textView
+                    textView: textView,
+                    forceLightAppearance: false,
+                    replaceStorage: true
                 )
             }
 
@@ -609,12 +682,16 @@ struct TextFilePreview: NSViewRepresentable {
             fileExtension: String,
             fontSize: CGFloat,
             wrapLines: Bool,
-            textView: NSTextView
+            textView: NSTextView,
+            forceLightAppearance: Bool,
+            replaceStorage: Bool
         ) {
             generation &+= 1
             let currentGeneration = generation
             renderWorkItem?.cancel()
-            let isDark = textView.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let isDark = forceLightAppearance
+                ? false
+                : textView.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
 
             var workItem: DispatchWorkItem!
             workItem = DispatchWorkItem { [weak self] in
@@ -631,14 +708,26 @@ struct TextFilePreview: NSViewRepresentable {
                     guard textView.string == text else { return }
                     self.cachedSyntaxHighlight = highlighted
                     let selectedRange = textView.selectedRange()
-                    textView.textStorage?.setAttributedString(highlighted)
+                    if let storage = textView.textStorage {
+                        let undo = textView.undoManager
+                        undo?.disableUndoRegistration()
+                        if replaceStorage {
+                            storage.setAttributedString(highlighted)
+                        } else {
+                            TextSyntaxHighlighter.applyHighlightColorsInPlace(to: storage, from: highlighted)
+                        }
+                        undo?.enableUndoRegistration()
+                    }
                     PreviewTextWrapLayout.applyParagraphWrapStyle(to: textView, wrapLines: wrapLines)
                     PreviewTextWrapLayout.invalidateLayout(textView: textView)
                     self.lastHighlightedSearchRanges = []
-                    // 整段替换 attributedString 会打乱滚动位置；有搜索时一律滚回当前匹配。
+                    // 语法着色后重新叠搜索底色；整段替换时若有查询则滚到当前匹配。
+                    let hasSearchQuery = !self.lastSearchQuery
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .isEmpty
                     self.applySearchHighlightsInPlace(
                         textView: textView,
-                        scrollToCurrent: !self.lastSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        scrollToCurrent: replaceStorage && hasSearchQuery
                     )
                     if selectedRange.location <= textView.string.utf16.count {
                         let nsLength = (textView.string as NSString).length
@@ -659,25 +748,7 @@ struct TextFilePreview: NSViewRepresentable {
 
     private static let lineNumberGutterGap: CGFloat = 4
     private static let editingBackgroundColor = NSColor.white
-    private static let editingTextColor = NSColor.black
-
-    private static func makeDisplayAttributedString(
-        text: String,
-        fontSize: CGFloat,
-        isEditing: Bool
-    ) -> NSAttributedString {
-        let plain = TextSyntaxHighlighter.makePlainText(text: text, fontSize: fontSize)
-        guard isEditing else { return plain }
-        let mutable = NSMutableAttributedString(attributedString: plain)
-        let fullRange = NSRange(location: 0, length: mutable.length)
-        mutable.addAttribute(.foregroundColor, value: editingTextColor, range: fullRange)
-        mutable.addAttribute(
-            .font,
-            value: NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular),
-            range: fullRange
-        )
-        return mutable
-    }
+    private static let editingPlainTextColor = NSColor(calibratedWhite: 0.12, alpha: 1)
 
     private static func applyEditingChrome(
         to textView: NSTextView,
@@ -693,11 +764,11 @@ struct TextFilePreview: NSViewRepresentable {
             scrollView.contentView.backgroundColor = editingBackgroundColor
             textView.drawsBackground = true
             textView.backgroundColor = editingBackgroundColor
-            textView.textColor = editingTextColor
-            textView.insertionPointColor = editingTextColor
+            // 不设置 textColor：会整段覆盖语法着色；新输入用 typingAttributes。
+            textView.insertionPointColor = editingPlainTextColor
             textView.typingAttributes = [
                 .font: font,
-                .foregroundColor: editingTextColor,
+                .foregroundColor: editingPlainTextColor,
             ]
         } else {
             scrollView.drawsBackground = false
@@ -706,7 +777,6 @@ struct TextFilePreview: NSViewRepresentable {
             scrollView.contentView.backgroundColor = .clear
             textView.drawsBackground = false
             textView.backgroundColor = .clear
-            textView.textColor = .labelColor
             textView.insertionPointColor = .labelColor
             textView.typingAttributes = [
                 .font: font,
