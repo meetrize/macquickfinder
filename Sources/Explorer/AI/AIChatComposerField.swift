@@ -237,6 +237,14 @@ enum AIChatComposerMetrics {
     }
 }
 
+/// 发送按钮配色（对齐参考图取样：灰 #909090 / 绿 #00B868 / 停止环 #707070）。
+enum AIComposerSendStyle {
+    static let sendDisabled = Color(red: 144 / 255, green: 144 / 255, blue: 144 / 255)
+    static let sendEnabled = Color(red: 0 / 255, green: 184 / 255, blue: 104 / 255)
+    static let stopFill = Color(red: 240 / 255, green: 240 / 255, blue: 240 / 255)
+    static let stopInk = Color(red: 112 / 255, green: 112 / 255, blue: 112 / 255)
+}
+
 /// 支持 ⌘V/C/X/A/Z 的 AI 输入文本视图；↩ 发送、⇧↩ 换行。
 private final class AIChatComposerTextView: NSTextView {
     var onSubmit: (() -> Void)?

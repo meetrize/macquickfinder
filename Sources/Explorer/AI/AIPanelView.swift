@@ -736,18 +736,24 @@ struct AIPanelView: View {
                 slashCommandMenu
             }
 
-            AIChatComposerField(
-                text: $chat.draft,
-                minHeight: AIChatComposerMetrics.minHeight,
-                maxHeight: AIChatComposerMetrics.maxHeight,
-                focusToken: composerFocusToken,
-                onHeightChange: { composerHeight = $0 },
-                onSubmit: {
-                    chat.sendDraft(cwd: cwd, selectedPaths: selectedPaths)
-                }
-            )
-            .frame(height: composerHeight)
-            .padding(.horizontal, 6)
+            HStack(alignment: .bottom, spacing: 6) {
+                AIChatComposerField(
+                    text: $chat.draft,
+                    minHeight: AIChatComposerMetrics.minHeight,
+                    maxHeight: AIChatComposerMetrics.maxHeight,
+                    focusToken: composerFocusToken,
+                    onHeightChange: { composerHeight = $0 },
+                    onSubmit: {
+                        chat.sendDraft(cwd: cwd, selectedPaths: selectedPaths)
+                    }
+                )
+                .frame(height: composerHeight)
+
+                composerSendButton
+                    .padding(.bottom, 2)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 4)
             .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -771,26 +777,75 @@ struct AIPanelView: View {
                     .lineLimit(1)
 
                 Spacer(minLength: 0)
-
-                if chat.isStreaming {
-                    Button(L10n.AI.Chat.stop) {
-                        chat.stopStreaming()
-                    }
-                    .keyboardShortcut(.cancelAction)
-                }
-                Button {
-                    chat.sendDraft(cwd: cwd, selectedPaths: selectedPaths)
-                } label: {
-                    Label(L10n.AI.Chat.send, systemImage: "paperplane.fill")
-                }
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(!chat.canSend)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
             }
         }
         .padding(10)
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    /// 发送 / 停止：空内容灰、可发送绿、流式中为暂停环。
+    private var composerSendButton: some View {
+        let streaming = chat.isStreaming
+        let canSend = chat.canSend
+        return Button {
+            if streaming {
+                chat.stopStreaming()
+            } else {
+                chat.sendDraft(cwd: cwd, selectedPaths: selectedPaths)
+            }
+        } label: {
+            composerSendButtonLabel(streaming: streaming, canSend: canSend)
+        }
+        .buttonStyle(.plain)
+        .disabled(!streaming && !canSend)
+        .help(streaming ? L10n.AI.Chat.stop : L10n.AI.Chat.send)
+        .accessibilityLabel(streaming ? L10n.AI.Chat.stop : L10n.AI.Chat.send)
+        .background(
+            Group {
+                Button(action: { chat.sendDraft(cwd: cwd, selectedPaths: selectedPaths) }) {
+                    EmptyView()
+                }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(streaming || !canSend)
+
+                Button(action: { chat.stopStreaming() }) {
+                    EmptyView()
+                }
+                .keyboardShortcut(.cancelAction)
+                .disabled(!streaming)
+            }
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .allowsHitTesting(false)
+        )
+    }
+
+    private func composerSendButtonLabel(streaming: Bool, canSend: Bool) -> some View {
+        ZStack {
+            if streaming {
+                Circle()
+                    .fill(AIComposerSendStyle.stopFill)
+                Circle()
+                    .strokeBorder(AIComposerSendStyle.stopInk, lineWidth: 2.25)
+                    .padding(3.5)
+                HStack(spacing: 3) {
+                    Capsule()
+                        .fill(AIComposerSendStyle.stopInk)
+                        .frame(width: 2.5, height: 9)
+                    Capsule()
+                        .fill(AIComposerSendStyle.stopInk)
+                        .frame(width: 2.5, height: 9)
+                }
+            } else {
+                Circle()
+                    .fill(canSend ? AIComposerSendStyle.sendEnabled : AIComposerSendStyle.sendDisabled)
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: 28, height: 28)
+        .contentShape(Circle())
     }
 
     private var modePickerMenu: some View {
