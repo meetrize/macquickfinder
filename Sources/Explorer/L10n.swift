@@ -1277,6 +1277,15 @@ enum L10n {
             static var askAIContinuePrompt: String {
                 ModuleLocalization.localized("ai.actions.ask_ai_continue_prompt", bundle: .module)
             }
+            static var askAIContinueHelpRepair: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_continue_help_repair", bundle: .module)
+            }
+            static var askAIContinueHelpSynthesize: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_continue_help_synthesize", bundle: .module)
+            }
+            static var askAIContinueHelpAdvance: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_continue_help_advance", bundle: .module)
+            }
             static var askAISynthesize: String {
                 ModuleLocalization.localized("ai.actions.ask_ai_synthesize", bundle: .module)
             }

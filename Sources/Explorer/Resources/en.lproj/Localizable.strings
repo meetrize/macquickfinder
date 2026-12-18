@@ -46,12 +46,15 @@
 "ai.actions.allow_without_approval_help" = "When on, MeoFind auto-applies suggestions (write/shell/open) without asking. Turn off anytime here or in Settings → AI.";
 "ai.actions.applied_hint" = "Some actions were applied.";
 "ai.actions.apply_selected" = "Apply selected";
-"ai.actions.ask_ai_advance" = "Continue the workflow";
+"ai.actions.ask_ai_advance" = "Continue";
 "ai.actions.ask_ai_advance_display" = "Continue after local writes";
 "ai.actions.ask_ai_advance_prompt" = "The local write/mkdir (or similar) steps below succeeded. Continue the user's original task now: emit the next ```meofind-actions``` batch (more files, shell, open/preview, etc.) until the deliverable is done. Prefer concrete actions over long prose. When everything is finished, give a short natural-language summary with paths and how to open/preview. Do NOT use DSML/tool_calls/invoke XML—only fenced ```meofind-actions```.";
-"ai.actions.ask_ai_continue" = "Ask AI to continue";
+"ai.actions.ask_ai_continue" = "Continue";
+"ai.actions.ask_ai_continue_help_advance" = "Resume so the AI can run the next steps";
+"ai.actions.ask_ai_continue_help_repair" = "Resume so the AI can fix the failed local step";
+"ai.actions.ask_ai_continue_help_synthesize" = "Resume so the AI can answer using the local results";
 "ai.actions.ask_ai_continue_prompt" = "Local action results are below (including exit 0 cases that still failed, e.g. port in use). Diagnose real failures and reply with a new ```meofind-actions``` block to finish the task—do not only explain in words. If a probe shows one tool missing but another already works (e.g. Google Chrome found while chromium is absent), use the working tool; do NOT install software unless the user explicitly asked.";
-"ai.actions.ask_ai_synthesize" = "Ask AI to summarize results";
+"ai.actions.ask_ai_synthesize" = "Continue";
 "ai.actions.ask_ai_synthesize_display" = "Summarize local results";
 "ai.actions.ask_ai_synthesize_prompt" = "The local action results are below (and already in the conversation). Answer the user's original question in clear natural language—use a short table or bullet points when helpful. Do NOT dump the raw output again. Only emit a new ```meofind-actions``` block if you still need more data; otherwise just give the final answer.";
 "ai.actions.bytes %lld" = "(%lld bytes)";
@@ -77,7 +80,7 @@
 "ai.actions.confirm_title" = "Apply AI suggestions?";
 "ai.actions.invalid_paths" = "Invalid path in suggestion.";
 "ai.actions.local_attention_hint %@" = "Attention: %@";
-"ai.actions.local_auto_retry_exhausted %lld" = "Auto-retried %lld times; click to continue";
+"ai.actions.local_auto_retry_exhausted %lld" = "Auto-continue stopped after %lld attempts. Tap Continue if you want to keep going.";
 "ai.actions.local_auto_retry_progress %lld %lld" = "Auto-retry %lld of %lld…";
 "ai.actions.local_copy_command" = "Copy command";
 "ai.actions.local_kind_open" = "Open";

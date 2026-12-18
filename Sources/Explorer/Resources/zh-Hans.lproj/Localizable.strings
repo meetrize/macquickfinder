@@ -46,12 +46,15 @@
 "ai.actions.allow_without_approval_help" = "开启后将自动应用建议（写入/运行命令/打开网页等），不再询问。可随时在此或「设置 → AI」关闭。";
 "ai.actions.applied_hint" = "部分建议已应用。";
 "ai.actions.apply_selected" = "应用所选";
-"ai.actions.ask_ai_advance" = "继续完成任务";
+"ai.actions.ask_ai_advance" = "继续";
 "ai.actions.ask_ai_advance_display" = "写入完成，继续下一步";
 "ai.actions.ask_ai_advance_prompt" = "下面的本机写入/建目录等步骤已成功。请立刻继续完成用户最初的任务：用新的 ```meofind-actions``` 给出下一批可执行步骤（继续写文件、shell、open 预览等），直到交付物完成。优先给动作，少写空话。全部完成后，用简短自然语言说明路径与如何打开/预览。禁止 DSML/tool_calls/invoke XML，只能用 ```meofind-actions``` 代码块。";
-"ai.actions.ask_ai_continue" = "让 AI 根据结果继续";
+"ai.actions.ask_ai_continue" = "继续";
+"ai.actions.ask_ai_continue_help_advance" = "让 AI 继续执行后续步骤";
+"ai.actions.ask_ai_continue_help_repair" = "让 AI 根据失败结果继续修复";
+"ai.actions.ask_ai_continue_help_synthesize" = "让 AI 根据本机结果继续回答";
 "ai.actions.ask_ai_continue_prompt" = "下面是本机执行结果（含 exit 0 但仍失败的情况，例如端口占用）。请诊断真正的失败，并用新的 ```meofind-actions``` 给出可执行修复以完成任务，不要只口头解释。若探测显示某个工具缺失但已有可用替代（例如已找到 Google Chrome、仅 chromium 不存在），请直接用已有工具；除非用户明确要求，否则不要安装软件。";
-"ai.actions.ask_ai_synthesize" = "让 AI 解读结果";
+"ai.actions.ask_ai_synthesize" = "继续";
 "ai.actions.ask_ai_synthesize_display" = "根据本机结果解读";
 "ai.actions.ask_ai_synthesize_prompt" = "下面是本机执行结果（对话历史中也有）。请用清晰的自然语言直接回答用户最初的问题；适合时用简短表格或要点。不要整段重复原始输出。仅在仍缺数据时再输出 ```meofind-actions```；否则只给最终答案。";
 "ai.actions.bytes %lld" = "（%lld 字节）";
@@ -77,7 +80,7 @@
 "ai.actions.confirm_title" = "应用 AI 建议？";
 "ai.actions.invalid_paths" = "建议中的路径无效。";
 "ai.actions.local_attention_hint %@" = "需关注：%@";
-"ai.actions.local_auto_retry_exhausted %lld" = "已自动重试 %lld 次，可手动继续";
+"ai.actions.local_auto_retry_exhausted %lld" = "已自动继续 %lld 次后暂停。若要接着做，请点「继续」。";
 "ai.actions.local_auto_retry_progress %lld %lld" = "自动重试第 %lld / %lld 次…";
 "ai.actions.local_copy_command" = "复制命令";
 "ai.actions.local_kind_open" = "打开";

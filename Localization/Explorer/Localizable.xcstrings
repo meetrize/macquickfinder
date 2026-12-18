@@ -789,13 +789,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue the workflow"
+            "value": "Continue"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续完成任务"
+            "value": "继续"
           }
         }
       }
@@ -840,13 +840,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask AI to continue"
+            "value": "Continue"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让 AI 根据结果继续"
+            "value": "继续"
           }
         }
       }
@@ -874,13 +874,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask AI to summarize results"
+            "value": "Continue"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让 AI 解读结果"
+            "value": "继续"
           }
         }
       }
@@ -1316,13 +1316,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto-retried %lld times; click to continue"
+            "value": "Auto-continue stopped after %lld attempts. Tap Continue if you want to keep going."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已自动重试 %lld 次，可手动继续"
+            "value": "已自动继续 %lld 次后暂停。若要接着做，请点「继续」。"
           }
         }
       }
@@ -28234,6 +28234,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI · %@"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_continue_help_repair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume so the AI can fix the failed local step"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 AI 根据失败结果继续修复"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_continue_help_synthesize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume so the AI can answer using the local results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 AI 根据本机结果继续回答"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_continue_help_advance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume so the AI can run the next steps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 AI 继续执行后续步骤"
           }
         }
       }

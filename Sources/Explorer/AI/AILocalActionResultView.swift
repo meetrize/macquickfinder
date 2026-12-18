@@ -49,26 +49,22 @@ struct AILocalActionResultView: View {
                 }
             }
 
-            if showsContinueButton, !chat.isStreaming {
-                if result.needsAIIntervention {
-                    continueFooter(
-                        kind: .repair,
-                        hint: result.attentionReasons.first.map(L10n.AI.Actions.localAttentionHint),
-                        tint: .orange
-                    )
-                } else if result.needsObservationSynthesis {
-                    continueFooter(
-                        kind: .synthesize,
-                        hint: nil,
-                        tint: .accentColor
-                    )
-                } else if result.needsWorkflowContinue {
-                    continueFooter(
-                        kind: .advance,
-                        hint: nil,
-                        tint: .accentColor
-                    )
-                }
+            if let continueKind = manualContinueKind(for: result) {
+                continueFooter(
+                    kind: continueKind,
+                    hint: continueKind == .repair
+                        ? result.attentionReasons.first.map(L10n.AI.Actions.localAttentionHint)
+                        : nil,
+                    tint: continueKind == .repair ? .orange : .accentColor,
+                    showsButton: shouldShowManualContinueButton(for: result)
+                )
+            } else if shouldShowAutoContinueProgress(for: result) {
+                Text(L10n.AI.Actions.localAutoRetryProgress(
+                    chat.previewVerifyAutoRound,
+                    AIChatController.maxPreviewVerifyAutoRounds
+                ))
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
             }
         }
         .padding(8)
@@ -83,11 +79,61 @@ struct AILocalActionResultView: View {
         )
     }
 
+    /// 本条是否仍需要某种跟进（修复 / 解读 / 推进工作流）。
+    private func manualContinueKind(
+        for result: AILocalActionResultParser.Parsed
+    ) -> AIChatController.LocalActionContinueKind? {
+        guard showsContinueButton else { return nil }
+        if result.needsAIIntervention { return .repair }
+        if result.needsObservationSynthesis { return .synthesize }
+        if result.needsWorkflowContinue { return .advance }
+        return nil
+    }
+
+    /// 自动续跑进行中：只显示进度，不抢手动按钮。
+    private func shouldShowAutoContinueProgress(
+        for result: AILocalActionResultParser.Parsed
+    ) -> Bool {
+        guard showsContinueButton else { return false }
+        guard manualContinueKind(for: result) != nil else { return false }
+        guard chat.isLocalActionAutoContinueInFlight else { return false }
+        // 其后已有可见回复，说明流程已接上，不必再刷进度。
+        return !hasVisibleFollowUpAfterThisMessage
+    }
+
+    /// 仅在「对话卡住、需要用户接手」时显示「继续」。
+    private func shouldShowManualContinueButton(
+        for result: AILocalActionResultParser.Parsed
+    ) -> Bool {
+        guard showsContinueButton else { return false }
+        guard manualContinueKind(for: result) != nil else { return false }
+        guard !chat.isStreaming else { return false }
+        // 自动还在跑：交给自动，不出现手动按钮。
+        if chat.isLocalActionAutoContinueInFlight { return false }
+        // 后面已经接上助手/本机消息：流程未断，隐藏。
+        if hasVisibleFollowUpAfterThisMessage { return false }
+        // 自动用尽，或从未自动且本条仍是末尾 → 需要用户点「继续」。
+        return true
+    }
+
+    /// 本条 localAction 之后是否已有可见的助手/本机消息（表示对话已续上）。
+    private var hasVisibleFollowUpAfterThisMessage: Bool {
+        let messages = chat.activeMessages
+        guard let idx = messages.firstIndex(where: { $0.id == message.id }) else {
+            return false
+        }
+        return messages[(idx + 1)...].contains { later in
+            if later.hiddenFromUI == true { return false }
+            return later.role == .assistant || later.role == .localAction
+        }
+    }
+
     @ViewBuilder
     private func continueFooter(
         kind: AIChatController.LocalActionContinueKind,
         hint: String?,
-        tint: Color
+        tint: Color,
+        showsButton: Bool
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let hint, !hint.isEmpty {
@@ -102,34 +148,33 @@ struct AILocalActionResultView: View {
                 ))
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
-            } else if chat.previewVerifyAutoRound > 0 {
-                Text(L10n.AI.Actions.localAutoRetryProgress(
-                    chat.previewVerifyAutoRound,
-                    AIChatController.maxPreviewVerifyAutoRounds
-                ))
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
             }
-            Button(
-                {
-                    switch kind {
-                    case .synthesize: return L10n.AI.Actions.askAISynthesize
-                    case .advance: return L10n.AI.Actions.askAIAdvance
-                    case .repair: return L10n.AI.Actions.askAIContinue
-                    }
-                }()
-            ) {
-                chat.continueFromLocalActionResult(
-                    message,
-                    cwd: cwd,
-                    selectedPaths: selectedPaths,
-                    isAutomatic: false,
-                    kind: kind
-                )
+            if showsButton {
+                Button(L10n.AI.Actions.askAIContinue) {
+                    chat.continueFromLocalActionResult(
+                        message,
+                        cwd: cwd,
+                        selectedPaths: selectedPaths,
+                        isAutomatic: false,
+                        kind: kind
+                    )
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(tint)
+                .help(continueButtonHelp(for: kind))
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .tint(tint)
+        }
+    }
+
+    private func continueButtonHelp(for kind: AIChatController.LocalActionContinueKind) -> String {
+        switch kind {
+        case .repair:
+            return L10n.AI.Actions.askAIContinueHelpRepair
+        case .synthesize:
+            return L10n.AI.Actions.askAIContinueHelpSynthesize
+        case .advance:
+            return L10n.AI.Actions.askAIContinueHelpAdvance
         }
     }
 

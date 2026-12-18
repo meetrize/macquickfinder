@@ -223,6 +223,15 @@ final class AIChatController: ObservableObject {
         case advance
     }
 
+    /// 自动续跑仍在额度内（可能正在排队/流式中）——此时不应再露手动「继续」。
+    var isLocalActionAutoContinueInFlight: Bool {
+        previewVerifyAutoRound > 0 && !didExhaustPreviewVerifyAutoRounds
+    }
+
+    func didAutoContinueLocalAction(_ messageID: UUID) -> Bool {
+        autoContinuedLocalActionIDs.contains(messageID)
+    }
+
     /// 将「应用建议」的本机执行摘要写入当前会话（`localAction`，非用户泡）。
     func appendActionResultSummary(
         _ summary: String,
