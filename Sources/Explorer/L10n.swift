@@ -1423,6 +1423,158 @@ enum L10n {
             }
         }
 
+        enum Processes {
+            static var title: String {
+                ModuleLocalization.localized("ai.processes.title", bundle: .module)
+            }
+            static var openHelp: String {
+                ModuleLocalization.localized("ai.processes.open_help", bundle: .module)
+            }
+            static var empty: String {
+                ModuleLocalization.localized("ai.processes.empty", bundle: .module)
+            }
+            static var scopeThisWindow: String {
+                ModuleLocalization.localized("ai.processes.scope_this_window", bundle: .module)
+            }
+            static var scopeAllWindows: String {
+                ModuleLocalization.localized("ai.processes.scope_all_windows", bundle: .module)
+            }
+            static var terminate: String {
+                ModuleLocalization.localized("ai.processes.terminate", bundle: .module)
+            }
+            static var terminateAll: String {
+                ModuleLocalization.localized("ai.processes.terminate_all", bundle: .module)
+            }
+            static var viewOutput: String {
+                ModuleLocalization.localized("ai.processes.view_output", bundle: .module)
+            }
+            static var showInManager: String {
+                ModuleLocalization.localized("ai.processes.show_in_manager", bundle: .module)
+            }
+            static var detachWarning: String {
+                ModuleLocalization.localized("ai.processes.detach_warning", bundle: .module)
+            }
+            static var jumpToPromptHelp: String {
+                ModuleLocalization.localized("ai.processes.jump_to_prompt_help", bundle: .module)
+            }
+            static var statusCancelled: String {
+                ModuleLocalization.localized("ai.processes.status_cancelled", bundle: .module)
+            }
+            static var detachConfirmTitle: String {
+                ModuleLocalization.localized("ai.processes.detach_confirm_title", bundle: .module)
+            }
+            static var detachConfirmMessage: String {
+                ModuleLocalization.localized("ai.processes.detach_confirm_message", bundle: .module)
+            }
+            static var detachConfirmProceed: String {
+                ModuleLocalization.localized("ai.processes.detach_confirm_proceed", bundle: .module)
+            }
+            static var detachAfterTerminateTitle: String {
+                ModuleLocalization.localized("ai.processes.detach_after_terminate_title", bundle: .module)
+            }
+            static var detachAfterTerminateMessage: String {
+                ModuleLocalization.localized("ai.processes.detach_after_terminate_message", bundle: .module)
+            }
+            static var closeWindowTitle: String {
+                ModuleLocalization.localized("ai.processes.close_window_title", bundle: .module)
+            }
+            static var closeWindowTerminate: String {
+                ModuleLocalization.localized("ai.processes.close_window_terminate", bundle: .module)
+            }
+            static var closeWindowKeep: String {
+                ModuleLocalization.localized("ai.processes.close_window_keep", bundle: .module)
+            }
+            static var outputCloseTitle: String {
+                ModuleLocalization.localized("ai.processes.output_close_title", bundle: .module)
+            }
+            static var outputCloseTerminate: String {
+                ModuleLocalization.localized("ai.processes.output_close_terminate", bundle: .module)
+            }
+            static var outputCloseKeep: String {
+                ModuleLocalization.localized("ai.processes.output_close_keep", bundle: .module)
+            }
+
+            static func runningElapsed(_ elapsed: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.running_elapsed %@",
+                        bundle: .module
+                    ),
+                    elapsed
+                )
+            }
+
+            static func statusExit(_ code: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.status_exit %lld",
+                        bundle: .module
+                    ),
+                    Int64(code)
+                )
+            }
+
+            static func finishedSection(_ count: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.finished_section %lld",
+                        bundle: .module
+                    ),
+                    Int64(count)
+                )
+            }
+
+            static func fromPrompt(_ excerpt: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.from_prompt %@",
+                        bundle: .module
+                    ),
+                    excerpt
+                )
+            }
+
+            static func pid(_ pid: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.pid %lld",
+                        bundle: .module
+                    ),
+                    Int64(pid)
+                )
+            }
+
+            static func closeWindowMessage(_ count: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.close_window_message %lld",
+                        bundle: .module
+                    ),
+                    Int64(count)
+                )
+            }
+
+            static func outputCloseMessage(_ count: Int) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.output_close_message %lld",
+                        bundle: .module
+                    ),
+                    Int64(count)
+                )
+            }
+
+            static func outputTabTitle(_ title: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.processes.output_tab_title %@",
+                        bundle: .module
+                    ),
+                    title
+                )
+            }
+        }
+
         enum Slash {
             static var summarize: String { ModuleLocalization.localized("ai.slash.summarize", bundle: .module) }
             static var rename: String { ModuleLocalization.localized("ai.slash.rename", bundle: .module) }

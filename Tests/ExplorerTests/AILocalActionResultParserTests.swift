@@ -228,4 +228,20 @@ final class AILocalActionResultParserTests: XCTestCase {
         XCTAssertTrue(clipped.contains("more chars"))
         XCTAssertLessThan(clipped.count, long.count)
     }
+
+    func testParsesShellJobIDAndStillRunning() {
+        let id = UUID()
+        let sample = """
+        [MeoFind shell]
+        $ sleep 60
+        jobID: \(id.uuidString)
+        status: still running (after 8s) — treated as started
+        --- output ---
+        started
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertEqual(parsed.blocks.first?.kind, .shell)
+        XCTAssertEqual(parsed.blocks.first?.jobID, id)
+        XCTAssertTrue(parsed.blocks.first?.stillRunning == true)
+    }
 }

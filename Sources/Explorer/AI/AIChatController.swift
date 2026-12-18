@@ -34,6 +34,8 @@ final class AIChatController: ObservableObject {
     }
 
     @Published private(set) var activeSessionID: UUID?
+    /// UI 滚动到指定消息（进程管理器跳转提示词）。
+    @Published var scrollToMessageID: UUID?
     @Published var draft: String = ""
     @Published private(set) var pendingAttachments: [AIPendingAttachment] = []
     @Published private(set) var isStreaming = false

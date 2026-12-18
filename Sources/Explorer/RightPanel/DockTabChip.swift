@@ -33,6 +33,8 @@ struct DockTabChip<ContextMenuContent: View>: View {
     let height: CGFloat
     let isDropTargeted: Bool
     var fixedSizeHorizontally: Bool = false
+    /// 可选角标（如 AI 运行中进程数）。
+    var badgeCount: Int = 0
     let onSelect: () -> Void
     let onClose: () -> Void
     let onDrag: () -> NSItemProvider
@@ -48,6 +50,15 @@ struct DockTabChip<ContextMenuContent: View>: View {
                 .fixedSize(horizontal: fixedSizeHorizontally, vertical: false)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onSelect)
+
+            if badgeCount > 0 {
+                Text(badgeCount > 9 ? "9+" : "\(badgeCount)")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(Color.orange))
+            }
 
             Image(systemName: "xmark")
                 .font(.system(size: 9, weight: .bold))

@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 /// 右侧停靠区 Tabs 宿主顶栏：满高矩形标签 + 模式切换 + P4 拖放。
 struct RightPanelTabBar: View {
     @ObservedObject var chrome: ExplorerPaneChromeState
+    /// 本窗 layoutID；用于 AI 进程角标。
+    var ownerLayoutID: UUID? = nil
+    @ObservedObject private var jobStore = JobStore.shared
     @State private var targetedInstanceID: PanelInstanceID?
     @State private var isBarTargeted = false
 
@@ -56,12 +59,17 @@ struct RightPanelTabBar: View {
         let isSelected = chrome.selectedTrailingInstanceID == id
             || (chrome.selectedTrailingInstanceID == nil && chrome.selectedTrailingKind == kind)
 
+        let badge: Int = {
+            guard kind == .ai, let ownerLayoutID else { return 0 }
+            return jobStore.activeAIJobCount(ownerLayoutID: ownerLayoutID)
+        }()
         return DockTabChip(
             title: kind.trailingTabTitle,
             isSelected: isSelected,
             height: tabHeight,
             isDropTargeted: targetedInstanceID == id,
             fixedSizeHorizontally: true,
+            badgeCount: badge,
             onSelect: { chrome.selectTrailingInstance(id) },
             onClose: { closeInstance(id, kind: kind) },
             onDrag: {

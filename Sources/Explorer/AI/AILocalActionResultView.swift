@@ -7,8 +7,10 @@ struct AILocalActionResultView: View {
     var cwd: String = ""
     var selectedPaths: [String] = []
     var showsContinueButton: Bool = true
+    var ownerLayoutID: UUID? = nil
 
     @EnvironmentObject private var chat: AIChatController
+    @ObservedObject private var jobStore = JobStore.shared
 
     private var parsed: AILocalActionResultParser.Parsed {
         AILocalActionResultParser.parse(
@@ -189,8 +191,26 @@ struct AILocalActionResultView: View {
             shellCommandBlock(command)
         }
 
+        let liveJob = block.jobID.flatMap { jobStore.job(id: $0) }
         HStack(spacing: 8) {
-            if block.stillRunning {
+            if let liveJob, liveJob.isActive {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let elapsed: String = {
+                        guard let started = liveJob.startedAt else { return "—" }
+                        let total = max(0, Int(context.date.timeIntervalSince(started)))
+                        let m = total / 60
+                        let s = total % 60
+                        return m > 0 ? String(format: "%d:%02d", m, s) : "\(s)s"
+                    }()
+                    Text(L10n.AI.Processes.runningElapsed(elapsed))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.orange)
+                }
+            } else if let liveJob, let code = liveJob.exitCode {
+                Text(L10n.AI.Actions.localShellExit(Int(code)))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(code == 0 ? Color.secondary : Color.red)
+            } else if block.stillRunning {
                 Text(L10n.AI.Actions.localShellStillRunning)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.orange)
@@ -200,6 +220,29 @@ struct AILocalActionResultView: View {
                     .foregroundStyle(code == 0 ? Color.secondary : Color.red)
             }
             Spacer(minLength: 0)
+            if let jobID = block.jobID {
+                if liveJob?.isActive == true {
+                    Button(L10n.AI.Processes.terminate) {
+                        JobStore.shared.cancel(jobID: jobID)
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.red)
+                }
+                Button(L10n.AI.Processes.showInManager) {
+                    var info: [AnyHashable: Any] = ["highlightJobID": jobID]
+                    if let ownerLayoutID {
+                        info["ownerLayoutID"] = ownerLayoutID
+                    }
+                    NotificationCenter.default.post(
+                        name: .aiProcessManagerOpen,
+                        object: nil,
+                        userInfo: info
+                    )
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: 10))
+            }
         }
 
         if let reason = block.attentionReason {

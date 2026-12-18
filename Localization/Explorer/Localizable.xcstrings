@@ -3679,13 +3679,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files and run commands in this cwd via MeoFind. When the user asks to create/change files, run a command, open a preview URL, tag, archive, or navigate the file list, include a fenced ```meofind-actions``` JSON array (preferred) or objects. Supported ops: rename, move, copy, duplicate, mkdir, trash, delete, write, tag, untag, archive, extract, navigate, select, reveal, shell, open. Prefer trash over delete. Prefer structured copy/tag/archive over shell when possible. Examples: {\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}; {\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}; {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}; {\"op\":\"shell\",\"command\":\"python3 app.py\"}; {\"op\":\"open\",\"url\":\"http://localhost:8765/\"}; {\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}. Paths may be absolute or relative to cwd. Do NOT tell the user to copy commands into Terminal — emit shell/open/actions for MeoFind to run after confirmation. For lookup questions (disk space, listings, command output), emit actions first; after MeoFind returns local results, give a friendly final answer and do not dump raw stdout. NEVER use native tool-call markup (DSML, <|DSML|>, tool_calls, invoke/parameter XML). MeoFind only executes fenced ```meofind-actions``` blocks."
+            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files and run commands in this cwd via MeoFind. When the user asks to create/change files, run a command, open a preview URL, tag, archive, or navigate the file list, include a fenced ```meofind-actions``` JSON array (preferred) or objects. Supported ops: rename, move, copy, duplicate, mkdir, trash, delete, write, tag, untag, archive, extract, navigate, select, reveal, shell, open. Prefer trash over delete. Prefer structured copy/tag/archive over shell when possible. Examples: {\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}; {\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}; {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}; {\"op\":\"shell\",\"command\":\"python3 app.py\"}; {\"op\":\"open\",\"url\":\"http://localhost:8765/\"}; {\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}. Paths may be absolute or relative to cwd. Do NOT tell the user to copy commands into Terminal — emit shell/open/actions for MeoFind to run after confirmation. For lookup questions (disk space, listings, command output), emit actions first; after MeoFind returns local results, give a friendly final answer and do not dump raw stdout. NEVER use native tool-call markup (DSML, <|DSML|>, tool_calls, invoke/parameter XML). MeoFind only executes fenced ```meofind-actions``` blocks. For long-running shell work, keep the command in the foreground (e.g. sleep then action) so MeoFind can cancel it. Do NOT use nohup, disown, setsid, or trailing & to detach."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件，并让 MeoFind 执行命令、打开浏览器、打标签、压缩或跳转文件列表。当用户要求改文件、运行命令、预览网页、标签/压缩或导航选中时，请输出 ```meofind-actions``` JSON（优先数组）。支持 op：rename、move、copy、duplicate、mkdir、trash、delete、write、tag、untag、archive、extract、navigate、select、reveal、shell、open。删除优先用 trash。能用结构化 copy/tag/archive 时不要用 shell。示例：{\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}；{\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}；{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}；{\"op\":\"shell\",\"command\":\"python3 app.py\"}；{\"op\":\"open\",\"url\":\"http://localhost:8765/\"}；{\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}。路径可为绝对路径或相对 cwd。不要让用户自己去终端复制命令——请输出 shell/open/actions，由用户在 MeoFind 确认后执行。查询类问题（磁盘空间、列表、命令输出）请先输出 actions；待本机返回结果后再给出友好最终答案，勿整段复述原始 stdout。禁止使用原生工具调用标记（DSML、<|DSML|>、tool_calls、invoke/parameter XML）；MeoFind 只执行 ```meofind-actions``` 代码块。"
+            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件，并让 MeoFind 执行命令、打开浏览器、打标签、压缩或跳转文件列表。当用户要求改文件、运行命令、预览网页、标签/压缩或导航选中时，请输出 ```meofind-actions``` JSON（优先数组）。支持 op：rename、move、copy、duplicate、mkdir、trash、delete、write、tag、untag、archive、extract、navigate、select、reveal、shell、open。删除优先用 trash。能用结构化 copy/tag/archive 时不要用 shell。示例：{\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}；{\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}；{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}；{\"op\":\"shell\",\"command\":\"python3 app.py\"}；{\"op\":\"open\",\"url\":\"http://localhost:8765/\"}；{\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}。路径可为绝对路径或相对 cwd。不要让用户自己去终端复制命令——请输出 shell/open/actions，由用户在 MeoFind 确认后执行。查询类问题（磁盘空间、列表、命令输出）请先输出 actions；待本机返回结果后再给出友好最终答案，勿整段复述原始 stdout。禁止使用原生工具调用标记（DSML、<|DSML|>、tool_calls、invoke/parameter XML）；MeoFind 只执行 ```meofind-actions``` 代码块。 长任务请保持前台可取消写法（例如 sleep 后再执行），以便 MeoFind 能结束进程。不要使用 nohup、disown、setsid 或行尾 & 做后台脱离。"
           }
         }
       }
@@ -27707,6 +27707,533 @@
           "stringUnit": {
             "state": "translated",
             "value": "用量与工具"
+          }
+        }
+      }
+    },
+    "ai.processes.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI Processes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 进程"
+          }
+        }
+      }
+    },
+    "ai.processes.open_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage AI-started processes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理由 AI 启动的进程"
+          }
+        }
+      }
+    },
+    "ai.processes.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No processes started by AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前没有由 AI 启动的进程"
+          }
+        }
+      }
+    },
+    "ai.processes.scope_this_window": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Window"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅本窗口"
+          }
+        }
+      }
+    },
+    "ai.processes.scope_all_windows": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Windows"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部窗口"
+          }
+        }
+      }
+    },
+    "ai.processes.terminate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束"
+          }
+        }
+      }
+    },
+    "ai.processes.terminate_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop All"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部结束"
+          }
+        }
+      }
+    },
+    "ai.processes.view_output": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Output"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看输出"
+          }
+        }
+      }
+    },
+    "ai.processes.show_in_manager": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Process List"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在进程列表中显示"
+          }
+        }
+      }
+    },
+    "ai.processes.detach_warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "May have detached from process group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可能已后台脱离进程组"
+          }
+        }
+      }
+    },
+    "ai.processes.jump_to_prompt_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jump to the prompt that started this process"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳转到启动该进程的提示词"
+          }
+        }
+      }
+    },
+    "ai.processes.status_cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消"
+          }
+        }
+      }
+    },
+    "ai.processes.detach_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command may detach from MeoFind"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令可能脱离 MeoFind 管理"
+          }
+        }
+      }
+    },
+    "ai.processes.detach_confirm_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This shell uses nohup, background &, disown, or setsid. MeoFind may not be able to stop the real work after it detaches. Prefer a foreground sleep/script that stays in the Job process group."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该命令含 nohup、后台 &、disown 或 setsid。脱离后 MeoFind 可能无法一键结束真正干活的进程。建议改用可取消的前台 sleep/脚本，留在 Job 进程组内。"
+          }
+        }
+      }
+    },
+    "ai.processes.detach_confirm_proceed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Anyway"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍要运行"
+          }
+        }
+      }
+    },
+    "ai.processes.detach_after_terminate_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Process may still be running"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进程可能仍在运行"
+          }
+        }
+      }
+    },
+    "ai.processes.detach_after_terminate_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MeoFind stopped its Job process group, but this command used detach syntax. Orphan processes may remain — check Activity Monitor if needed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MeoFind 已结束 Job 进程组，但该命令使用了脱管语法，孤儿进程可能仍在。必要时请到活动监视器结束。"
+          }
+        }
+      }
+    },
+    "ai.processes.close_window_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI background processes are still running"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍有 AI 后台进程在运行"
+          }
+        }
+      }
+    },
+    "ai.processes.close_window_terminate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop and Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束并关闭"
+          }
+        }
+      }
+    },
+    "ai.processes.close_window_keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Running"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持运行"
+          }
+        }
+      }
+    },
+    "ai.processes.output_close_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal jobs are still running"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端中仍有任务在运行"
+          }
+        }
+      }
+    },
+    "ai.processes.output_close_terminate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop All and Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部结束并关闭"
+          }
+        }
+      }
+    },
+    "ai.processes.output_close_keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Running and Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持运行并关闭"
+          }
+        }
+      }
+    },
+    "ai.processes.running_elapsed %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行中 · %@"
+          }
+        }
+      }
+    },
+    "ai.processes.status_exit %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished · exit %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已结束 · exit %lld"
+          }
+        }
+      }
+    },
+    "ai.processes.finished_section %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已结束（%lld）"
+          }
+        }
+      }
+    },
+    "ai.processes.from_prompt %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From: “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自：「%@」"
+          }
+        }
+      }
+    },
+    "ai.processes.pid %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PID %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PID %lld"
+          }
+        }
+      }
+    },
+    "ai.processes.close_window_message %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld AI process(es) started from this window are still running. Stop them before closing?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本窗口仍有 %lld 个由 AI 启动的进程在运行。关闭前是否结束它们？"
+          }
+        }
+      }
+    },
+    "ai.processes.output_close_message %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld job(s) are still running. Stop them, or keep them running after closing the terminal panel?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍有 %lld 个任务在运行。关闭终端面板时结束它们，还是保持运行？"
+          }
+        }
+      }
+    },
+    "ai.processes.output_tab_title %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI · %@"
           }
         }
       }

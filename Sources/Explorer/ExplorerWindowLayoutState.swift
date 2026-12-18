@@ -19,6 +19,9 @@ extension Notification.Name {
 
 @MainActor
 final class ExplorerWindowLayoutState: ObservableObject {
+    /// 进程内唯一窗口布局令牌（Job 归属 / 关窗确认用，不持久化）。
+    let layoutID = UUID()
+
     /// 窗口级停靠布局权威存储（P0）。
     let dockStore: WindowDockLayoutStore
 

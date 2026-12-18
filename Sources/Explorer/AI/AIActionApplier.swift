@@ -40,6 +40,10 @@ enum AIActionApplier {
         var results = suggestions
         var summaries: [String] = []
         var stopRemaining = false
+        let shellContext = ShellRunContext.make(
+            chat: chat,
+            relatedAssistantMessageID: relatedAssistantMessageID
+        )
 
         for index in results.indices {
             if stopRemaining {
@@ -49,7 +53,11 @@ enum AIActionApplier {
             guard item.selected, item.status == .pending else { continue }
 
             do {
-                let summary = try await performAsync(item, cwd: cwd)
+                let summary = try await performAsync(
+                    item,
+                    cwd: cwd,
+                    shellContext: shellContext.withActionIndex(index)
+                )
                 item.status = .applied
                 results[index] = item
                 summaries.append(summary)
@@ -132,13 +140,61 @@ enum AIActionApplier {
         }
     }
 
+    private struct ShellRunContext {
+        var ownerLayoutID: UUID
+        var sessionID: UUID?
+        var userMessageID: UUID?
+        var assistantMessageID: UUID?
+        var userPromptExcerpt: String?
+        var actionIndex: Int
+
+        func withActionIndex(_ index: Int) -> ShellRunContext {
+            var copy = self
+            copy.actionIndex = index
+            return copy
+        }
+
+        @MainActor
+        static func make(
+            chat: AIChatController,
+            relatedAssistantMessageID: UUID?
+        ) -> ShellRunContext {
+            let layoutID = ActiveWindowLayoutCenter.shared.resolveLayoutForOutputPanel()?.layoutID
+                ?? ActiveWindowLayoutCenter.shared.keyWindowLayout?.layoutID
+                ?? UUID()
+            let sessionID = chat.activeSessionID
+            let messages = sessionID.flatMap { AISessionStore.shared.session(id: $0)?.messages } ?? []
+            let userMessage: AIChatMessage? = {
+                if let relatedAssistantMessageID,
+                   let idx = messages.firstIndex(where: { $0.id == relatedAssistantMessageID }) {
+                    return messages[..<idx].last(where: { $0.role == .user && $0.hiddenFromUI != true })
+                }
+                return messages.last(where: { $0.role == .user && $0.hiddenFromUI != true })
+            }()
+            let promptSource = userMessage?.displayPrompt ?? userMessage?.content
+            return ShellRunContext(
+                ownerLayoutID: layoutID,
+                sessionID: sessionID,
+                userMessageID: userMessage?.id,
+                assistantMessageID: relatedAssistantMessageID,
+                userPromptExcerpt: AIJobProvenance.makePromptExcerpt(promptSource),
+                actionIndex: 0
+            )
+        }
+    }
+
     private static func performAsync(
         _ item: AIFileActionSuggestion,
-        cwd: String
+        cwd: String,
+        shellContext: ShellRunContext
     ) async throws -> String {
         switch item.op {
         case .shell:
-            return try await runShellAndWait(command: item.shellCommand, cwd: cwd)
+            return try await runShellAndWait(
+                command: item.shellCommand,
+                cwd: cwd,
+                context: shellContext
+            )
         case .open:
             return try await openTargetAndWait(item.openTarget, cwd: cwd)
         case .archive:
@@ -162,7 +218,7 @@ enum AIActionApplier {
         case .shell:
             let command = item.shellCommand
             guard !command.isEmpty else { throw ApplyError.invalidPaths }
-            _ = startShell(command: command, cwd: cwd)
+            _ = startShell(command: command, cwd: cwd, context: nil)
         case .open:
             let url = try resolveOpenURL(item.openTarget, cwd: cwd)
             if isWebURL(url) {
@@ -451,11 +507,27 @@ enum AIActionApplier {
         return "[MeoFind extract]\n\(detail)\nstatus: ok"
     }
 
-    private static func runShellAndWait(command: String, cwd: String) async throws -> String {
+    private static func runShellAndWait(
+        command: String,
+        cwd: String,
+        context: ShellRunContext
+    ) async throws -> String {
         let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ApplyError.invalidPaths }
 
-        let jobID = startShell(command: trimmed, cwd: cwd)
+        if AIShellDetachRisk.detects(trimmed) {
+            let alert = NSAlert()
+            alert.messageText = L10n.AI.Processes.detachConfirmTitle
+            alert.informativeText = L10n.AI.Processes.detachConfirmMessage
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: L10n.AI.Processes.detachConfirmProceed)
+            alert.addButton(withTitle: L10n.Action.cancel)
+            guard alert.runModal() == .alertFirstButtonReturn else {
+                throw ApplyError.cancelled
+            }
+        }
+
+        let jobID = startShell(command: trimmed, cwd: cwd, context: context)
         let (status, job) = await JobStore.shared.waitUntilFinished(
             jobID: jobID,
             timeout: shellStartTimeout
@@ -476,13 +548,47 @@ enum AIActionApplier {
     }
 
     @discardableResult
-    private static func startShell(command: String, cwd: String) -> UUID {
+    private static func startShell(
+        command: String,
+        cwd: String,
+        context: ShellRunContext?
+    ) -> UUID {
+        let detachRisk = AIShellDetachRisk.detects(command)
+        let provenance: AIJobProvenance
+        if let ctx = context {
+            provenance = AIJobProvenance(
+                ownerLayoutID: ctx.ownerLayoutID,
+                sessionID: ctx.sessionID,
+                userMessageID: ctx.userMessageID,
+                assistantMessageID: ctx.assistantMessageID,
+                actionIndex: ctx.actionIndex,
+                purposeTitle: AIJobProvenance.makePurposeTitle(
+                    promptExcerpt: ctx.userPromptExcerpt,
+                    command: command
+                ),
+                userPromptExcerpt: ctx.userPromptExcerpt,
+                detachRisk: detachRisk
+            )
+        } else {
+            provenance = AIJobProvenance(
+                ownerLayoutID: ActiveWindowLayoutCenter.shared.keyWindowLayout?.layoutID ?? UUID(),
+                sessionID: nil,
+                userMessageID: nil,
+                assistantMessageID: nil,
+                actionIndex: nil,
+                purposeTitle: AIJobProvenance.makePurposeTitle(promptExcerpt: nil, command: command),
+                userPromptExcerpt: nil,
+                detachRisk: detachRisk
+            )
+        }
+
         let jobID = JobStore.shared.createJob(
-            snippetName: L10n.AI.Actions.opLabel(.shell, done: false),
+            snippetName: provenance.purposeTitle,
             displayCommand: command,
             source: .aiAction,
             expandedContent: command,
-            workingDirectory: cwd
+            workingDirectory: cwd,
+            provenance: provenance
         )
 
         NotificationCenter.default.post(
@@ -613,6 +719,9 @@ enum AIActionApplier {
             "[MeoFind shell]",
             "$ \(commandForSummary)",
         ]
+        if let jobID = job?.id {
+            lines.append("jobID: \(jobID.uuidString)")
+        }
         switch outcome {
         case .exited(let code):
             lines.append("exit: \(code)")

@@ -38,9 +38,29 @@ struct JobRecord: Identifiable {
     var startedAt: Date?
     var endedAt: Date?
     var process: Process?
+    /// AI shell 溯源；非 AI Job 为 nil。
+    var provenance: AIJobProvenance?
+    /// 启动时记下的 PID（process 清空后仍可展示）。
+    var recordedProcessID: Int32?
 
     var duration: TimeInterval? {
         guard let startedAt, let endedAt else { return nil }
         return endedAt.timeIntervalSince(startedAt)
+    }
+
+    var isActive: Bool {
+        status == .queued || status == .running
+    }
+
+    var isAIAction: Bool {
+        if case .aiAction = source { return true }
+        return false
+    }
+
+    var displayTitle: String {
+        if let title = provenance?.purposeTitle, !title.isEmpty {
+            return title
+        }
+        return snippetName
     }
 }

@@ -247,7 +247,8 @@ struct OutputPanelView: View {
                     }
                     Divider()
                     Button(L10n.Dock.Trailing.closeTab) {
-                        jobStore.closeOutputPanel()
+                        // 确认逻辑在 dockStore.closeInstance（关最后一个 Output）内统一处理。
+                        layout.dockStore.closeKind(.output)
                     }
                 }
 
@@ -335,7 +336,8 @@ struct OutputPanelView: View {
                 if embedStyle == .fillContainer {
                     layout.dockStore.closeKind(.output)
                 } else {
-                    jobStore.closeOutputPanel()
+                    guard jobStore.confirmCloseOutputPanelIfNeeded() else { return }
+                    jobStore.closeOutputPanel(clearJobs: false, keepRunningJobs: true)
                 }
             }
         }
@@ -345,6 +347,10 @@ struct OutputPanelView: View {
         // 交互式 Shell 会话在标签上统一显示「终端」，避免硬编码 Shell。
         if case .shellSession = job.source {
             return L10n.Dock.Panel.terminal
+        }
+        if job.isAIAction {
+            let title = job.displayTitle
+            return L10n.AI.Processes.outputTabTitle(title)
         }
         // 旧会话可能仍存 "Shell" 字面名。
         if job.snippetName.compare("Shell", options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame {

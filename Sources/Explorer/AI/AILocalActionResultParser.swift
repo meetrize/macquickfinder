@@ -29,6 +29,8 @@ enum AILocalActionResultParser {
         var command: String?
         var exitCode: Int?
         var stillRunning: Bool
+        /// 对应 `JobStore` 中的 Job，便于气泡活状态与结束。
+        var jobID: UUID?
         var output: String
         /// open
         var url: String?
@@ -208,6 +210,7 @@ enum AILocalActionResultParser {
                 command: nil,
                 exitCode: nil,
                 stillRunning: false,
+                jobID: nil,
                 output: body,
                 url: nil,
                 pageTitle: nil,
@@ -258,6 +261,7 @@ enum AILocalActionResultParser {
             command: nil,
             exitCode: nil,
             stillRunning: false,
+            jobID: nil,
             output: body,
             url: nil,
             pageTitle: nil,
@@ -272,12 +276,16 @@ enum AILocalActionResultParser {
         var command = ""
         var exitCode: Int?
         var stillRunning = false
+        var jobID: UUID?
         var outputStart: Int?
 
         for (index, line) in bodyLines.enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("$ ") {
                 command = String(trimmed.dropFirst(2))
+            } else if trimmed.hasPrefix("jobID:") {
+                let idPart = trimmed.dropFirst(6).trimmingCharacters(in: .whitespaces)
+                jobID = UUID(uuidString: idPart)
             } else if trimmed.hasPrefix("exit:") {
                 let codePart = trimmed.dropFirst(5).trimmingCharacters(in: .whitespaces)
                 exitCode = Int(codePart)
@@ -322,6 +330,7 @@ enum AILocalActionResultParser {
             command: command.isEmpty ? nil : command,
             exitCode: exitCode,
             stillRunning: stillRunning,
+            jobID: jobID,
             output: output.isEmpty ? body : output,
             url: nil,
             pageTitle: nil,
@@ -393,6 +402,7 @@ enum AILocalActionResultParser {
             command: nil,
             exitCode: nil,
             stillRunning: false,
+            jobID: nil,
             output: pageText ?? body,
             url: url,
             pageTitle: title,

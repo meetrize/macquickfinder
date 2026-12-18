@@ -98,7 +98,7 @@ struct RightPanelStackView: View {
 
         VStack(spacing: 0) {
             if !kinds.isEmpty {
-                RightPanelTabBar(chrome: chrome)
+                RightPanelTabBar(chrome: chrome, ownerLayoutID: layout.layoutID)
                     .frame(minWidth: 0, maxWidth: .infinity)
             }
             if let selected {

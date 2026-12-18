@@ -110,7 +110,8 @@ struct DockEmbeddedPanel: View {
                 cwd: cwd,
                 selectedPaths: items
                     .filter { selection.contains($0.id) && !$0.isParentDirectoryEntry }
-                    .map(\.id)
+                    .map(\.id),
+                ownerLayoutID: layout.layoutID
             )
         }
     }

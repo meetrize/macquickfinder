@@ -24,6 +24,7 @@ struct BottomDockHostView: View {
     let onOpenTerminalAtPath: (String) -> Void
     let onRevealGitPath: (String) -> Void
 
+    @ObservedObject private var jobStore = JobStore.shared
     @State private var targetedInstanceID: PanelInstanceID?
     @State private var targetedRegionColumnID: DockColumnID?
     @State private var isHostRegionTargeted = false
@@ -353,11 +354,15 @@ struct BottomDockHostView: View {
         }()
         let canSplit = BottomDockLayoutActions.canSplit(store, availableWidth: availableWidth)
 
+        let badge = kind == .ai
+            ? jobStore.activeAIJobCount(ownerLayoutID: layout.layoutID)
+            : 0
         return DockTabChip(
             title: kind.bottomTabTitle,
             isSelected: instanceID == selectedID,
             height: OutputPanelMetrics.titleBarHeight,
             isDropTargeted: targetedInstanceID == instanceID,
+            badgeCount: badge,
             onSelect: { store.selectBottomInstance(instanceID, inColumn: columnID) },
             onClose: { store.closeInstance(instanceID) },
             onDrag: {

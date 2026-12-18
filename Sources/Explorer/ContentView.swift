@@ -593,7 +593,7 @@ struct ContentView: View {
     /// 右键菜单构建时按需读取，不订阅全局粘贴板变更以免整树刷新。
     private let pasteboardAvailability = PasteboardPasteAvailability.shared
     @StateObject private var operationRecorder = OperationRecorder()
-    @State private var operationRecordingCloseGuard = OperationRecordingWindowCloseGuard()
+    @State private var windowCloseGuard = ExplorerWindowCloseGuard()
     @State private var operationRecordingReview: OperationRecordingReviewContext?
     @State private var showDiscardRecordingConfirm = false
     @State private var lastHandledOpenRequestGeneration: UInt = 0
@@ -898,7 +898,7 @@ struct ContentView: View {
         .onChange(of: hostWindow) { window in
             guard let window else {
                 PreviewHostWindowRegistry.shared.unregister(hostWindowID: previewHostWindowID)
-                operationRecordingCloseGuard.detach()
+                windowCloseGuard.detach()
                 return
             }
             if isDeferredOrphanDecision {
@@ -942,8 +942,9 @@ struct ContentView: View {
             }
             _ = applyExternalSelectionImmediatelyIfPossible()
             OperationRecordingHub.register(operationRecorder)
-            operationRecordingCloseGuard.attach(
+            windowCloseGuard.attach(
                 to: window,
+                ownerLayoutID: layout.layoutID,
                 recorder: operationRecorder,
                 onStopAndGenerate: { steps, cwd in
                     presentOperationRecordingReview(
@@ -1177,7 +1178,7 @@ struct ContentView: View {
         }
         .onDisappear {
             OperationRecordingHub.unregister(operationRecorder)
-            operationRecordingCloseGuard.detach()
+            windowCloseGuard.detach()
             // 窗口关闭时停止后台全文扫描，避免旧搜索继续占 CPU 与内存。
             contentSearchSession.cancelInFlightSearch()
         }

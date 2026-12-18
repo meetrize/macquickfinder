@@ -10,14 +10,19 @@ struct AIPanelView: View {
     @Binding var isContentCollapsed: Bool
     var cwd: String = ""
     var selectedPaths: [String] = []
+    /// 本窗布局 ID，用于 AI 进程归属与管理器过滤。
+    var ownerLayoutID: UUID = UUID()
 
     @EnvironmentObject private var chat: AIChatController
     @ObservedObject private var sessions = AISessionStore.shared
+    @ObservedObject private var jobStore = JobStore.shared
     @State private var isDropTargeted = false
     @State private var showHistory = false
     @State private var showSessionPicker = false
     @State private var showModePicker = false
     @State private var showModelPicker = false
+    @State private var showProcessManager = false
+    @State private var processManagerHighlightJobID: UUID?
     @State private var copiedMessageID: UUID?
     @State private var composerHeight: CGFloat = AIChatComposerMetrics.minHeight
     @State private var composerFocusToken: UInt = 0
@@ -30,6 +35,10 @@ struct AIPanelView: View {
     /// 技能 chip / 推荐卡片：悬停简介浮动层（skill id）。
     @State private var hoveredSkillInfoID: String?
     @State private var dismissSkillInfoHoverTask: Task<Void, Never>?
+
+    private var activeAIProcessCount: Int {
+        jobStore.activeAIJobCount(ownerLayoutID: ownerLayoutID)
+    }
 
     /// 右侧堆叠：顶栏与 Preview/Snippets 同高，会话按钮并入标题栏。
     private var isStackChrome: Bool { chromeDensity == .full }
@@ -128,6 +137,59 @@ struct AIPanelView: View {
         .sheet(isPresented: $showHistory) {
             AIHistorySheet(chat: chat, sessions: sessions, isPresented: $showHistory)
         }
+        .sheet(isPresented: $showProcessManager) {
+            AIProcessManagerView(
+                ownerLayoutID: ownerLayoutID,
+                initialHighlightJobID: processManagerHighlightJobID,
+                onDismiss: {
+                    showProcessManager = false
+                    processManagerHighlightJobID = nil
+                },
+                onJumpToMessage: { sessionID, messageID in
+                    chat.selectSession(id: sessionID)
+                    chat.scrollToMessageID = messageID
+                }
+            )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .aiProcessManagerOpen)) { note in
+            if let layoutID = note.userInfo?["ownerLayoutID"] as? UUID, layoutID != ownerLayoutID {
+                return
+            }
+            processManagerHighlightJobID = note.userInfo?["highlightJobID"] as? UUID
+            showProcessManager = true
+        }
+    }
+
+    private func processManagerToolbarButton(compact: Bool) -> some View {
+        let iconWidth = compact ? RightPanelChromeMetrics.iconButtonWidth : 22
+        let iconHeight = compact ? PanelTopBarMetrics.contentHeight : 22
+        // 顶栏 `.clipped()` 会裁掉出界 offset；把角标画在加宽后的框内右上角。
+        let showsBadge = activeAIProcessCount > 0
+        let badgeExtra: CGFloat = showsBadge ? 8 : 0
+        return Button {
+            processManagerHighlightJobID = nil
+            showProcessManager = true
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: "list.bullet.rectangle")
+                    .font(.system(size: compact ? 12 : 13, weight: .regular))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if showsBadge {
+                    Text(activeAIProcessCount > 9 ? "9+" : "\(activeAIProcessCount)")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.orange))
+                        .padding(.top, 2)
+                        .padding(.trailing, 1)
+                }
+            }
+            .frame(width: iconWidth + badgeExtra, height: iconHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help(L10n.AI.Processes.openHelp)
     }
 
     private func aiToastBanner(_ message: String) -> some View {
@@ -193,6 +255,7 @@ struct AIPanelView: View {
                 stackChromeIconButton(systemName: "clock", help: L10n.AI.History.open) {
                     showHistory = true
                 }
+                processManagerToolbarButton(compact: true)
                 stackChromeIconButton(
                     systemName: "trash",
                     help: L10n.AI.Chat.deleteSession,
@@ -303,6 +366,8 @@ struct AIPanelView: View {
             }
             .buttonStyle(.borderless)
             .help(L10n.AI.History.open)
+
+            processManagerToolbarButton(compact: false)
 
             Button {
                 chat.deleteActiveSession()
@@ -419,6 +484,13 @@ struct AIPanelView: View {
             .onChange(of: chat.activeSessionID) { _ in
                 scrollToLatest(proxy: proxy, animated: false)
             }
+            .onChange(of: chat.scrollToMessageID) { targetID in
+                guard let targetID else { return }
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(targetID, anchor: .center)
+                }
+                chat.scrollToMessageID = nil
+            }
             .onChange(of: chat.activeMessages.count) { _ in
                 scrollToLatest(proxy: proxy, animated: true)
             }
@@ -491,7 +563,8 @@ struct AIPanelView: View {
                 AILocalActionResultView(
                     message: message,
                     cwd: cwd,
-                    selectedPaths: selectedPaths
+                    selectedPaths: selectedPaths,
+                    ownerLayoutID: ownerLayoutID
                 )
             }
             .padding(10)
@@ -564,7 +637,8 @@ struct AIPanelView: View {
                         AILocalActionResultView(
                             message: local,
                             cwd: cwd,
-                            selectedPaths: selectedPaths
+                            selectedPaths: selectedPaths,
+                            ownerLayoutID: ownerLayoutID
                         )
                     }
                 }

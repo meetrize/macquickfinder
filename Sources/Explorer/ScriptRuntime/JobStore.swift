@@ -1,5 +1,6 @@
-import Foundation
+import AppKit
 import Combine
+import Foundation
 
 @MainActor
 final class JobStore: ObservableObject {
@@ -57,7 +58,8 @@ final class JobStore: ObservableObject {
         displayCommand: String,
         source: JobSource,
         expandedContent: String? = nil,
-        workingDirectory: String? = nil
+        workingDirectory: String? = nil,
+        provenance: AIJobProvenance? = nil
     ) -> UUID {
         let job = JobRecord(
             id: UUID(),
@@ -73,12 +75,67 @@ final class JobStore: ObservableObject {
             exitCode: nil,
             startedAt: nil,
             endedAt: nil,
-            process: nil
+            process: nil,
+            provenance: provenance,
+            recordedProcessID: nil
         )
         jobs.append(job)
         selectedJobID = job.id
         trimOldJobs()
         return job.id
+    }
+
+    /// AI 创建的 Job；`ownerLayoutID == nil` 表示全部窗口。
+    func aiJobs(ownerLayoutID: UUID? = nil, activeOnly: Bool = false) -> [JobRecord] {
+        jobs.filter { job in
+            guard job.isAIAction else { return false }
+            if let ownerLayoutID {
+                guard job.provenance?.ownerLayoutID == ownerLayoutID else { return false }
+            }
+            if activeOnly {
+                return job.isActive
+            }
+            return true
+        }
+    }
+
+    func runningAIJobs(ownerLayoutID: UUID? = nil) -> [JobRecord] {
+        aiJobs(ownerLayoutID: ownerLayoutID, activeOnly: true)
+    }
+
+    var activeAIJobCount: Int {
+        runningAIJobs().count
+    }
+
+    func activeAIJobCount(ownerLayoutID: UUID) -> Int {
+        runningAIJobs(ownerLayoutID: ownerLayoutID).count
+    }
+
+    /// 仅结束 AI Job（不碰 Snippet / Git / 手工 Shell）。
+    @discardableResult
+    func cancelAIJobs(ownerLayoutID: UUID? = nil) -> Int {
+        let ids = runningAIJobs(ownerLayoutID: ownerLayoutID).map(\.id)
+        for id in ids {
+            cancel(jobID: id)
+        }
+        return ids.count
+    }
+
+    func job(id: UUID) -> JobRecord? {
+        jobs.first { $0.id == id }
+    }
+
+    /// 关闭输出面板时：只清已结束 Job，保留仍在运行的（尤其是 AI 长任务）。
+    func clearFinishedJobsKeepingRunning() {
+        pendingShellRuns.removeAll { pending in
+            guard let job = jobs.first(where: { $0.id == pending.jobID }) else { return true }
+            return !job.isActive
+        }
+        jobs.removeAll { !$0.isActive }
+        if let selectedJobID, jobs.contains(where: { $0.id == selectedJobID }) {
+            return
+        }
+        selectedJobID = jobs.last?.id
     }
 
     func appendOutput(jobID: UUID, stdout: String? = nil, stderr: String? = nil) {
@@ -153,6 +210,10 @@ final class JobStore: ObservableObject {
         jobs[idx].status = .running
         jobs[idx].process = process
         jobs[idx].startedAt = Date()
+        let pid = process.processIdentifier
+        if pid > 0 {
+            jobs[idx].recordedProcessID = pid
+        }
     }
 
     func markFinished(jobID: UUID, exitCode: Int32) {
@@ -320,9 +381,13 @@ final class JobStore: ObservableObject {
         closeOutputPanel(clearJobs: false)
     }
 
-    /// 关闭输出面板；可选是否清空 Job 列表（总关闭按钮会取消运行中任务并清空）。
-    func closeOutputPanel(clearJobs: Bool = true) {
-        if clearJobs {
+    /// 关闭输出面板。
+    /// - `clearJobs`：清空并终止全部 Job（含运行中）。
+    /// - `keepRunningJobs`：仅清理已结束 Job，保留运行中进程（与关窗「保持运行」一致）。
+    func closeOutputPanel(clearJobs: Bool = true, keepRunningJobs: Bool = false) {
+        if keepRunningJobs {
+            clearFinishedJobsKeepingRunning()
+        } else if clearJobs {
             terminateAndClearAllJobs()
         } else {
             pendingShellRuns.removeAll()
@@ -331,6 +396,34 @@ final class JobStore: ObservableObject {
             ActiveWindowLayoutCenter.shared.hideOutputPanel(on: layout)
         } else {
             ActiveWindowLayoutCenter.shared.hideOutputPanelOnAllWindows()
+        }
+    }
+
+    /// 关 Output 标签前：若有运行中 Job，询问用户如何处理。
+    /// - Returns: `true` 表示可以继续关闭面板。
+    @discardableResult
+    func confirmCloseOutputPanelIfNeeded() -> Bool {
+        let running = jobs.filter(\.isActive)
+        guard !running.isEmpty else {
+            terminateAndClearAllJobs()
+            return true
+        }
+        let alert = NSAlert()
+        alert.messageText = L10n.AI.Processes.outputCloseTitle
+        alert.informativeText = L10n.AI.Processes.outputCloseMessage(running.count)
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: L10n.AI.Processes.outputCloseTerminate)
+        alert.addButton(withTitle: L10n.AI.Processes.outputCloseKeep)
+        alert.addButton(withTitle: L10n.Action.cancel)
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            terminateAndClearAllJobs()
+            return true
+        case .alertSecondButtonReturn:
+            clearFinishedJobsKeepingRunning()
+            return true
+        default:
+            return false
         }
     }
 
