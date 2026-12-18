@@ -1462,8 +1462,11 @@ enum L10n {
             static var multipleFound: String {
                 ModuleLocalization.localized("ai.skills.multiple_found", bundle: .module)
             }
-            static var disableForSession: String {
-                ModuleLocalization.localized("ai.skills.disable_for_session", bundle: .module)
+            static var matchIntent: String {
+                ModuleLocalization.localized("ai.skills.match_intent", bundle: .module)
+            }
+            static var matchIntentHelp: String {
+                ModuleLocalization.localized("ai.skills.match_intent_help", bundle: .module)
             }
         }
 

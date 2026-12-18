@@ -538,6 +538,7 @@ final class AIChatController: ObservableObject {
     /// 开启 auto 模式并按推荐挂载后发送。
     func enableAutoSkillMatchAndAccept(preferredID: String? = nil) {
         skills.matchMode = .auto
+        skills.intentMatchEnabled = true
         acceptSkillSuggestionAndSend(preferredID: preferredID)
     }
 
@@ -749,7 +750,7 @@ final class AIChatController: ObservableObject {
         // Skills：suggest / auto 门控（slash 已展开则跳过）。
         if !skipSkillAdvise,
            skills.matchMode != .off,
-           !skills.skillMatchDisabledForSession,
+           skills.intentMatchEnabled,
            !didExpandSlash,
            forcedSkillIDs == nil {
             skillPrepareTask?.cancel()

@@ -181,6 +181,8 @@ enum AppPreferences {
         static let requireActionApproval = "ai.requireActionApproval"
         /// Skills 意图匹配模式：`off` / `suggest` / `auto`。
         static let skillMatchMode = "ai.skillMatchMode"
+        /// 对话框是否开启「按意图匹配技能」（默认 false：普通对话）。
+        static let skillIntentMatchEnabled = "ai.skillIntentMatchEnabled"
         /// auto 模式置信度阈值（0…1，默认 0.75）。
         static let skillAutoConfidence = "ai.skillAutoConfidence"
         /// 永不自动推荐的 skill id 列表。

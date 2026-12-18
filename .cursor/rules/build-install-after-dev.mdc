@@ -1,0 +1,34 @@
+---
+description: 功能/修复开发完成后必须运行 build_install.sh 安装到 /Applications
+alwaysApply: true
+---
+
+# 开发完成后安装到应用（强制）
+
+凡对本仓库完成**可运行的功能开发、Bug 修复或会改变 App 行为的改动**后，在声称完成前必须执行安装脚本，把最新构建装到 `/Applications`，方便用户立刻验证。
+
+## 必须执行
+
+在任务收尾（自测/相关测试通过之后、向用户确认完成之前）运行：
+
+```bash
+./build_install.sh
+```
+
+在仓库根目录执行。脚本会编译打包并安装到 `/Applications`（见 `build_install.sh` → `build_and_run.sh` + `Scripts/install_to_applications.sh`）。
+
+## 适用
+
+- 改了 Swift / 资源 / 本地化并影响运行时 App 行为
+- 用户能在已安装的 MeoFind 里感知到的改动
+
+## 可跳过（仅当明确不适用）
+
+- 纯文档、纯规则、纯注释，且不改变可运行产物
+- 用户当次明确说「不要安装」或「先别 build_install」
+- 安装脚本失败且已向用户报告错误与后续建议
+
+## 禁止
+
+- 开发完只跑 `swift build` / `swift test` 就结束，却不装到 `/Applications`（适用场景下）
+- 用「下次再说」代替当次 `./build_install.sh`

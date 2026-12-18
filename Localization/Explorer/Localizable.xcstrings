@@ -26181,19 +26181,36 @@
         }
       }
     },
-    "ai.skills.disable_for_session": {
+    "ai.skills.match_intent": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disable skill matching for this chat"
+            "value": "Match skills"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次对话禁用技能匹配"
+            "value": "匹配技能"
+          }
+        }
+      }
+    },
+    "ai.skills.match_intent_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, MeoFind matches SkillHub skills by your intent before sending. When off, messages go as a normal chat."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，发送前按意图推荐/挂载技能；关闭则为普通对话，不匹配技能。"
           }
         }
       }
@@ -26221,13 +26238,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Before each send, MeoFind searches SkillHub by intent, caches hits locally, then asks the model whether to recommend or attach a skill. Search below to install skills manually."
+            "value": "In the chat composer, turn on “Match skills” (next to the model picker) to search SkillHub by intent before sending. When off, chat is normal. Search below to install skills manually."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发送前按意图在线检索 SkillHub，命中写入本机短缓存后再由模型判定是否推荐/挂载。也可在下方搜索并手动安装技能。"
+            "value": "在对话框模型选择右侧打开「匹配技能」后，发送前才会按意图检索 SkillHub 并推荐/挂载；关闭则为普通对话。也可在下方搜索并手动安装技能。"
           }
         }
       }

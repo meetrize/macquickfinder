@@ -100,7 +100,7 @@ enum SkillIntentMatcher {
         skipIfSlashExpanded: Bool
     ) -> SkillMatchResult {
         if store.matchMode == .off { return .none }
-        if store.skillMatchDisabledForSession { return .none }
+        if !store.intentMatchEnabled { return .none }
         if skipIfSlashExpanded { return .none }
 
         let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)

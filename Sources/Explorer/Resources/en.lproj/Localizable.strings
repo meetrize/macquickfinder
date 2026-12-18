@@ -270,10 +270,11 @@
 "ai.skills.auto_attached %@" = "Attached skill: %@";
 "ai.skills.catalog_hint" = "Available in SkillHub catalog (not installed yet).";
 "ai.skills.choose_one" = "Recommended skills — pick one";
-"ai.skills.disable_for_session" = "Disable skill matching for this chat";
 "ai.skills.enable_auto" = "Always auto-attach";
 "ai.skills.enable_auto_help" = "Switch match mode to Auto and attach this skill for this send.";
 "ai.skills.install_and_send" = "Install & Send";
+"ai.skills.match_intent" = "Match skills";
+"ai.skills.match_intent_help" = "When on, MeoFind matches SkillHub skills by your intent before sending. When off, messages go as a normal chat.";
 "ai.skills.matching" = "Matching skills for your intent…";
 "ai.skills.multiple_found" = "Several related skills match; pick the one you prefer.";
 "ai.skills.reason_related %@" = "Related to “%@”.";
@@ -1161,7 +1162,7 @@
 "settings.ai.skill_source_catalog" = "Catalog";
 "settings.ai.skill_source_installed" = "Installed";
 "settings.ai.skill_uninstall" = "Uninstall";
-"settings.ai.skills_footer" = "Before each send, MeoFind searches SkillHub by intent, caches hits locally, then asks the model whether to recommend or attach a skill. Search below to install skills manually.";
+"settings.ai.skills_footer" = "In the chat composer, turn on “Match skills” (next to the model picker) to search SkillHub by intent before sending. When off, chat is normal. Search below to install skills manually.";
 "settings.ai.skills_section" = "Skills";
 "settings.ai.test_connection" = "Test Connection";
 "settings.ai.test_http_error %lld" = "HTTP %lld";

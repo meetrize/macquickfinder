@@ -41,3 +41,13 @@ SPM **不会**自动编译 String Catalog。只改 `.xcstrings` / `L10n.swift` �
 ## 输入框键盘快捷键
 
 可编辑输入框（含 `NSAlert` accessory、Sheet、独立窗）**必须**支持 ⌘V/C/X/A/Z。AppKit 禁止裸用 `NSTextField`/`NSSecureTextField` 作可编辑框，须用 `KeyEquivalentTextFields.plain/secure`（见 `TextEditingSupport.swift`）。细则见 `.cursor/rules/input-keyboard-shortcuts.mdc`。
+
+## 开发完成后安装到应用
+
+功能/修复等会改变 App 行为的开发完成后，在声称完成前**必须**在仓库根目录执行：
+
+```bash
+./build_install.sh
+```
+
+把最新构建安装到 `/Applications`，便于立刻验证。纯文档/规则或用户明确说不要安装时可跳过。细则见 `.cursor/rules/build-install-after-dev.mdc`。

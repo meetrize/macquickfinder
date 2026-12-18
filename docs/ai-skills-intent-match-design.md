@@ -66,10 +66,11 @@ flowchart LR
 | 键 | 含义 | 默认 |
 |----|------|------|
 | `ai.skillMatchMode` | `off` / `suggest` / `auto` | `suggest` |
+| `ai.skillIntentMatchEnabled` | 对话框「匹配技能」开关 | `false`（默认普通对话） |
 | `ai.skillAutoConfidence` | auto 阈值 0…1 | `0.75` |
 | `ai.skillBlacklist` | 永不自动推荐的 id 列表 | `[]` |
 
-会话级：`skillMatchDisabledForSession`（本次对话关闭匹配）。
+对话框模型选择右侧「匹配技能」：仅开启时才跑意图匹配；关闭则普通对话。
 
 ## 边界
 

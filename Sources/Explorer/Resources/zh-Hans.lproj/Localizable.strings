@@ -270,10 +270,11 @@
 "ai.skills.auto_attached %@" = "已自动挂载：%@";
 "ai.skills.catalog_hint" = "SkillHub 目录中有相关技能（尚未安装）。";
 "ai.skills.choose_one" = "推荐多个技能，请选择一个";
-"ai.skills.disable_for_session" = "本次对话禁用技能匹配";
 "ai.skills.enable_auto" = "始终自动挂载";
 "ai.skills.enable_auto_help" = "将匹配模式设为自动，并在本次发送中挂载该技能。";
 "ai.skills.install_and_send" = "安装并发送";
+"ai.skills.match_intent" = "匹配技能";
+"ai.skills.match_intent_help" = "开启后，发送前按意图推荐/挂载技能；关闭则为普通对话，不匹配技能。";
 "ai.skills.matching" = "正在根据意图匹配技能…";
 "ai.skills.multiple_found" = "找到多个相关技能，请选择你更想用的那个。";
 "ai.skills.reason_related %@" = "与「%@」相关。";
@@ -1161,7 +1162,7 @@
 "settings.ai.skill_source_catalog" = "目录";
 "settings.ai.skill_source_installed" = "已安装";
 "settings.ai.skill_uninstall" = "卸载";
-"settings.ai.skills_footer" = "发送前按意图在线检索 SkillHub，命中写入本机短缓存后再由模型判定是否推荐/挂载。也可在下方搜索并手动安装技能。";
+"settings.ai.skills_footer" = "在对话框模型选择右侧打开「匹配技能」后，发送前才会按意图检索 SkillHub 并推荐/挂载；关闭则为普通对话。也可在下方搜索并手动安装技能。";
 "settings.ai.skills_section" = "技能 Skills";
 "settings.ai.test_connection" = "测试连接";
 "settings.ai.test_http_error %lld" = "HTTP %lld";

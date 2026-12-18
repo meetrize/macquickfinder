@@ -731,16 +731,7 @@ struct AIPanelView: View {
             HStack(spacing: 6) {
                 modePickerMenu
                 modelPickerButton
-
-                Toggle(isOn: Binding(
-                    get: { chat.skills.skillMatchDisabledForSession },
-                    set: { chat.skills.skillMatchDisabledForSession = $0 }
-                )) {
-                    EmptyView()
-                }
-                .toggleStyle(.checkbox)
-                .help(L10n.AI.Skills.disableForSession)
-                .controlSize(.mini)
+                skillIntentMatchToggle
 
                 Text(L10n.AI.Chat.inputHint)
                     .font(.system(size: 10))
@@ -802,6 +793,41 @@ struct AIPanelView: View {
         .popover(isPresented: $showModelPicker, arrowEdge: .top) {
             AIModelPickerPopover(chat: chat, isPresented: $showModelPicker)
         }
+    }
+
+    /// 模型右侧：勾选后按意图匹配技能；不勾选则为普通对话。
+    private var skillIntentMatchToggle: some View {
+        let enabled = chat.skills.intentMatchEnabled
+        return Button {
+            chat.skills.intentMatchEnabled.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: enabled ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(enabled ? Color.accentColor : Color.secondary)
+                Image(systemName: "puzzlepiece.extension")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(L10n.AI.Skills.matchIntent)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(enabled ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(enabled ? Color.accentColor.opacity(0.35) : Color.clear, lineWidth: 1)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help(L10n.AI.Skills.matchIntentHelp)
+        .accessibilityLabel(L10n.AI.Skills.matchIntent)
+        .accessibilityAddTraits(enabled ? [.isSelected] : [])
     }
 
     private func composerChipLabel(title: String, systemImage: String?) -> some View {

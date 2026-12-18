@@ -24,7 +24,12 @@ final class SkillStore: ObservableObject {
             UserDefaults.standard.set(arr, forKey: AppPreferences.AI.skillBlacklist)
         }
     }
-    @Published var skillMatchDisabledForSession = false
+    /// 对话框「匹配技能」开关：关闭时按普通对话发送，不跑意图匹配。
+    @Published var intentMatchEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(intentMatchEnabled, forKey: AppPreferences.AI.skillIntentMatchEnabled)
+        }
+    }
 
     private(set) var index = SkillIndex()
     private let fileManager: FileManager
@@ -50,6 +55,11 @@ final class SkillStore: ObservableObject {
             self.autoConfidence = UserDefaults.standard.double(forKey: AppPreferences.AI.skillAutoConfidence)
         } else {
             self.autoConfidence = 0.75
+        }
+        if UserDefaults.standard.object(forKey: AppPreferences.AI.skillIntentMatchEnabled) != nil {
+            self.intentMatchEnabled = UserDefaults.standard.bool(forKey: AppPreferences.AI.skillIntentMatchEnabled)
+        } else {
+            self.intentMatchEnabled = false
         }
         let list = UserDefaults.standard.stringArray(forKey: AppPreferences.AI.skillBlacklist) ?? []
         self.blacklistIDs = Set(list)
