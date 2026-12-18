@@ -7,6 +7,8 @@ enum AIActionApplier {
     private static let shellStartTimeout: TimeInterval = 8
     private static let openLoadTimeout: TimeInterval = 15
     private static let resultSummaryMaxChars = 4_000
+    /// shell 命令写入摘要时的上限（避免 python heredoc 整页 HTML 塞进对话）。
+    private static let resultCommandMaxChars = 480
 
     /// 执行已确认的建议（不再弹出系统对话框；确认 UI 由 AI 面板内联承担）。
     static func apply(
@@ -597,9 +599,16 @@ enum AIActionApplier {
         job: JobRecord?,
         outcome: ShellOutcome
     ) -> String {
+        let commandForSummary: String
+        if command.count <= resultCommandMaxChars {
+            commandForSummary = command
+        } else {
+            commandForSummary = String(command.prefix(resultCommandMaxChars))
+                + "\n… (\(command.count - resultCommandMaxChars) more chars)"
+        }
         var lines: [String] = [
             "[MeoFind shell]",
-            "$ \(command)",
+            "$ \(commandForSummary)",
         ]
         switch outcome {
         case .exited(let code):

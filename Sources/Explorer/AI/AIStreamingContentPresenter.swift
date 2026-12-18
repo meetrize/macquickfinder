@@ -20,6 +20,8 @@ enum AIStreamingContentPresenter {
     }
 
     static func segments(from content: String) -> [Segment] {
+        // DSML 泄漏先归一成 meofind-actions 围栏，避免聊天里刷原始标签。
+        let content = AIActionDSMLNormalizer.normalize(content)
         var result: [Segment] = []
         var cursor = content.startIndex
 

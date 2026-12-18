@@ -46,6 +46,8 @@ enum AILocalActionResultParser {
         var needsAIIntervention: Bool
         /// 成功且含观察类输出（shell stdout / open pageText），适合再打一轮友好解读。
         var needsObservationSynthesis: Bool
+        /// 成功但仅为 write/mkdir 等变更、无观察输出：需再让模型继续多步任务（网站工作流等）。
+        var needsWorkflowContinue: Bool
         var attentionReasons: [String]
     }
 
@@ -68,8 +70,8 @@ enum AILocalActionResultParser {
         "Unable to read this directory",
         "Unable to read",
         "Failed to fetch",
-        "Not Found",
-        "404",
+        // 注意：不用裸 "Not Found"/"not found"——会误伤 `which chromium` 的探测输出。
+        "404 Not Found",
         "Access denied",
         "没有权限",
         "权限不足",
@@ -110,11 +112,18 @@ enum AILocalActionResultParser {
             || blocks.contains { $0.outcome == .failed || $0.outcome == .needsAttention || $0.outcome == .skipped }
         let needsSynthesis = !needsIntervention
             && blocks.contains(where: hasObservationalPayload)
+        // write/mkdir 成功不会产生「可解读 stdout」，但多步技能需要自动再要一轮 actions。
+        let needsWorkflow = !needsIntervention
+            && !needsSynthesis
+            && !blocks.isEmpty
+            && (messageStatus == .ok || messageStatus == nil)
+            && blocks.allSatisfy { $0.outcome == .ok || $0.outcome == .unknown }
 
         return Parsed(
             blocks: blocks,
             needsAIIntervention: needsIntervention,
             needsObservationSynthesis: needsSynthesis,
+            needsWorkflowContinue: needsWorkflow,
             attentionReasons: attentionReasons
         )
     }
@@ -436,10 +445,16 @@ enum AILocalActionResultParser {
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
+            // `which` / 路径探测：chromium not found 等不是失败（exit 0 且常已找到 Chrome）。
+            if isBenignCommandProbeNoise(trimmed) { continue }
             for pattern in attentionPatterns {
                 if trimmed.localizedCaseInsensitiveContains(pattern) {
                     return trimmed
                 }
+            }
+            // HTTP 语义 404（避免单独匹配数字 404 误伤）
+            if looksLikeHTTPNotFound(trimmed) {
+                return trimmed
             }
             // port … in use
             if trimmed.localizedCaseInsensitiveContains("port"),
@@ -448,5 +463,36 @@ enum AILocalActionResultParser {
             }
         }
         return nil
+    }
+
+    /// `which foo` → `foo not found`；不算本机执行失败。
+    static func isBenignCommandProbeNoise(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.range(
+            of: #"^[A-Za-z0-9._+-]+ not found$"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil {
+            return true
+        }
+        if trimmed.localizedCaseInsensitiveContains("which: no ") {
+            return true
+        }
+        // zsh/bash：单独一行的 command not found，且无 Traceback/Error 前缀
+        if trimmed.range(
+            of: #"^(zsh:|bash:|sh:)?\s*[A-Za-z0-9._+/-]+:\s*command not found$"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil {
+            return true
+        }
+        return false
+    }
+
+    static func looksLikeHTTPNotFound(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        if lower == "not found" || lower == "404" { return true }
+        if lower.contains("404") && lower.contains("not found") { return true }
+        if lower.contains("http") && lower.contains("not found") { return true }
+        if lower.contains("status") && lower.contains("404") { return true }
+        return false
     }
 }

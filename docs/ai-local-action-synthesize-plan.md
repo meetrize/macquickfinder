@@ -18,7 +18,7 @@
 ## 非目标（本阶段不做）
 
 - Catalog 标 observe/mutate、设置开关（阶段 B）  
-- 合成轮再出 actions 的完整多步 Agent（阶段 C，仅靠现有 auto-apply + 同一上限自然发生）  
+- 完整多步 Agent 编排（阶段 C 深化）；**write/mkdir 成功后的自动 advance** 已作为最小闭环落地（与 synthesize 共用自动轮次上限）  
 - 原生 function calling  
 
 ---

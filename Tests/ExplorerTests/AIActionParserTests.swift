@@ -24,6 +24,52 @@ struct AIActionParserTests {
         #expect(actions[2].op == .move)
     }
 
+    @Test func parsesDeepSeekDSMLMeofindActionsLeak() {
+        // 网关把 DSML tool_calls 泄漏进 content（全角 ｜，DeepSeek V4 方言）。
+        let fw = "｜DSML｜"
+        let leaked = """
+        <\(fw)calls><\(fw)invoke name="meofind-actions"><\(fw)parameter name="actions" string="false">[{"op":"write","path":"design-log.md","content":"# log\\n"}]</\(fw)parameter></\(fw)invoke></\(fw)calls>
+        """
+        let actions = AIActionParser.parseSuggestions(from: leaked)
+        #expect(actions.count == 1)
+        #expect(actions[0].op == .write)
+        #expect(actions[0].path == "design-log.md")
+        #expect(actions[0].content?.contains("# log") == true)
+
+        let normalized = AIActionDSMLNormalizer.normalize(leaked)
+        #expect(normalized.contains("```meofind-actions"))
+        #expect(!normalized.contains(fw))
+    }
+
+    @Test func parsesASCIIPipeDSMLVariant() {
+        let leaked = #"""
+        <|DSML|tool_calls>
+        <|DSML|invoke name="meofind-actions">
+        <|DSML|parameter name="actions" string="false">[{"op":"mkdir","path":"sites"}]</|DSML|parameter>
+        </|DSML|invoke>
+        </|DSML|tool_calls>
+        """#
+        let actions = AIActionParser.parseSuggestions(from: leaked)
+        #expect(actions.count == 1)
+        #expect(actions[0].op == .mkdir)
+        #expect(actions[0].path == "sites")
+    }
+
+    @Test func parsesDoublePipeDSMLVariantFromScreenshot() {
+        // 截图实况：`<||DSML||calls>`（双竖线），且常无闭合标签。
+        let leaked = #"""
+        <||DSML||calls><||DSML||invoke name="meofind-actions"><||DSML||parameter name="actions" string="false">[{"op":"write","path":"/tmp/design-log.md","content":"# 设计记录\n"}]
+        """#
+        let actions = AIActionParser.parseSuggestions(from: leaked)
+        #expect(actions.count == 1)
+        #expect(actions[0].op == .write)
+        #expect(actions[0].path == "/tmp/design-log.md")
+
+        let normalized = AIActionDSMLNormalizer.normalize(leaked)
+        #expect(normalized.contains("```meofind-actions"))
+        #expect(!normalized.uppercased().contains("DSML"))
+    }
+
     @Test func ignoresUnknownOps() {
         let json = #"[{"op":"teleport","from":"x"}]"#
         #expect(AIActionParser.decodeActions(json).isEmpty)

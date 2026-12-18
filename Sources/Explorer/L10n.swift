@@ -410,6 +410,54 @@ enum L10n {
                     fields
                 )
             }
+            static var skillsSection: String {
+                ModuleLocalization.localized("settings.ai.skills_section", bundle: .module)
+            }
+            static var skillsFooter: String {
+                ModuleLocalization.localized("settings.ai.skills_footer", bundle: .module)
+            }
+            static var skillMatchMode: String {
+                ModuleLocalization.localized("settings.ai.skill_match_mode", bundle: .module)
+            }
+            static var skillMatchOff: String {
+                ModuleLocalization.localized("settings.ai.skill_match_off", bundle: .module)
+            }
+            static var skillMatchSuggest: String {
+                ModuleLocalization.localized("settings.ai.skill_match_suggest", bundle: .module)
+            }
+            static var skillMatchAuto: String {
+                ModuleLocalization.localized("settings.ai.skill_match_auto", bundle: .module)
+            }
+            static var skillAutoConfidence: String {
+                ModuleLocalization.localized("settings.ai.skill_auto_confidence", bundle: .module)
+            }
+            static var skillInstalledEmpty: String {
+                ModuleLocalization.localized("settings.ai.skill_installed_empty", bundle: .module)
+            }
+            static var skillUninstall: String {
+                ModuleLocalization.localized("settings.ai.skill_uninstall", bundle: .module)
+            }
+            static var skillBlacklist: String {
+                ModuleLocalization.localized("settings.ai.skill_blacklist", bundle: .module)
+            }
+            static var skillHubSearch: String {
+                ModuleLocalization.localized("settings.ai.skill_hub_search", bundle: .module)
+            }
+            static var skillHubInstall: String {
+                ModuleLocalization.localized("settings.ai.skill_hub_install", bundle: .module)
+            }
+            static var skillHubInstallSuccess: String {
+                ModuleLocalization.localized("settings.ai.skill_hub_install_success", bundle: .module)
+            }
+            static var skillSourceBuiltin: String {
+                ModuleLocalization.localized("settings.ai.skill_source_builtin", bundle: .module)
+            }
+            static var skillSourceInstalled: String {
+                ModuleLocalization.localized("settings.ai.skill_source_installed", bundle: .module)
+            }
+            static var skillSourceCatalog: String {
+                ModuleLocalization.localized("settings.ai.skill_source_catalog", bundle: .module)
+            }
             static var defaultGlobal: String { ModuleLocalization.localized("settings.ai.default_global", bundle: .module) }
             static var defaultVision: String { ModuleLocalization.localized("settings.ai.default_vision", bundle: .module) }
             static var defaultCode: String { ModuleLocalization.localized("settings.ai.default_code", bundle: .module) }
@@ -1157,6 +1205,15 @@ enum L10n {
             static var askAISynthesizeDisplay: String {
                 ModuleLocalization.localized("ai.actions.ask_ai_synthesize_display", bundle: .module)
             }
+            static var askAIAdvance: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_advance", bundle: .module)
+            }
+            static var askAIAdvancePrompt: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_advance_prompt", bundle: .module)
+            }
+            static var askAIAdvanceDisplay: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_advance_display", bundle: .module)
+            }
             static var localStatusOK: String {
                 ModuleLocalization.localized("ai.actions.local_status_ok", bundle: .module)
             }
@@ -1341,6 +1398,72 @@ enum L10n {
                     cwd,
                     files
                 )
+            }
+        }
+
+        enum Skills {
+            static var matching: String {
+                ModuleLocalization.localized("ai.skills.matching", bundle: .module)
+            }
+            static func suggestTitle(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.skills.suggest_title %@", bundle: .module),
+                    name
+                )
+            }
+            static var useAndSend: String {
+                ModuleLocalization.localized("ai.skills.use_and_send", bundle: .module)
+            }
+            static var skipAndSend: String {
+                ModuleLocalization.localized("ai.skills.skip_and_send", bundle: .module)
+            }
+            static var enableAuto: String {
+                ModuleLocalization.localized("ai.skills.enable_auto", bundle: .module)
+            }
+            static var enableAutoHelp: String {
+                ModuleLocalization.localized("ai.skills.enable_auto_help", bundle: .module)
+            }
+            static var installAndSend: String {
+                ModuleLocalization.localized("ai.skills.install_and_send", bundle: .module)
+            }
+            static func attached(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.skills.attached %@", bundle: .module),
+                    name
+                )
+            }
+            static func autoAttached(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.skills.auto_attached %@", bundle: .module),
+                    name
+                )
+            }
+            static func reasonTrigger(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.skills.reason_trigger %@", bundle: .module),
+                    name
+                )
+            }
+            static func reasonRelated(_ name: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.skills.reason_related %@", bundle: .module),
+                    name
+                )
+            }
+            static var catalogHint: String {
+                ModuleLocalization.localized("ai.skills.catalog_hint", bundle: .module)
+            }
+            static var viewOnHub: String {
+                ModuleLocalization.localized("ai.skills.view_on_hub", bundle: .module)
+            }
+            static var chooseOne: String {
+                ModuleLocalization.localized("ai.skills.choose_one", bundle: .module)
+            }
+            static var multipleFound: String {
+                ModuleLocalization.localized("ai.skills.multiple_found", bundle: .module)
+            }
+            static var disableForSession: String {
+                ModuleLocalization.localized("ai.skills.disable_for_session", bundle: .module)
             }
         }
 

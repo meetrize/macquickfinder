@@ -23314,13 +23314,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local action results are below (including exit 0 cases that still failed, e.g. port in use). Diagnose the failures and reply with a new ```meofind-actions``` block to fix and finish the task—do not only explain in words."
+            "value": "Local action results are below (including exit 0 cases that still failed, e.g. port in use). Diagnose real failures and reply with a new ```meofind-actions``` block to finish the task—do not only explain in words. If a probe shows one tool missing but another already works (e.g. Google Chrome found while chromium is absent), use the working tool; do NOT install software unless the user explicitly asked."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下面是本机执行结果（含 exit 0 但仍失败的情况，例如端口占用）。请诊断问题，并用新的 ```meofind-actions``` 给出可执行的修复步骤以完成任务，不要只口头解释。"
+            "value": "下面是本机执行结果（含 exit 0 但仍失败的情况，例如端口占用）。请诊断真正的失败，并用新的 ```meofind-actions``` 给出可执行修复以完成任务，不要只口头解释。若探测显示某个工具缺失但已有可用替代（例如已找到 Google Chrome、仅 chromium 不存在），请直接用已有工具；除非用户明确要求，否则不要安装软件。"
           }
         }
       }
@@ -23372,6 +23372,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "下面是本机执行结果（对话历史中也有）。请用清晰的自然语言直接回答用户最初的问题；适合时用简短表格或要点。不要整段重复原始输出。仅在仍缺数据时再输出 ```meofind-actions```；否则只给最终答案。"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_advance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue the workflow"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续完成任务"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_advance_display": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue after local writes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入完成，继续下一步"
+          }
+        }
+      }
+    },
+    "ai.actions.ask_ai_advance_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local write/mkdir (or similar) steps below succeeded. Continue the user's original task now: emit the next ```meofind-actions``` batch (more files, shell, open/preview, etc.) until the deliverable is done. Prefer concrete actions over long prose. When everything is finished, give a short natural-language summary with paths and how to open/preview. Do NOT use DSML/tool_calls/invoke XML—only fenced ```meofind-actions```."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下面的本机写入/建目录等步骤已成功。请立刻继续完成用户最初的任务：用新的 ```meofind-actions``` 给出下一批可执行步骤（继续写文件、shell、open 预览等），直到交付物完成。优先给动作，少写空话。全部完成后，用简短自然语言说明路径与如何打开/预览。禁止 DSML/tool_calls/invoke XML，只能用 ```meofind-actions``` 代码块。"
           }
         }
       }
@@ -24844,13 +24895,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files and run commands in this cwd via MeoFind. When the user asks to create/change files, run a command, open a preview URL, tag, archive, or navigate the file list, include a fenced ```meofind-actions``` JSON array (preferred) or objects. Supported ops: rename, move, copy, duplicate, mkdir, trash, delete, write, tag, untag, archive, extract, navigate, select, reveal, shell, open. Prefer trash over delete. Prefer structured copy/tag/archive over shell when possible. Examples: {\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}; {\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}; {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}; {\"op\":\"shell\",\"command\":\"python3 app.py\"}; {\"op\":\"open\",\"url\":\"http://localhost:8765/\"}; {\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}. Paths may be absolute or relative to cwd. Do NOT tell the user to copy commands into Terminal — emit shell/open/actions for MeoFind to run after confirmation. For lookup questions (disk space, listings, command output), emit actions first; after MeoFind returns local results, give a friendly final answer and do not dump raw stdout."
+            "value": "[MeoFind workspace]\ncwd: %1$@\nselected: %2$@\nYou CAN create/edit files and run commands in this cwd via MeoFind. When the user asks to create/change files, run a command, open a preview URL, tag, archive, or navigate the file list, include a fenced ```meofind-actions``` JSON array (preferred) or objects. Supported ops: rename, move, copy, duplicate, mkdir, trash, delete, write, tag, untag, archive, extract, navigate, select, reveal, shell, open. Prefer trash over delete. Prefer structured copy/tag/archive over shell when possible. Examples: {\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}; {\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}; {\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}; {\"op\":\"shell\",\"command\":\"python3 app.py\"}; {\"op\":\"open\",\"url\":\"http://localhost:8765/\"}; {\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}. Paths may be absolute or relative to cwd. Do NOT tell the user to copy commands into Terminal — emit shell/open/actions for MeoFind to run after confirmation. For lookup questions (disk space, listings, command output), emit actions first; after MeoFind returns local results, give a friendly final answer and do not dump raw stdout. NEVER use native tool-call markup (DSML, <|DSML|>, tool_calls, invoke/parameter XML). MeoFind only executes fenced ```meofind-actions``` blocks."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件，并让 MeoFind 执行命令、打开浏览器、打标签、压缩或跳转文件列表。当用户要求改文件、运行命令、预览网页、标签/压缩或导航选中时，请输出 ```meofind-actions``` JSON（优先数组）。支持 op：rename、move、copy、duplicate、mkdir、trash、delete、write、tag、untag、archive、extract、navigate、select、reveal、shell、open。删除优先用 trash。能用结构化 copy/tag/archive 时不要用 shell。示例：{\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}；{\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}；{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}；{\"op\":\"shell\",\"command\":\"python3 app.py\"}；{\"op\":\"open\",\"url\":\"http://localhost:8765/\"}；{\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}。路径可为绝对路径或相对 cwd。不要让用户自己去终端复制命令——请输出 shell/open/actions，由用户在 MeoFind 确认后执行。查询类问题（磁盘空间、列表、命令输出）请先输出 actions；待本机返回结果后再给出友好最终答案，勿整段复述原始 stdout。"
+            "value": "[MeoFind 工作区]\n当前目录 cwd：%1$@\n选中：%2$@\n你可以在此 cwd 下创建/修改文件，并让 MeoFind 执行命令、打开浏览器、打标签、压缩或跳转文件列表。当用户要求改文件、运行命令、预览网页、标签/压缩或导航选中时，请输出 ```meofind-actions``` JSON（优先数组）。支持 op：rename、move、copy、duplicate、mkdir、trash、delete、write、tag、untag、archive、extract、navigate、select、reveal、shell、open。删除优先用 trash。能用结构化 copy/tag/archive 时不要用 shell。示例：{\"op\":\"copy\",\"from\":\"a.txt\",\"to\":\"backup/a.txt\"}；{\"op\":\"tag\",\"path\":\"doc.pdf\",\"tags\":[\"合同\"]}；{\"op\":\"write\",\"path\":\"hello.py\",\"content\":\"...\"}；{\"op\":\"shell\",\"command\":\"python3 app.py\"}；{\"op\":\"open\",\"url\":\"http://localhost:8765/\"}；{\"op\":\"navigate\",\"path\":\"/Users/me/Documents\"}。路径可为绝对路径或相对 cwd。不要让用户自己去终端复制命令——请输出 shell/open/actions，由用户在 MeoFind 确认后执行。查询类问题（磁盘空间、列表、命令输出）请先输出 actions；待本机返回结果后再给出友好最终答案，勿整段复述原始 stdout。禁止使用原生工具调用标记（DSML、<|DSML|>、tool_calls、invoke/parameter XML）；MeoFind 只执行 ```meofind-actions``` 代码块。"
           }
         }
       }
@@ -25888,6 +25939,550 @@
           "stringUnit": {
             "state": "translated",
             "value": "字段：%@"
+          }
+        }
+      }
+    },
+    "ai.skills.suggest_title %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended skill: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐技能：%@"
+          }
+        }
+      }
+    },
+    "ai.skills.use_and_send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use & Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用并发送"
+          }
+        }
+      }
+    },
+    "ai.skills.skip_and_send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip & Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过并发送"
+          }
+        }
+      }
+    },
+    "ai.skills.enable_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always auto-attach"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终自动挂载"
+          }
+        }
+      }
+    },
+    "ai.skills.enable_auto_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch match mode to Auto and attach this skill for this send."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将匹配模式设为自动，并在本次发送中挂载该技能。"
+          }
+        }
+      }
+    },
+    "ai.skills.install_and_send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install & Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装并发送"
+          }
+        }
+      }
+    },
+    "ai.skills.attached %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能：%@"
+          }
+        }
+      }
+    },
+    "ai.skills.auto_attached %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attached skill: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自动挂载：%@"
+          }
+        }
+      }
+    },
+    "ai.skills.reason_trigger %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matched trigger for “%@”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命中「%@」相关触发词。"
+          }
+        }
+      }
+    },
+    "ai.skills.reason_related %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Related to “%@”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与「%@」相关。"
+          }
+        }
+      }
+    },
+    "ai.skills.catalog_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available in SkillHub catalog (not installed yet)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SkillHub 目录中有相关技能（尚未安装）。"
+          }
+        }
+      }
+    },
+    "ai.skills.view_on_hub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View SkillHub page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看网页介绍"
+          }
+        }
+      }
+    },
+    "ai.skills.choose_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended skills — pick one"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐多个技能，请选择一个"
+          }
+        }
+      }
+    },
+    "ai.skills.multiple_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several related skills match; pick the one you prefer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找到多个相关技能，请选择你更想用的那个。"
+          }
+        }
+      }
+    },
+    "ai.skills.disable_for_session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable skill matching for this chat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次对话禁用技能匹配"
+          }
+        }
+      }
+    },
+    "settings.ai.skills_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skills"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能 Skills"
+          }
+        }
+      }
+    },
+    "settings.ai.skills_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before each send, MeoFind searches SkillHub by intent, caches hits locally, then asks the model whether to recommend or attach a skill. Search below to install skills manually."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送前按意图在线检索 SkillHub，命中写入本机短缓存后再由模型判定是否推荐/挂载。也可在下方搜索并手动安装技能。"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_match_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匹配模式"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_match_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_match_suggest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐确认"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_match_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动挂载"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_auto_confidence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-attach confidence"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动挂载置信度"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_installed_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No skills installed yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未安装技能。"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_uninstall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_blacklist": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never auto-recommend"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永不自动推荐"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_hub_search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search SkillHub"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 SkillHub"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_hub_install": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_hub_install_success": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill installed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能已安装。"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_source_builtin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内置"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_source_installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装"
+          }
+        }
+      }
+    },
+    "settings.ai.skill_source_catalog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catalog"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录"
+          }
+        }
+      }
+    },
+    "ai.skills.matching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching skills for your intent…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在根据意图匹配技能…"
           }
         }
       }

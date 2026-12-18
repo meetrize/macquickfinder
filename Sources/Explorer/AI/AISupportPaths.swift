@@ -31,6 +31,19 @@ enum AISupportPaths {
         applicationSupportDirectory.appendingPathComponent(apiKeysFileName)
     }
 
+    /// 本机 Skills 安装根：`…/Explorer/AI/Skills/`。
+    static var skillsDirectory: URL {
+        applicationSupportDirectory
+            .appendingPathComponent("AI", isDirectory: true)
+            .appendingPathComponent("Skills", isDirectory: true)
+    }
+
+    static var skillCatalogURL: URL {
+        applicationSupportDirectory
+            .appendingPathComponent("AI", isDirectory: true)
+            .appendingPathComponent("skill-catalog.json")
+    }
+
     static func ensureSupportDirectory() {
         let dir = applicationSupportDirectory
         if !FileManager.default.fileExists(atPath: dir.path) {

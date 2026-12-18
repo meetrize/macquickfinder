@@ -92,7 +92,11 @@ struct AIChatMessage: Codable, Identifiable, Equatable, Sendable {
     func asRequestMessage() -> AIChatRequestMessage {
         switch role {
         case .localAction:
-            return AIChatRequestMessage(role: .user, content: content)
+            // 历史里的本机摘要可能含巨型 heredoc；发模型前压缩，避免后续轮次撑爆上下文。
+            return AIChatRequestMessage(
+                role: .user,
+                content: AILocalActionWireCompactor.compact(content)
+            )
         case .system, .user, .assistant:
             return AIChatRequestMessage(role: role, content: content)
         }

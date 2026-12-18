@@ -60,6 +60,12 @@ struct AILocalActionResultView: View {
                         hint: nil,
                         tint: .accentColor
                     )
+                } else if result.needsWorkflowContinue {
+                    continueFooter(
+                        kind: .advance,
+                        hint: nil,
+                        tint: .accentColor
+                    )
                 }
             }
         }
@@ -103,9 +109,13 @@ struct AILocalActionResultView: View {
                 .foregroundStyle(.secondary)
             }
             Button(
-                kind == .synthesize
-                    ? L10n.AI.Actions.askAISynthesize
-                    : L10n.AI.Actions.askAIContinue
+                {
+                    switch kind {
+                    case .synthesize: return L10n.AI.Actions.askAISynthesize
+                    case .advance: return L10n.AI.Actions.askAIAdvance
+                    case .repair: return L10n.AI.Actions.askAIContinue
+                    }
+                }()
             ) {
                 chat.continueFromLocalActionResult(
                     message,
@@ -236,11 +246,15 @@ struct AILocalActionResultView: View {
     }
 
     private func shellCommandBlock(_ command: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+        let shown = AILocalActionWireCompactor.truncate(
+            command,
+            max: AILocalActionWireCompactor.maxCommandChars
+        )
+        return HStack(alignment: .top, spacing: 6) {
             Text("$")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(Color.purple.opacity(0.8))
-            Text(command)
+            Text(shown)
                 .font(.system(size: 11, design: .monospaced))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)

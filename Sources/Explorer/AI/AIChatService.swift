@@ -72,6 +72,61 @@ enum AIChatService {
         }
     }
 
+    /// 一次性补全（内部仍走流式聚合）；用于 Skills 重排等短调用。
+    static func completeOnce(
+        provider: AIProviderConfig,
+        model: AIModelConfig,
+        apiKey: String?,
+        messages: [AIChatRequestMessage],
+        timeoutSeconds: TimeInterval = 12
+    ) async throws -> String {
+        try await withThrowingTaskGroup(of: String.self) { group in
+            group.addTask {
+                let box = ContentBox()
+                try await streamCompletion(
+                    provider: provider,
+                    model: model,
+                    apiKey: apiKey,
+                    messages: messages
+                ) { delta in
+                    if !delta.content.isEmpty {
+                        box.append(delta.content)
+                    }
+                }
+                let text = box.snapshot()
+                guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw AIChatServiceError.emptyResponse
+                }
+                return text
+            }
+            group.addTask {
+                let nanos = UInt64(max(1, timeoutSeconds) * 1_000_000_000)
+                try await Task.sleep(nanoseconds: nanos)
+                throw AIChatServiceError.cancelled
+            }
+            let first = try await group.next()!
+            group.cancelAll()
+            return first
+        }
+    }
+
+    private final class ContentBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var text = ""
+
+        func append(_ chunk: String) {
+            lock.lock()
+            text += chunk
+            lock.unlock()
+        }
+
+        func snapshot() -> String {
+            lock.lock()
+            defer { lock.unlock() }
+            return text
+        }
+    }
+
     // MARK: - OpenAI Compatible
 
     private static func streamOpenAICompatible(

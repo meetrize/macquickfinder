@@ -8,7 +8,8 @@ import FileList
 final class AIChatController: ObservableObject {
     static let shared = AIChatController(
         sessions: AISessionStore.shared,
-        providers: AIProviderStore.shared
+        providers: AIProviderStore.shared,
+        skills: SkillStore.shared
     )
 
     @Published private(set) var activeSessionID: UUID?
@@ -43,14 +44,22 @@ final class AIChatController: ObservableObject {
             UserDefaults.standard.set(requireActionApproval, forKey: AppPreferences.AI.requireActionApproval)
         }
     }
+    /// Skills 意图推荐条（suggest / auto 低置信回退）。
+    @Published private(set) var skillSuggestion: SkillSuggestion?
+    /// 正在进行「意图 + 目录关键词 → AI 判定」专用轮。
+    @Published private(set) var isMatchingSkills = false
+    /// 本轮将注入 / 已自动挂载的 skill id（芯片展示）。
+    @Published private(set) var pendingSkillIDs: [String] = []
     /// 面板手动选中的模型；`nil` 表示跟随当前任务模式的默认槽。
     @Published private(set) var modelOverride: AIModelRef?
 
     let sessions: AISessionStore
     let providers: AIProviderStore
+    let skills: SkillStore
 
     private var streamTask: Task<Void, Never>?
     private var deferredSend: DeferredSend?
+    private var skillPrepareTask: Task<Void, Never>?
 
     private struct DeferredSend {
         var cwd: String
@@ -58,9 +67,14 @@ final class AIChatController: ObservableObject {
         var skipPrivacyPrompt: Bool
     }
 
-    init(sessions: AISessionStore, providers: AIProviderStore) {
+    init(
+        sessions: AISessionStore,
+        providers: AIProviderStore,
+        skills: SkillStore
+    ) {
         self.sessions = sessions
         self.providers = providers
+        self.skills = skills
         if let raw = UserDefaults.standard.string(forKey: AppPreferences.AI.lastChatMode),
            let mode = AIChatMode(rawValue: raw) {
             self.chatMode = mode
@@ -131,8 +145,9 @@ final class AIChatController: ObservableObject {
         return (hasText || !pendingAttachments.isEmpty) && !isStreaming
     }
 
-    /// 本机结果自动追问上限（失败修复 + 成功解读共用）。
-    static let maxPreviewVerifyAutoRounds = 3
+    /// 本机结果自动追问上限（失败修复 + 成功解读 + 变更后续步共用）。
+    /// 网站等工作流常分多批 write，需高于 3。
+    static let maxPreviewVerifyAutoRounds = 8
 
     /// 当前会话已自动追问次数（达上限后停在手动按钮）。
     @Published private(set) var previewVerifyAutoRound: Int = 0
@@ -141,10 +156,11 @@ final class AIChatController: ObservableObject {
     /// 已自动跟进过的 localAction，防止同结果重入。
     private var autoContinuedLocalActionIDs: Set<UUID> = []
 
-    /// 本机结果跟进意图：修复失败 vs 成功后解读。
+    /// 本机结果跟进意图：修复失败 / 成功解读 / 变更后续步。
     enum LocalActionContinueKind: Equatable, Sendable {
         case repair
         case synthesize
+        case advance
     }
 
     /// 将「应用建议」的本机执行摘要写入当前会话（`localAction`，非用户泡）。
@@ -174,9 +190,15 @@ final class AIChatController: ObservableObject {
             content: wrapped,
             messageStatus: status
         )
+        // write/mkdir 与 shell 同批时优先 advance：网站等工作流尚未结束，勿走「只给最终答案」的 synthesize。
+        let hasMutateOK = parsed.blocks.contains {
+            ($0.kind == .write || $0.kind == .other) && $0.outcome == .ok
+        }
         let followKind: LocalActionContinueKind
         if parsed.needsAIIntervention {
             followKind = .repair
+        } else if hasMutateOK || parsed.needsWorkflowContinue {
+            followKind = .advance
         } else if parsed.needsObservationSynthesis {
             followKind = .synthesize
         } else {
@@ -219,27 +241,35 @@ final class AIChatController: ObservableObject {
             previewVerifyAutoRound = 0
             didExhaustPreviewVerifyAutoRounds = false
         }
+        // 压缩巨型 shell heredoc / 回显，避免合成轮撑爆上下文或把巨文刷进输入框。
+        let compactBody = AILocalActionWireCompactor.compact(message.content)
         let instruction: String
         let displayOverride: String?
         let hideBubble: Bool
         switch kind {
         case .repair:
-            instruction = L10n.AI.Actions.askAIContinuePrompt + "\n\n" + message.content
+            instruction = L10n.AI.Actions.askAIContinuePrompt + "\n\n" + compactBody
             displayOverride = isAutomatic ? L10n.AI.Actions.askAIContinue : nil
             hideBubble = isAutomatic
         case .synthesize:
-            instruction = L10n.AI.Actions.askAISynthesizePrompt + "\n\n" + message.content
+            instruction = L10n.AI.Actions.askAISynthesizePrompt + "\n\n" + compactBody
             displayOverride = L10n.AI.Actions.askAISynthesizeDisplay
             hideBubble = isAutomatic
+        case .advance:
+            instruction = L10n.AI.Actions.askAIAdvancePrompt + "\n\n" + compactBody
+            displayOverride = L10n.AI.Actions.askAIAdvanceDisplay
+            hideBubble = isAutomatic
         }
-        draft = instruction
+        // 不经 draft 中转：避免 Skill 门控/失败时输入框残留整段「请用清晰自然语言…」+ HTML。
         sendDraft(
             cwd: cwd,
             selectedPaths: selectedPaths,
             skipModeAdvise: true,
+            skipSkillAdvise: true,
             preserveVerifyRound: true,
             displayPromptOverride: displayOverride,
-            hiddenFromUI: hideBubble
+            hiddenFromUI: hideBubble,
+            wireText: instruction
         )
     }
 
@@ -444,6 +474,104 @@ final class AIChatController: ObservableObject {
         deferredSend = nil
     }
 
+    func clearSkillSuggestion() {
+        skillSuggestion = nil
+        deferredSend = nil
+        isMatchingSkills = false
+        skillPrepareTask?.cancel()
+        skillPrepareTask = nil
+    }
+
+    func clearPendingSkills() {
+        pendingSkillIDs = []
+    }
+
+    func removePendingSkill(id: String) {
+        pendingSkillIDs.removeAll { $0 == id }
+    }
+
+    /// 接受推荐 Skill 并发送；`preferredID` 为用户在多候选中点选的那一个。
+    func acceptSkillSuggestionAndSend(preferredID: String? = nil) {
+        guard let suggestion = skillSuggestion else { return }
+        let deferred = deferredSend
+        let choices = SkillIntentMatcher.suggestionChoices(from: suggestion.result)
+        let ids: [String]
+        if let preferredID,
+           choices.contains(where: { $0.manifest.id == preferredID }) {
+            ids = [preferredID]
+        } else {
+            ids = Array(choices.prefix(1).map(\.manifest.id))
+        }
+        skillSuggestion = nil
+        deferredSend = nil
+        pendingSkillIDs = ids
+        if let deferred {
+            sendDraft(
+                cwd: deferred.cwd,
+                selectedPaths: deferred.selectedPaths,
+                skipPrivacyPrompt: deferred.skipPrivacyPrompt,
+                skipModeAdvise: true,
+                skipSkillAdvise: true,
+                forcedSkillIDs: ids
+            )
+        }
+    }
+
+    /// 忽略推荐，不挂载 Skill 直接发送。
+    func dismissSkillSuggestionAndSend() {
+        let deferred = deferredSend
+        skillSuggestion = nil
+        deferredSend = nil
+        pendingSkillIDs = []
+        if let deferred {
+            sendDraft(
+                cwd: deferred.cwd,
+                selectedPaths: deferred.selectedPaths,
+                skipPrivacyPrompt: deferred.skipPrivacyPrompt,
+                skipModeAdvise: true,
+                skipSkillAdvise: true,
+                forcedSkillIDs: []
+            )
+        }
+    }
+
+    /// 开启 auto 模式并按推荐挂载后发送。
+    func enableAutoSkillMatchAndAccept(preferredID: String? = nil) {
+        skills.matchMode = .auto
+        acceptSkillSuggestionAndSend(preferredID: preferredID)
+    }
+
+    /// 从商店安装 catalog 命中项后用于本轮。
+    func installCatalogSkillAndSend(id: String) {
+        guard let suggestion = skillSuggestion,
+              let hit = suggestion.result.catalogOnlyPicks.first(where: { $0.manifest.id == id })
+                ?? suggestion.result.picks.first(where: { $0.manifest.id == id }) else {
+            return
+        }
+        let slug = hit.manifest.hubSlug ?? hit.manifest.slug
+        let deferred = deferredSend
+        Task { @MainActor in
+            do {
+                let installed = try await skills.installFromSkillHub(slug: slug)
+                skillSuggestion = nil
+                deferredSend = nil
+                pendingSkillIDs = [installed.id]
+                if let deferred {
+                    sendDraft(
+                        cwd: deferred.cwd,
+                        selectedPaths: deferred.selectedPaths,
+                        skipPrivacyPrompt: deferred.skipPrivacyPrompt,
+                        skipModeAdvise: true,
+                        skipSkillAdvise: true,
+                        forcedSkillIDs: [installed.id]
+                    )
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     func showToast(_ message: String, durationSeconds: TimeInterval = 3) {
         toastDismissTask?.cancel()
         toastMessage = message
@@ -554,22 +682,35 @@ final class AIChatController: ObservableObject {
         selectedPaths: [String] = [],
         skipPrivacyPrompt: Bool = false,
         skipModeAdvise: Bool = false,
+        skipSkillAdvise: Bool = false,
+        forcedSkillIDs: [String]? = nil,
         preserveVerifyRound: Bool = false,
         displayPromptOverride: String? = nil,
-        hiddenFromUI: Bool = false
+        hiddenFromUI: Bool = false,
+        wireText: String? = nil
     ) {
         if !preserveVerifyRound {
             resetPreviewVerifyAutoRounds()
         }
-        var text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let expanded = AISlashCommand.expandIfNeeded(text, files: selectedPaths, cwd: cwd) {
-            text = expanded
-            if !selectedPaths.isEmpty {
-                addAttachments(paths: selectedPaths)
+        // wireText：本机合成/修复跟进等系统回流，不写入输入框，也不走 slash 展开。
+        let isWireSend = wireText != nil
+        var text: String
+        var didExpandSlash = false
+        if let wireText {
+            text = wireText.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let expanded = AISlashCommand.expandIfNeeded(text, files: selectedPaths, cwd: cwd) {
+                text = expanded
+                didExpandSlash = true
+                if !selectedPaths.isEmpty {
+                    addAttachments(paths: selectedPaths)
+                }
             }
+            draft = text
         }
-        draft = text
-        guard canSend else { return }
+        let hasPayload = !text.isEmpty || !pendingAttachments.isEmpty
+        guard hasPayload, !isStreaming else { return }
         ensureSession()
         guard let sessionID = activeSessionID else { return }
 
@@ -605,6 +746,34 @@ final class AIChatController: ObservableObject {
             }
         }
 
+        // Skills：suggest / auto 门控（slash 已展开则跳过）。
+        if !skipSkillAdvise,
+           skills.matchMode != .off,
+           !skills.skillMatchDisabledForSession,
+           !didExpandSlash,
+           forcedSkillIDs == nil {
+            skillPrepareTask?.cancel()
+            deferredSend = DeferredSend(
+                cwd: cwd,
+                selectedPaths: selectedPaths,
+                skipPrivacyPrompt: true
+            )
+            skillPrepareTask = Task { @MainActor [weak self] in
+                await self?.prepareSkillsAndContinueSend(
+                    prompt: text,
+                    cwd: cwd,
+                    selectedPaths: selectedPaths,
+                    autoSwitchNotice: autoSwitchNotice,
+                    displayPromptOverride: displayPromptOverride,
+                    hiddenFromUI: hiddenFromUI,
+                    preserveVerifyRound: preserveVerifyRound
+                )
+            }
+            return
+        }
+
+        let resolvedSkillIDs = forcedSkillIDs ?? pendingSkillIDs
+
         guard let pair = effectiveModelPair else {
             errorMessage = L10n.AI.Chat.errorNoProvider
             return
@@ -614,7 +783,7 @@ final class AIChatController: ObservableObject {
         let apiKey = providers.apiKey(for: provider.id)
         let supportsVision = model.capabilities.contains(.vision)
 
-        let attachmentsSnapshot = pendingAttachments
+        let attachmentsSnapshot = isWireSend ? [] : pendingAttachments
         let wantsImagePayload = supportsVision
             && (chatMode == .vision || attachmentsSnapshot.contains { $0.kind == .image })
         let resolved = AIAttachmentResolver.resolve(
@@ -655,8 +824,17 @@ final class AIChatController: ObservableObject {
         let modeHint = L10n.AI.Mode.systemHint(chatMode.title)
         userContent = workspaceHint + "\n\n" + modeHint + "\n\n" + userContent
 
-        draft = ""
-        pendingAttachments = []
+        if let skillBlock = skillInjectionBlock(ids: resolvedSkillIDs) {
+            userContent = skillBlock + "\n\n" + userContent
+            pendingSkillIDs = Array(resolvedSkillIDs.prefix(2))
+        } else {
+            pendingSkillIDs = []
+        }
+
+        if !isWireSend {
+            draft = ""
+            pendingAttachments = []
+        }
         errorMessage = nil
         if chatMode == .vision, !supportsVision {
             warningMessage = L10n.AI.Attachment.visionUnavailable
@@ -667,12 +845,13 @@ final class AIChatController: ObservableObject {
             showToast(autoSwitchNotice)
         }
         modeSuggestion = nil
+        skillSuggestion = nil
         deferredSend = nil
 
         let userMessage = AIChatMessage(
             role: .user,
             content: userContent,
-            attachmentNames: attachmentsSnapshot.map(\.displayName),
+            attachmentNames: isWireSend ? [] : attachmentsSnapshot.map(\.displayName),
             displayPrompt: resolvedDisplay,
             contextMeta: AIMessageContextMeta(
                 cwd: cwd,
@@ -806,6 +985,8 @@ final class AIChatController: ObservableObject {
             replaceReasoningPreview(split.thinking)
         }
         var displayContent = split.hasThinkingFence ? split.answer : snapshot.content
+        // DeepSeek 等把 DSML tool_calls 泄漏进 content 时，落盘前归一成 meofind-actions 围栏。
+        displayContent = AIActionDSMLNormalizer.normalize(displayContent)
         if finalizeEmptyAsError,
            displayContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             displayContent = L10n.AI.Chat.errorEmptyResponse
@@ -838,5 +1019,124 @@ final class AIChatController: ObservableObject {
         }
         let head = names.prefix(6).joined(separator: ", ")
         return "\(head) … (+\(names.count - 6))"
+    }
+
+    // MARK: - Skills
+
+    private func prepareSkillsAndContinueSend(
+        prompt: String,
+        cwd: String,
+        selectedPaths: [String],
+        autoSwitchNotice: String?,
+        displayPromptOverride: String?,
+        hiddenFromUI: Bool,
+        preserveVerifyRound: Bool
+    ) async {
+        if Task.isCancelled { return }
+
+        // 启发式仅作 AI 超时/失败兜底；正式决策走「意图 + 目录关键词」判定轮。
+        let heuristic = SkillIntentMatcher.matchLocally(
+            prompt: prompt,
+            store: skills,
+            chatMode: chatMode,
+            skipIfSlashExpanded: false
+        )
+        var result = heuristic
+
+        isMatchingSkills = true
+        defer { isMatchingSkills = false }
+
+        // 本机目录很薄时，按意图在线补搜 SkillHub，再交给 AI 判定（不全量同步 27 万条）。
+        _ = await skills.liveSearchAndUpsertCatalog(forPrompt: prompt)
+
+        let candidates = SkillIntentMatcher.buildCandidatePool(
+            prompt: prompt,
+            store: skills,
+            chatMode: chatMode
+        )
+
+        if let pair = effectiveModelPair, !candidates.isEmpty {
+            let apiKey = providers.apiKey(for: pair.0.id)
+            let judged = await withTaskGroup(of: SkillMatchResult?.self) { group in
+                group.addTask {
+                    await SkillIntentMatcher.judgeWithAI(
+                        prompt: prompt,
+                        candidates: candidates,
+                        provider: pair.0,
+                        model: pair.1,
+                        apiKey: apiKey,
+                        fallback: heuristic
+                    )
+                }
+                group.addTask {
+                    try? await Task.sleep(nanoseconds: SkillIntentMatcher.matchTimeoutNanoseconds)
+                    return nil
+                }
+                var chosen: SkillMatchResult?
+                for await item in group {
+                    if let item {
+                        chosen = item
+                        group.cancelAll()
+                        break
+                    }
+                }
+                return chosen
+            }
+            // 超时：退回启发式（可能为 none，宁可不推也不乱推）。
+            result = judged ?? heuristic
+        }
+
+        if Task.isCancelled { return }
+
+        let threshold = skills.autoConfidence
+        switch skills.matchMode {
+        case .off:
+            break
+        case .suggest:
+            // 仅当明确 needSkill 且有可展示目标时弹窗；禁止「否决理由 + 无关目录技能」组合。
+            if SkillIntentMatcher.shouldPresentSuggestion(result) {
+                skillSuggestion = SkillSuggestion(result: result, promptSnapshot: prompt)
+                return
+            }
+        case .auto:
+            if result.needSkill, result.confidence >= threshold, let primary = result.primary {
+                pendingSkillIDs = [primary.id]
+                showToast(L10n.AI.Skills.autoAttached(primary.name))
+            } else if SkillIntentMatcher.shouldPresentSuggestion(result) {
+                skillSuggestion = SkillSuggestion(result: result, promptSnapshot: prompt)
+                return
+            }
+        }
+
+        if let autoSwitchNotice {
+            showToast(autoSwitchNotice)
+        }
+        sendDraft(
+            cwd: cwd,
+            selectedPaths: selectedPaths,
+            skipPrivacyPrompt: true,
+            skipModeAdvise: true,
+            skipSkillAdvise: true,
+            forcedSkillIDs: pendingSkillIDs,
+            preserveVerifyRound: preserveVerifyRound,
+            displayPromptOverride: displayPromptOverride,
+            hiddenFromUI: hiddenFromUI
+        )
+    }
+
+    private func skillInjectionBlock(ids: [String]) -> String? {
+        let unique = Array(ids.prefix(2))
+        guard !unique.isEmpty else { return nil }
+        var blocks: [String] = []
+        for id in unique {
+            guard let manifest = skills.installed.first(where: { $0.id == id })
+                    ?? skills.matchableRecords.first(where: { $0.id == id }),
+                  let body = skills.readSkillBody(id: id) else {
+                continue
+            }
+            blocks.append(SkillAttachment.instructionBlock(for: manifest, body: body))
+        }
+        guard !blocks.isEmpty else { return nil }
+        return blocks.joined(separator: "\n\n")
     }
 }

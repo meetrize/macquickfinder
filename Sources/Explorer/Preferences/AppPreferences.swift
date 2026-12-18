@@ -179,6 +179,12 @@ enum AppPreferences {
         static let lastChatMode = "ai.lastChatMode"
         /// 应用 AI 文件操作建议前是否需要确认（默认 true；未写入时视为 true）。
         static let requireActionApproval = "ai.requireActionApproval"
+        /// Skills 意图匹配模式：`off` / `suggest` / `auto`。
+        static let skillMatchMode = "ai.skillMatchMode"
+        /// auto 模式置信度阈值（0…1，默认 0.75）。
+        static let skillAutoConfidence = "ai.skillAutoConfidence"
+        /// 永不自动推荐的 skill id 列表。
+        static let skillBlacklist = "ai.skillBlacklist"
     }
 }
 

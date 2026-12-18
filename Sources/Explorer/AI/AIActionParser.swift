@@ -5,8 +5,10 @@ enum AIActionParser {
 
     /// 从助手回复中提取 `meofind-actions` 操作建议。
     /// 兼容：JSON 数组、单对象、多个对象并列（NDJSON / Extra data）、`{"actions":[...]}`。
+    /// 兼容：DeepSeek DSML 工具调用泄漏（先归一成围栏）。
     /// 用括号深度扫描截取 JSON，避免 `content` 里的 ``` 提前截断围栏。
     static func parseSuggestions(from markdown: String) -> [AIFileActionSuggestion] {
+        let markdown = AIActionDSMLNormalizer.normalize(markdown)
         var results: [AIFileActionSuggestion] = []
         var searchStart = markdown.startIndex
 

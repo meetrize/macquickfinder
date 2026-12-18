@@ -23,6 +23,8 @@ struct AIPanelView: View {
     @State private var composerFocusToken: UInt = 0
     /// 递增后强制消息列表滚到最新。
     @State private var scrollBottomTrigger: UInt = 0
+    /// 技能推荐多候选时，用户当前选中的 skill id。
+    @State private var selectedSkillPickID: String?
 
     /// 右侧堆叠：顶栏与 Preview/Snippets 同高，会话按钮并入标题栏。
     private var isStackChrome: Bool { chromeDensity == .full }
@@ -48,6 +50,20 @@ struct AIPanelView: View {
                 messageList
                 if let suggestion = chat.modeSuggestion {
                     modeSuggestionBanner(suggestion)
+                }
+                if chat.isMatchingSkills {
+                    skillMatchingBanner
+                }
+                if let skillSuggestion = chat.skillSuggestion {
+                    skillSuggestionBanner(skillSuggestion)
+                        .onAppear {
+                            selectedSkillPickID = SkillIntentMatcher.suggestionChoices(from: skillSuggestion.result)
+                                .first?.manifest.id
+                        }
+                        .onChange(of: skillSuggestion.promptSnapshot) { _ in
+                            selectedSkillPickID = SkillIntentMatcher.suggestionChoices(from: skillSuggestion.result)
+                                .first?.manifest.id
+                        }
                 }
                 if let warningMessage = chat.warningMessage {
                     Text(warningMessage)
@@ -560,12 +576,14 @@ struct AIPanelView: View {
                 if isStreamingAssistant, reasoning.isEmpty {
                     AIStreamingWaitingView(startedAt: chat.streamStartedAt)
                 }
-            } else if isStreamingAssistant {
-                // 流式：正文 Markdown；meofind-actions 用卡片预览，避免转义 JSON 墙。
-                // 刷新已由 AIStreamPublishCoalescer 节流，解析开销可接受。
-                AIStreamingAssistantContentView(content: message.content)
             } else {
-                AIMarkdownView(markdown: message.content)
+                // 流式与定稿统一走分段渲染；顺带把泄漏的 DSML 归一成 meofind-actions 卡片。
+                let display = AIActionDSMLNormalizer.normalize(message.content)
+                if display.contains("```meofind-actions") || isStreamingAssistant {
+                    AIStreamingAssistantContentView(content: display)
+                } else {
+                    AIMarkdownView(markdown: display)
+                }
             }
         }
     }
@@ -684,6 +702,10 @@ struct AIPanelView: View {
                 attachmentChips
             }
 
+            if !chat.pendingSkillIDs.isEmpty {
+                pendingSkillChips
+            }
+
             if chat.draft.hasPrefix("/"), !slashMatches.isEmpty {
                 slashCommandMenu
             }
@@ -709,6 +731,16 @@ struct AIPanelView: View {
             HStack(spacing: 6) {
                 modePickerMenu
                 modelPickerButton
+
+                Toggle(isOn: Binding(
+                    get: { chat.skills.skillMatchDisabledForSession },
+                    set: { chat.skills.skillMatchDisabledForSession = $0 }
+                )) {
+                    EmptyView()
+                }
+                .toggleStyle(.checkbox)
+                .help(L10n.AI.Skills.disableForSession)
+                .controlSize(.mini)
 
                 Text(L10n.AI.Chat.inputHint)
                     .font(.system(size: 10))
@@ -792,6 +824,192 @@ struct AIPanelView: View {
                 .fill(Color.primary.opacity(0.06))
         )
         .contentShape(Capsule())
+    }
+
+    private var pendingSkillChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(chat.pendingSkillIDs, id: \.self) { id in
+                    let name = chat.skills.installed.first { $0.id == id }?.name
+                        ?? chat.skills.matchableRecords.first { $0.id == id }?.name
+                        ?? id
+                    HStack(spacing: 4) {
+                        Image(systemName: "puzzlepiece.extension")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(L10n.AI.Skills.attached(name))
+                            .font(.system(size: 11))
+                            .lineLimit(1)
+                        Button {
+                            chat.removePendingSkill(id: id)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.accentColor.opacity(0.12))
+                    )
+                }
+            }
+        }
+    }
+
+    private var skillMatchingBanner: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .controlSize(.small)
+            Text(L10n.AI.Skills.matching)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentColor.opacity(0.06))
+    }
+
+    private func skillSuggestionBanner(_ suggestion: SkillSuggestion) -> some View {
+        let choices = SkillIntentMatcher.suggestionChoices(from: suggestion.result)
+        let selected = choices.first(where: { $0.manifest.id == selectedSkillPickID }) ?? choices.first
+        let selectedInstalled = selected.map { $0.manifest.installState != .catalogOnly } ?? false
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "puzzlepiece.extension")
+                    .foregroundStyle(.blue)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(
+                        choices.count > 1
+                            ? L10n.AI.Skills.chooseOne
+                            : L10n.AI.Skills.suggestTitle(selected?.manifest.name ?? "")
+                    )
+                    .font(.system(size: 12, weight: .semibold))
+                    Text(suggestion.result.reason)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if choices.contains(where: { $0.manifest.installState == .catalogOnly }) {
+                        Text(L10n.AI.Skills.catalogHint)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button {
+                    chat.clearSkillSuggestion()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .help(L10n.Action.cancel)
+            }
+
+            if choices.count > 1 {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(choices) { hit in
+                        skillChoiceRow(hit, isSelected: hit.manifest.id == selected?.manifest.id)
+                    }
+                }
+                .padding(.horizontal, 2)
+            } else if let only = selected, let pageURL = only.manifest.hubPageURL {
+                Button {
+                    NSWorkspace.shared.open(pageURL)
+                } label: {
+                    Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(.link)
+                .help(pageURL.absoluteString)
+            }
+
+            HStack(spacing: 8) {
+                if let selected, selectedInstalled {
+                    Button(L10n.AI.Skills.useAndSend) {
+                        chat.acceptSkillSuggestionAndSend(preferredID: selected.manifest.id)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                } else if let selected {
+                    Button(L10n.AI.Skills.installAndSend) {
+                        chat.installCatalogSkillAndSend(id: selected.manifest.id)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+
+                Button(L10n.AI.Skills.skipAndSend) {
+                    chat.dismissSkillSuggestionAndSend()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                if selectedInstalled {
+                    Button(L10n.AI.Skills.enableAuto) {
+                        chat.enableAutoSkillMatchAndAccept(preferredID: selected?.manifest.id)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help(L10n.AI.Skills.enableAutoHelp)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 8)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .background(Color.accentColor.opacity(0.06))
+    }
+
+    private func skillChoiceRow(_ hit: SkillSearchHit, isSelected: Bool) -> some View {
+        let manifest = hit.manifest
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                .font(.system(size: 12))
+                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(manifest.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(2)
+                Text(manifest.description)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                HStack(spacing: 10) {
+                    if let pageURL = manifest.hubPageURL {
+                        Button {
+                            NSWorkspace.shared.open(pageURL)
+                        } label: {
+                            Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
+                                .font(.system(size: 10, weight: .medium))
+                        }
+                        .buttonStyle(.link)
+                    }
+                    Text(
+                        manifest.installState == .catalogOnly
+                            ? L10n.Settings.AI.skillSourceCatalog
+                            : L10n.Settings.AI.skillSourceInstalled
+                    )
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(6)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            selectedSkillPickID = manifest.id
+        }
     }
 
     private func modeSuggestionBanner(_ suggestion: AIModeSuggestion) -> some View {

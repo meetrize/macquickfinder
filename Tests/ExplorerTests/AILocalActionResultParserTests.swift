@@ -67,7 +67,48 @@ final class AILocalActionResultParserTests: XCTestCase {
         let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
         XCTAssertFalse(parsed.needsAIIntervention)
         XCTAssertFalse(parsed.needsObservationSynthesis)
+        XCTAssertTrue(parsed.needsWorkflowContinue)
         XCTAssertEqual(parsed.blocks.first?.outcome, .ok)
+    }
+
+    func testWriteAndMkdirSuccessNeedsWorkflowContinue() {
+        let sample = """
+        [MeoFind mkdir]
+        创建目录 youran/candidates
+        status: ok
+
+        [MeoFind write]
+        youran/design-log.md （3250 字节）
+        status: ok
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertFalse(parsed.needsObservationSynthesis)
+        XCTAssertTrue(parsed.needsWorkflowContinue)
+    }
+
+    func testShellPlusWriteStillHasMutateOKForAdvancePriority() {
+        // shell 有 stdout → synthesis；同时有 write → 跟进应优先 advance（由 Controller 判定）。
+        let sample = """
+        [MeoFind shell]
+        $ node verify.mjs
+        exit: 0
+        --- output ---
+        === final
+        1440: ok
+
+        [MeoFind write]
+        写入 README.md （1884 字节）
+        status: ok
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertTrue(parsed.needsObservationSynthesis)
+        XCTAssertFalse(parsed.needsWorkflowContinue)
+        let hasMutateOK = parsed.blocks.contains {
+            ($0.kind == .write || $0.kind == .other) && $0.outcome == .ok
+        }
+        XCTAssertTrue(hasMutateOK)
     }
 
     func testSuccessfulShellWithStdoutNeedsSynthesis() {
@@ -120,6 +161,26 @@ final class AILocalActionResultParserTests: XCTestCase {
             in: "Error: port 8080 is already in use"
         )
         XCTAssertNotNil(hit)
+    }
+
+    func testWhichChromiumNotFoundIsNotAttention() {
+        // 探测脚本：Chrome 已找到，which chromium 的 not found 不应标「需关注」。
+        let sample = """
+        [MeoFind shell]
+        $ ls -d '/Applications/Google Chrome.app' 2>/dev/null; which chromium google-chrome 2>/dev/null; echo done
+        exit: 0
+        --- output ---
+        /Applications/Google Chrome.app
+        chromium not found
+        google-chrome not found
+        done
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        XCTAssertFalse(parsed.needsAIIntervention)
+        XCTAssertEqual(parsed.blocks.first?.outcome, .ok)
+        XCTAssertNil(parsed.blocks.first?.attentionReason)
+        XCTAssertTrue(parsed.needsObservationSynthesis)
+        XCTAssertTrue(AILocalActionResultParser.isBenignCommandProbeNoise("chromium not found"))
     }
 
     func testOpenPageTextUnableToReadNeedsAttention() {

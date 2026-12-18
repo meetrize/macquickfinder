@@ -48,6 +48,36 @@ struct AILocalActionMessageTests {
         #expect(wire.content == message.content)
     }
 
+    @Test func wireCompactorTruncatesHugeShellCommand() {
+        let huge = String(repeating: "A", count: 3_000)
+        let raw = """
+        [MeoFind shell]
+        $ python3 - <<'PY'
+        \(huge)
+        PY
+        exit: 0
+        --- output ---
+        \(String(repeating: "B", count: 5_000))
+        """
+        let compact = AILocalActionWireCompactor.compact(raw)
+        #expect(compact.count < raw.count)
+        #expect(compact.contains("more chars"))
+        #expect(compact.count <= AILocalActionWireCompactor.maxTotalChars + 80)
+    }
+
+    @Test func asRequestMessageCompactsHugeLocalAction() {
+        let huge = String(repeating: "<div>", count: 4_000)
+        let message = AIChatMessage(
+            role: .localAction,
+            content: "[MeoFind shell]\n$ cat <<EOF\n\(huge)\nEOF\nexit: 0\n--- output ---\nok",
+            localActionStatus: .ok
+        )
+        let wire = message.asRequestMessage()
+        #expect(wire.role == .user)
+        #expect(wire.content.count < message.content.count)
+        #expect(wire.content.contains("more chars"))
+    }
+
     @Test func displayTitleIgnoresLocalActionMessages() {
         var session = AIChatSession(title: "")
         session.messages = [

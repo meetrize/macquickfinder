@@ -1,9 +1,11 @@
+import AppKit
 import SwiftUI
 
 struct AISettingsTab: View {
     @ObservedObject private var store = AIProviderStore.shared
     @ObservedObject private var usage = AIUsageStore.shared
     @ObservedObject private var chat = AIChatController.shared
+    @ObservedObject private var skills = SkillStore.shared
     @State private var selectedProviderID: UUID?
     @State private var apiKeyDraft = ""
     @State private var isAPIKeyVisible = false
@@ -19,6 +21,10 @@ struct AISettingsTab: View {
     @State private var isFetchingModels = false
     @State private var fetchModelsMessage: String?
     @State private var fetchModelsSucceeded: Bool?
+    @State private var skillHubQuery = ""
+    @State private var skillHubResults: [SkillManifest] = []
+    @State private var skillHubBusy = false
+    @State private var skillHubMessage: String?
 
     private var selectedProvider: AIProviderConfig? {
         guard let selectedProviderID else { return store.providers.first }
@@ -39,6 +45,7 @@ struct AISettingsTab: View {
                 chatModeSettingsSection
                 actionApprovalSection
                 localActionsSection
+                skillsSection
                 usageSection
                 toolsSection
             }
@@ -446,6 +453,161 @@ struct AISettingsTab: View {
         } footer: {
             Text(L10n.Settings.AI.requireActionApprovalFooter)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var skillsSection: some View {
+        Section {
+            Picker(L10n.Settings.AI.skillMatchMode, selection: $skills.matchMode) {
+                ForEach(SkillMatchMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+
+            if skills.matchMode == .auto {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(L10n.Settings.AI.skillAutoConfidence): \(Int(skills.autoConfidence * 100))%")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Slider(
+                        value: Binding(
+                            get: { skills.autoConfidence },
+                            set: { skills.autoConfidence = min(0.95, max(0.4, $0)) }
+                        ),
+                        in: 0.4...0.95,
+                        step: 0.05
+                    )
+                }
+            }
+
+            if skills.installed.isEmpty {
+                Text(L10n.Settings.AI.skillInstalledEmpty)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(skills.installed) { skill in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(skill.name)
+                                .font(.body.weight(.medium))
+                            Spacer(minLength: 0)
+                            Text(skillSourceLabel(skill.installState))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(skill.description)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                        HStack {
+                            Toggle(
+                                L10n.Settings.AI.skillBlacklist,
+                                isOn: Binding(
+                                    get: { skills.blacklistIDs.contains(skill.id) },
+                                    set: { skills.setBlacklisted(skill.id, blacklisted: $0) }
+                                )
+                            )
+                            .toggleStyle(.checkbox)
+                            .font(.caption)
+                            Spacer(minLength: 0)
+                            Button(L10n.Settings.AI.skillUninstall) {
+                                try? skills.uninstall(id: skill.id)
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+
+            HStack {
+                TextField(L10n.Settings.AI.skillHubSearch, text: $skillHubQuery)
+                Button(L10n.Settings.AI.skillHubSearch) {
+                    Task { await searchSkillHub() }
+                }
+                .disabled(
+                    skillHubBusy
+                        || skillHubQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                )
+            }
+
+            if let skillHubMessage {
+                Text(skillHubMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(skillHubResults.prefix(12)) { item in
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name)
+                            .font(.callout.weight(.medium))
+                        Text(item.description)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                        if let pageURL = item.hubPageURL {
+                            Button {
+                                NSWorkspace.shared.open(pageURL)
+                            } label: {
+                                Label(L10n.AI.Skills.viewOnHub, systemImage: "safari")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.link)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Button(L10n.Settings.AI.skillHubInstall) {
+                        Task { await installFromSkillHub(item) }
+                    }
+                    .controlSize(.small)
+                    .disabled(skillHubBusy)
+                }
+            }
+        } header: {
+            Text(L10n.Settings.AI.skillsSection)
+        } footer: {
+            Text(L10n.Settings.AI.skillsFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func skillSourceLabel(_ state: SkillInstallState) -> String {
+        switch state {
+        case .builtin: return L10n.Settings.AI.skillSourceBuiltin
+        case .installed: return L10n.Settings.AI.skillSourceInstalled
+        case .catalogOnly: return L10n.Settings.AI.skillSourceCatalog
+        }
+    }
+
+    @MainActor
+    private func searchSkillHub() async {
+        let keyword = skillHubQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty else { return }
+        skillHubBusy = true
+        skillHubMessage = nil
+        defer { skillHubBusy = false }
+        do {
+            skillHubResults = try await skills.searchSkillHub(keyword: keyword)
+            if skillHubResults.isEmpty {
+                skillHubMessage = L10n.Settings.AI.skillInstalledEmpty
+            }
+        } catch {
+            skillHubMessage = error.localizedDescription
+            skillHubResults = []
+        }
+    }
+
+    @MainActor
+    private func installFromSkillHub(_ item: SkillManifest) async {
+        skillHubBusy = true
+        skillHubMessage = nil
+        defer { skillHubBusy = false }
+        do {
+            let slug = item.hubSlug ?? item.slug
+            _ = try await skills.installFromSkillHub(slug: slug)
+            skillHubMessage = L10n.Settings.AI.skillHubInstallSuccess
+        } catch {
+            skillHubMessage = error.localizedDescription
         }
     }
 
