@@ -202,13 +202,15 @@ public class FileListContentController: NSObject {
 
         let previousSourceRows = sourceRows
         // 列举变更（删除兄弟项 / 刷新 / 进出目录）时也合并元数据：保留仍存在行的已算大小，
-        // 并优先用 provider / 粘性 overlay 回填；不再在 listingChanged 时整表丢弃尺寸。
+        // 并优先用 provider / 粘性 overlay 回填；同时保留注释/标签，避免关窗全量 update 冲掉。
         let mergedRows = FileListDirectoryMetadataRefresh.mergePreservingMetadata(
             incoming: rows,
             existing: previousSourceRows,
             providers: metadataProviders
         )
         sourceRows = mergedRows
+        // content hash 以合并后为准，避免随后又被当成「内容变了」用空注释再刷一遍。
+        lastListingContentHash = FileListListingSignature.contentHash(for: mergedRows)
 
         let sort = preferencesStore?.sort ?? FileListSortState.default
         lastAppliedSort = sort

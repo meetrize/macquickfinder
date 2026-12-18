@@ -241,36 +241,20 @@ extension ContentView {
 
     /// 属性窗写完注释/标签后的内存补丁：主栏 + 副栏 + AppKit 表即时刷新。
     func patchListingMetadata(at filePath: String, comment: String?, tags: [String]?) {
-        let matchKeys = listingPathMatchKeys(for: filePath)
-
-        func patch(_ list: [FileItem]) -> (items: [FileItem], changed: Bool) {
-            var changed = false
-            let next = list.map { item -> FileItem in
-                let keys = listingPathMatchKeys(for: item.id)
-                guard !keys.isDisjoint(with: matchKeys) else { return item }
-                changed = true
-                var updated = item
-                if let comment { updated = updated.withFinderComment(comment) }
-                if let tags { updated = updated.withTags(tags) }
-                return updated
-            }
-            return (next, changed)
+        if let comment {
+            FinderMetadataStickyStore.rememberComment(path: filePath, comment: comment)
+        }
+        if let tags {
+            FinderMetadataStickyStore.rememberTags(path: filePath, tags: tags)
         }
 
-        let primary = patch(items)
-        if primary.changed {
-            items = primary.items
-        }
-
+        // FileItem.== 只比 id，不能用 != 判断注释是否变化；始终套用粘性缓存。
+        items = FinderMetadataStickyStore.apply(to: items)
         if isDualPaneActive {
-            let secondary = patch(secondaryPane.items)
-            if secondary.changed {
-                secondaryPane.items = secondary.items
-            }
+            secondaryPane.items = FinderMetadataStickyStore.apply(to: secondaryPane.items)
         }
 
         let tagsDisplay = tags?.joined(separator: ", ")
-        // 属性窗为 key 时 SwiftUI→AppKit 更新会被挂起；直接补丁所有存活表格。
         FileListFocusRegistry.forEachTable { table in
             table.patchFinderMetadata(
                 path: filePath,
@@ -2547,8 +2531,10 @@ struct ContentView: View {
             return true
         }
 
-        // 列举热路径不读 Finder 注释；合并旧行注释，避免对账/重载瞬间清空注释列。
-        let mergedItems = Self.mergePreservingFinderComments(incoming: loadedItems, existing: items)
+        // 列举热路径不读 Finder 注释；合并旧行 + 粘性缓存，避免对账/重载清空注释列。
+        let mergedItems = FinderMetadataStickyStore.apply(
+            to: Self.mergePreservingFinderComments(incoming: loadedItems, existing: items)
+        )
         items = mergedItems
         // 须在 apply 清空 pending 之前采样：成功选中后 pending 变 nil，若再按「nil 则 restore」
         // 会把刚设好的外部/升目录选中覆盖成空（preserved 来自旧目录）。
@@ -2605,7 +2591,12 @@ struct ContentView: View {
             await MainActor.run {
                 guard generation == loadGeneration else { return }
                 guard fileListPreferences.configuration.visible.contains(.comment) else { return }
-                items = FinderCommentEnricher.enrich(items, with: comments)
+                for (path, comment) in comments {
+                    FinderMetadataStickyStore.rememberComment(path: path, comment: comment)
+                }
+                items = FinderMetadataStickyStore.apply(
+                    to: FinderCommentEnricher.enrich(items, with: comments)
+                )
                 for (path, comment) in comments {
                     FileListFocusRegistry.forEachTable { table in
                         _ = table.patchFinderMetadata(

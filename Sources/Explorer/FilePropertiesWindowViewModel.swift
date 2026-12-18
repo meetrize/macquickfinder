@@ -301,6 +301,14 @@ final class FilePropertiesWindowViewModel: ObservableObject {
 
     private func notifyListMetadataPatched(comment: String?, tags: [String]?) {
         let urls = items.map(\.url)
+        for url in urls {
+            if let comment {
+                FinderMetadataStickyStore.rememberComment(path: url.path, comment: comment)
+            }
+            if let tags {
+                FinderMetadataStickyStore.rememberTags(path: url.path, tags: tags)
+            }
+        }
         DirectoryListingItemRefreshCenter.notifyMetadataPatched(
             urls: urls,
             comment: comment,
