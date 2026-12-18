@@ -1,10 +1,12 @@
 import Foundation
 import SwiftUI
+import AppKit
 
 @MainActor
 final class FilePropertiesWindowViewModel: ObservableObject {
     enum SaveState: Equatable {
         case idle
+        case pending
         case saving
         case success
         case error(String)
@@ -19,33 +21,52 @@ final class FilePropertiesWindowViewModel: ObservableObject {
     @Published var comment: String
 
     @Published var saveState: SaveState = .idle
-    @Published var saveMessage: String = ""
+    @Published var saveMessage: String = L10n.Properties.Status.autoSaveHint
+    @Published private(set) var pathCopiedFlash = false
 
     var displayName: String {
-        guard let first = primaryItem else { return "属性" }
+        guard let first = primaryItem else { return L10n.Properties.windowTitle }
         if items.count == 1 { return first.name }
-        return "已选中 \(items.count) 项"
+        return L10n.Properties.selectedCount(items.count)
     }
 
     var pathSummary: String {
         guard let first = primaryItem else { return "" }
         if items.count == 1 {
-            return first.url.deletingLastPathComponent().path + "/" + first.url.lastPathComponent
+            return first.url.path
         }
+        return first.url.deletingLastPathComponent().path
+    }
+
+    var copyablePath: String {
+        guard let first = primaryItem else { return "" }
+        if items.count == 1 { return first.url.path }
         return first.url.deletingLastPathComponent().path
     }
 
     var primaryItem: FileItem? { items.first }
 
+    var isMultiSelect: Bool { items.count > 1 }
+
     private var didEditTags = false
     private var didEditComment = false
-
+    private var lastSavedComment: String
+    private var commentPending = false
+    private var lastFailedAction: FailedAction?
     private var commentSaveTask: Task<Void, Never>?
+    private var successResetTask: Task<Void, Never>?
+
+    private enum FailedAction {
+        case tags
+        case comment(String)
+    }
 
     init(items: [FileItem]) {
         self.items = items
         self.tags = items.first?.tags ?? []
-        self.comment = items.first?.finderComment ?? ""
+        let initialComment = items.first?.finderComment ?? ""
+        self.comment = initialComment
+        self.lastSavedComment = initialComment
 
         if let firstTags = items.first?.tags {
             self.isMixedTags = items.contains { $0.tags != firstTags }
@@ -56,7 +77,6 @@ final class FilePropertiesWindowViewModel: ObservableObject {
         let firstComment = items.first?.finderComment ?? ""
         self.isMixedComment = items.contains { $0.finderComment != firstComment } && items.count > 1
 
-        // 列表热路径不再预读注释；属性窗口打开时按需补齐。
         if items.contains(where: { $0.finderComment.isEmpty }) {
             Task { await self.loadFinderCommentsIfNeeded() }
         }
@@ -68,12 +88,14 @@ final class FilePropertiesWindowViewModel: ObservableObject {
         guard !comments.isEmpty else { return }
         let resolved = items.map { comments[$0.id] ?? $0.finderComment }
         guard let first = resolved.first else { return }
+        // 用户已开始编辑时不覆盖。
+        guard !didEditComment else { return }
         comment = first
+        lastSavedComment = first
         isMixedComment = resolved.contains { $0 != first } && resolved.count > 1
     }
 
     func tagTintColor(for tag: String) -> Color {
-        // 由于 Finder tags -> 颜色并未直接暴露，这里用 hash 做 UI 颜色映射。
         let palette: [Color] = [
             .red, .orange, .yellow, .green, .mint, .teal, .blue, .indigo, .purple, .pink
         ]
@@ -98,9 +120,84 @@ final class FilePropertiesWindowViewModel: ObservableObject {
         saveTagsNow()
     }
 
+    /// 支持逗号分隔一次添加多个标签。
+    func addTagsFromInput(_ raw: String) -> String {
+        var remainder = raw
+        while let comma = remainder.firstIndex(of: ",") {
+            let piece = String(remainder[..<comma])
+            addTag(piece)
+            remainder = String(remainder[remainder.index(after: comma)...])
+        }
+        return remainder
+    }
+
+    func renameTag(from old: String, to rawNew: String) {
+        let cleaned = rawNew.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return }
+        guard let index = tags.firstIndex(of: old) else { return }
+        if cleaned == old { return }
+        if tags.contains(cleaned) {
+            // 目标名已存在：删除旧名即可。
+            tags.remove(at: index)
+        } else {
+            tags[index] = cleaned
+        }
+        didEditTags = true
+        saveTagsNow()
+    }
+
     func didChangeCommentFromUser() {
         didEditComment = true
         scheduleCommentSave()
+    }
+
+    func retryLastFailedSave() {
+        switch lastFailedAction {
+        case .tags:
+            saveTagsNow()
+        case .comment(let snapshot):
+            Task { await persistComment(snapshot) }
+        case .none:
+            break
+        }
+    }
+
+    func copyPathToPasteboard() {
+        let path = copyablePath
+        guard !path.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+        pathCopiedFlash = true
+        Task {
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            pathCopiedFlash = false
+        }
+    }
+
+    func revealInFinder() {
+        let urls = items.map(\.url)
+        guard !urls.isEmpty else { return }
+        NSWorkspace.shared.activateFileViewerSelecting(urls)
+    }
+
+    /// 关窗前取消防抖并立即写盘。
+    func flushPendingSaves() {
+        commentSaveTask?.cancel()
+        commentSaveTask = nil
+        guard didEditComment, commentPending || comment != lastSavedComment else { return }
+        let snapshot = comment
+        commentPending = false
+        let urls = items.map(\.url)
+        do {
+            for url in urls {
+                try FinderMetadataWriter.setFinderComment(for: url, comment: snapshot)
+            }
+            lastSavedComment = snapshot
+            lastFailedAction = nil
+            Task { await invalidateParents() }
+        } catch {
+            lastFailedAction = .comment(snapshot)
+        }
     }
 
     private func saveTagsNow() {
@@ -108,8 +205,7 @@ final class FilePropertiesWindowViewModel: ObservableObject {
         let urls = items.map(\.url)
         let tagsToSave = tags
 
-        saveState = .saving
-        saveMessage = "保存中…"
+        applySavingState()
 
         Task {
             do {
@@ -119,12 +215,12 @@ final class FilePropertiesWindowViewModel: ObservableObject {
                     }
                 }.value
 
-                saveState = .success
-                saveMessage = "已保存"
+                lastFailedAction = nil
+                applySuccessState(message: L10n.Properties.Status.saved)
                 await invalidateParents()
             } catch {
-                saveState = .error(error.localizedDescription)
-                saveMessage = "保存失败"
+                lastFailedAction = .tags
+                applyErrorState()
             }
         }
     }
@@ -132,37 +228,74 @@ final class FilePropertiesWindowViewModel: ObservableObject {
     private func scheduleCommentSave() {
         guard didEditComment else { return }
         let snapshot = comment
+        commentPending = true
+
+        saveState = .pending
+        saveMessage = L10n.Properties.Status.pending
 
         commentSaveTask?.cancel()
         commentSaveTask = Task {
             do {
-                try await Task.sleep(nanoseconds: 600_000_000) // 600ms debounce
+                try await Task.sleep(nanoseconds: 600_000_000)
             } catch {
-                // sleep 在取消时抛 CancellationError，这里直接退出即可。
                 return
             }
             guard !Task.isCancelled else { return }
+            await persistComment(snapshot)
+        }
+    }
 
-            let urls = items.map(\.url)
+    private func persistComment(_ snapshot: String) async {
+        let urls = items.map(\.url)
+        applySavingState()
 
-            saveState = .saving
-            saveMessage = "保存中…"
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                for url in urls {
+                    try FinderMetadataWriter.setFinderComment(for: url, comment: snapshot)
+                }
+            }.value
 
-            do {
-                try await Task.detached(priority: .userInitiated) {
-                    for url in urls {
-                        try FinderMetadataWriter.setFinderComment(for: url, comment: snapshot)
-                    }
-                }.value
+            lastSavedComment = snapshot
+            commentPending = false
+            lastFailedAction = nil
+            let cleared = snapshot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            applySuccessState(
+                message: cleared
+                    ? L10n.Properties.Status.commentCleared
+                    : L10n.Properties.Status.saved
+            )
+            await invalidateParents()
+        } catch {
+            lastFailedAction = .comment(snapshot)
+            applyErrorState()
+        }
+    }
 
-                saveState = .success
-                saveMessage = "已保存"
-                await invalidateParents()
-            } catch {
-                saveState = .error(error.localizedDescription)
-                saveMessage = "保存失败"
+    private func applySavingState() {
+        successResetTask?.cancel()
+        saveState = .saving
+        saveMessage = L10n.Properties.Status.saving
+    }
+
+    private func applySuccessState(message: String) {
+        saveState = .success
+        saveMessage = message
+        successResetTask?.cancel()
+        successResetTask = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            if case .success = saveState {
+                saveState = .idle
+                saveMessage = L10n.Properties.Status.autoSaveHint
             }
         }
+    }
+
+    private func applyErrorState() {
+        successResetTask?.cancel()
+        saveState = .error(L10n.Properties.Status.saveFailed)
+        saveMessage = L10n.Properties.Status.saveFailed
     }
 
     private func invalidateParents() async {
@@ -172,4 +305,3 @@ final class FilePropertiesWindowViewModel: ObservableObject {
         await DirectoryMetadataScheduler.invalidate(paths: paths)
     }
 }
-

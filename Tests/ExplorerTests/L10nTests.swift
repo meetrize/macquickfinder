@@ -466,6 +466,23 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertFalse(L10n.Action.copyDirectoryName.isEmpty)
     }
 
+    func testFilePropertiesStringsResolve() {
+        XCTAssertNotEqual(L10n.Properties.windowTitle, "properties.window_title")
+        XCTAssertNotEqual(L10n.Properties.copyPath, "properties.copy_path")
+        XCTAssertNotEqual(L10n.Properties.Section.tags, "properties.section.tags")
+        XCTAssertNotEqual(L10n.Properties.Section.comment, "properties.section.comment")
+        XCTAssertNotEqual(L10n.Properties.Section.info, "properties.section.info")
+        XCTAssertNotEqual(L10n.Properties.Status.autoSaveHint, "properties.status.auto_save_hint")
+        XCTAssertNotEqual(L10n.Properties.Status.pending, "properties.status.pending")
+        XCTAssertNotEqual(L10n.Properties.Status.saved, "properties.status.saved")
+        XCTAssertNotEqual(L10n.Properties.Status.commentCleared, "properties.status.comment_cleared")
+        XCTAssertNotEqual(L10n.Properties.Status.retry, "properties.status.retry")
+        XCTAssertNotEqual(L10n.Properties.selectedCount(3), "properties.selected_count %lld")
+        XCTAssertNotEqual(L10n.Properties.removeTag("work"), "properties.remove_tag %@")
+        XCTAssertNotEqual(L10n.Properties.Info.folder, "properties.info.folder")
+        XCTAssertFalse(L10n.Properties.tagEmptyHint.isEmpty)
+    }
+
     private func localizedBundle(language: String, parent: Bundle) -> Bundle? {
         guard let path = parent.path(forResource: language, ofType: "lproj") else {
             return nil

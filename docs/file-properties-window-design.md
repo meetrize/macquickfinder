@@ -162,3 +162,19 @@
    - 单文件：修改 tags/comment 后，右侧文件列表 comment/tags 列可刷新
    - 多文件：混合初始值时编辑应覆盖所有选中项
 
+---
+
+## 6. 升级：自动保存 CRUD 与 UI（已落地）
+
+### 6.1 无保存按钮的增删改
+
+- **标签**：回车 / `+` / 逗号新增；悬停 `×` 删除；双击胶囊改名；写入立即落盘。
+- **注释**：输入进入「待保存」，600ms 防抖写盘；清空后显示「已清除注释」；关窗前 `flushPendingSaves()`。
+- **状态条**：idle「更改将自动保存」/ pending / saving / success（勾，约 1.5s 回 idle）/ error + 重试。
+
+### 6.2 UI
+
+- 分区卡片：Header（56 图标、复制路径）、标签卡、注释卡、信息卡、底部状态条。
+- 文案走 `L10n.Properties.*`；独立窗挂 `FieldEditorTextEditingKeyMonitor`。
+- `FilePropertiesWindowController` 以 session 持有窗口，关窗 flush 并释放引用。
+

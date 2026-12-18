@@ -2901,6 +2901,59 @@ enum L10n {
         }
     }
 
+    enum Properties {
+        static var windowTitle: String { ModuleLocalization.localized("properties.window_title", bundle: .module) }
+        static var copyPath: String { ModuleLocalization.localized("properties.copy_path", bundle: .module) }
+        static var mixedValues: String { ModuleLocalization.localized("properties.mixed_values", bundle: .module) }
+        static var multiSelectHint: String { ModuleLocalization.localized("properties.multi_select_hint", bundle: .module) }
+        static var tagPlaceholder: String { ModuleLocalization.localized("properties.tag_placeholder", bundle: .module) }
+        static var tagEmptyHint: String { ModuleLocalization.localized("properties.tag_empty_hint", bundle: .module) }
+        static var commentPlaceholder: String { ModuleLocalization.localized("properties.comment_placeholder", bundle: .module) }
+        static var renameTagHint: String { ModuleLocalization.localized("properties.rename_tag_hint", bundle: .module) }
+        static var empty: String { ModuleLocalization.localized("properties.empty", bundle: .module) }
+
+        static func selectedCount(_ count: Int) -> String {
+            String(
+                format: ModuleLocalization.localizedFromTable("properties.selected_count %lld", bundle: .module),
+                Int64(count)
+            )
+        }
+
+        static func removeTag(_ name: String) -> String {
+            String(
+                format: ModuleLocalization.localizedFromTable("properties.remove_tag %@", bundle: .module),
+                name
+            )
+        }
+
+        enum Section {
+            static var tags: String { ModuleLocalization.localized("properties.section.tags", bundle: .module) }
+            static var comment: String { ModuleLocalization.localized("properties.section.comment", bundle: .module) }
+            static var info: String { ModuleLocalization.localized("properties.section.info", bundle: .module) }
+        }
+
+        enum Info {
+            static var type: String { ModuleLocalization.localized("properties.info.type", bundle: .module) }
+            static var size: String { ModuleLocalization.localized("properties.info.size", bundle: .module) }
+            static var created: String { ModuleLocalization.localized("properties.info.created", bundle: .module) }
+            static var modified: String { ModuleLocalization.localized("properties.info.modified", bundle: .module) }
+            static var location: String { ModuleLocalization.localized("properties.info.location", bundle: .module) }
+            static var path: String { ModuleLocalization.localized("properties.info.path", bundle: .module) }
+            static var folder: String { ModuleLocalization.localized("properties.info.folder", bundle: .module) }
+            static var file: String { ModuleLocalization.localized("properties.info.file", bundle: .module) }
+        }
+
+        enum Status {
+            static var autoSaveHint: String { ModuleLocalization.localized("properties.status.auto_save_hint", bundle: .module) }
+            static var pending: String { ModuleLocalization.localized("properties.status.pending", bundle: .module) }
+            static var saving: String { ModuleLocalization.localized("properties.status.saving", bundle: .module) }
+            static var saved: String { ModuleLocalization.localized("properties.status.saved", bundle: .module) }
+            static var commentCleared: String { ModuleLocalization.localized("properties.status.comment_cleared", bundle: .module) }
+            static var saveFailed: String { ModuleLocalization.localized("properties.status.save_failed", bundle: .module) }
+            static var retry: String { ModuleLocalization.localized("properties.status.retry", bundle: .module) }
+        }
+    }
+
     enum Help {
         static var windowTitle: String { localizedFromTable("help.window_title") }
         static var cheatSheetMenu: String { localizedFromTable("help.cheat_sheet_menu") }
