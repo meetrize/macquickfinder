@@ -31,6 +31,18 @@ extension PreviewSession {
             if text.markdownMode == .preview {
                 items.append(
                     previewToolbarIconItem(
+                        id: "md-outline",
+                        title: text.markdownOutlineVisible
+                            ? L10n.Preview.Toolbar.markdownOutlineHide
+                            : L10n.Preview.Toolbar.markdownOutlineShow,
+                        systemImage: text.markdownOutlineVisible
+                            ? "sidebar.left"
+                            : "list.bullet.rectangle",
+                        action: { [self] in text.markdownOutlineVisible.toggle() }
+                    )
+                )
+                items.append(
+                    previewToolbarIconItem(
                         id: "md-zoom-in",
                         title: L10n.Preview.Toolbar.zoomInOverall,
                         systemImage: "plus.magnifyingglass",

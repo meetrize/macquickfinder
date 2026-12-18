@@ -291,21 +291,12 @@ struct FileContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if PreviewTextEditEligibility.showsTextPreviewContent(file: item, session: session) {
                 if usesMarkdownPreview {
-                    MarkdownFilePreview(
+                    MarkdownPreviewPane(
+                        session: session,
                         markdown: session.content.textContent,
-                        wrapLines: session.text.wrapEnabled,
+                        baseDirectoryURL: item.url.deletingLastPathComponent(),
                         textContentInset: effectiveTextContentInsets,
-                        zoomScale: $session.text.markdownPreviewScale,
-                        previewTextSelectionActive: $previewTextSelectionActive,
-                        searchQuery: $session.text.searchQuery,
-                        searchNextToken: $session.text.searchNextToken,
-                        searchPrevToken: $session.text.searchPrevToken,
-                        searchMatchCount: $session.text.searchMatchCount,
-                        searchCurrentIndex: $session.text.searchCurrentIndex,
-                        contentSearchJumpLine: $session.text.contentSearchJumpLine,
-                        contentSearchJumpColumnUTF16: $session.text.contentSearchJumpColumnUTF16,
-                        contentSearchJumpToken: $session.text.contentSearchJumpToken,
-                        contentSearchJumpEpoch: session.contentSearchJumpEpoch
+                        previewTextSelectionActive: $previewTextSelectionActive
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {

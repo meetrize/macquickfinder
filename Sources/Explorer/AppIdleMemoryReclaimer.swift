@@ -58,13 +58,11 @@ enum AppIdleMemoryReclaimer {
     static func reclaim(reason: Reason) {
         switch reason {
         case .resignActive, .hibernate:
-            // 失活：清缩略图内存、悬停、语法/Mermaid；不强制卸前台预览（可能仍可见）。
+            // 失活：清缩略图内存、悬停、语法高亮；不强制卸前台预览（可能仍可见）。
             ThumbnailGenerator.shared.clearMemoryCache()
             HoverPreviewCache.shared.removeAll()
             TextSyntaxHighlighter.clearCache()
-            MermaidPreviewCache.shared.clear()
             FileListWorkspaceIconCache.clearAll()
-            MarkdownPreviewMermaidRenderer.shared.clearCachesOnMemoryPressure()
             Task {
                 await DirectoryMetadataScheduler.trimCachesOnMemoryPressure()
             }
@@ -73,7 +71,6 @@ enum AppIdleMemoryReclaimer {
             ThumbnailGenerator.shared.clearMemoryCache()
             HoverPreviewCache.shared.trimToHalf()
             TextSyntaxHighlighter.clearCache()
-            MermaidPreviewCache.shared.clear()
         }
     }
 }

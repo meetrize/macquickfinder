@@ -1,0 +1,183 @@
+/* MeoFind Markdown preview — compact GitHub-like styles */
+:root,
+html[data-theme="light"] {
+  --md-bg: #ffffff;
+  --md-fg: #1f2328;
+  --md-muted: #656d76;
+  --md-border: #d0d7de;
+  --md-code-bg: #f6f8fa;
+  --md-quote-border: #d0d7de;
+  --md-link: #0969da;
+  --md-table-header: #f6f8fa;
+  --md-mark: #fff8c5;
+  --md-mark-current: #ffd49b;
+  --md-hr: #d0d7de;
+}
+
+html[data-theme="dark"] {
+  --md-bg: #0d1117;
+  --md-fg: #e6edf3;
+  --md-muted: #8b949e;
+  --md-border: #30363d;
+  --md-code-bg: #161b22;
+  --md-quote-border: #30363d;
+  --md-link: #2f81f7;
+  --md-table-header: #161b22;
+  --md-mark: #5c4b16;
+  --md-mark-current: #9e6a03;
+  --md-hr: #30363d;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--md-bg);
+  color: var(--md-fg);
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+#content {
+  padding: 12px 16px 32px;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#content.zoom {
+  transform-origin: top left;
+}
+
+.markdown-body > *:first-child { margin-top: 0; }
+
+h1, h2, h3, h4, h5, h6 {
+  margin: 1.25em 0 0.5em;
+  font-weight: 650;
+  line-height: 1.25;
+  scroll-margin-top: 12px;
+}
+
+h1 { font-size: 1.75em; border-bottom: 1px solid var(--md-border); padding-bottom: 0.25em; }
+h2 { font-size: 1.4em; border-bottom: 1px solid var(--md-border); padding-bottom: 0.2em; }
+h3 { font-size: 1.2em; }
+h4 { font-size: 1.05em; }
+h5, h6 { font-size: 1em; color: var(--md-muted); }
+
+p, ul, ol, blockquote, pre, table, .mermaid {
+  margin: 0 0 1em;
+}
+
+a {
+  color: var(--md-link);
+  text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+
+ul, ol { padding-left: 1.6em; }
+li + li { margin-top: 0.2em; }
+li > p { margin: 0.25em 0; }
+
+blockquote {
+  margin-left: 0;
+  padding: 0.2em 0 0.2em 0.9em;
+  border-left: 3px solid var(--md-quote-border);
+  color: var(--md-muted);
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--md-hr);
+  margin: 1.4em 0;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--md-code-bg);
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+}
+
+pre {
+  background: var(--md-code-bg);
+  border: 1px solid var(--md-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+table {
+  border-collapse: collapse;
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+}
+
+th, td {
+  border: 1px solid var(--md-border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: var(--md-table-header);
+  font-weight: 600;
+}
+
+tr:nth-child(2n) td {
+  background: color-mix(in srgb, var(--md-table-header) 55%, transparent);
+}
+
+input[type="checkbox"] {
+  margin-right: 0.4em;
+}
+
+mark.md-find {
+  background: var(--md-mark);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0;
+}
+
+mark.md-find.current {
+  background: var(--md-mark-current);
+}
+
+.mermaid {
+  background: var(--md-code-bg);
+  border: 1px solid var(--md-border);
+  border-radius: 8px;
+  padding: 12px;
+  overflow: auto;
+  text-align: center;
+}
+
+.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.truncated-hint {
+  margin: 0 0 1em;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--md-border);
+  background: var(--md-code-bg);
+  color: var(--md-muted);
+  font-size: 12px;
+}

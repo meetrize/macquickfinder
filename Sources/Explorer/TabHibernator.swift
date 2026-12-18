@@ -24,14 +24,14 @@ enum TabHibernator {
             try? await Task.sleep(nanoseconds: softResignNanoseconds)
             guard !Task.isCancelled else { return }
 
-            PreviewSessionStore.shared.suspendInlineLoadedContent(forHostWindowID: hostWindowID)
+            // 失焦不得 unload 内联预览：窗口仍可见时清内容会落成「无法预览」，
+            // 且与「失去焦点时预览保持不变」的产品预期冲突。内存压力走 respondToMemoryPressure。
             pauseSecondaryFSEvents()
             pauseContentSearch()
             // 不再把右栏整棵 SwiftUI 树卸成 Color.clear：
             // 失焦后 AI / Output / 预览壳需保持可见；历史 sheet 也依赖宿主仍在。
-            // 预览重内容已由 suspendInlineLoadedContent 卸载。
             _ = deferHeavyRightPanels
-            // 失活窗主动吐出进程级可重建缓存，避免多窗 RSS 叠加。
+            // 失活窗主动吐出进程级可重建缓存（缩略图/悬停等），避免多窗 RSS 叠加。
             AppIdleMemoryReclaimer.reclaim(reason: .hibernate)
             softResignTasks[hostWindowID] = nil
         }
@@ -62,7 +62,7 @@ enum TabHibernator {
             try? await Task.sleep(nanoseconds: 32_000_000)
             guard !Task.isCancelled else { return }
 
-            // 3) 预览重载（最重）
+            // 3) 若曾因内存压力等挂起预览，切回时补载（失焦路径不再主动挂起）
             PreviewSessionStore.shared.reloadSuspendedInlineSessions(forHostWindowID: hostWindowID)
             try? await Task.sleep(nanoseconds: 48_000_000)
             guard !Task.isCancelled else { return }

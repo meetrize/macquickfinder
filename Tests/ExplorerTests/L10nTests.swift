@@ -430,6 +430,10 @@ final class ExplorerL10nTests: XCTestCase {
     func testMarkdownMermaidPreviewStringsResolve() {
         XCTAssertNotEqual(L10n.Preview.Markdown.mermaidRendering, "preview.markdown.mermaid_rendering")
         XCTAssertNotEqual(L10n.Preview.Markdown.mermaidRenderFailed, "preview.markdown.mermaid_render_failed")
+        XCTAssertNotEqual(L10n.Preview.Markdown.outlineTitle, "preview.markdown.outline_title")
+        XCTAssertNotEqual(L10n.Preview.Markdown.outlineEmpty, "preview.markdown.outline_empty")
+        XCTAssertNotEqual(L10n.Preview.Toolbar.markdownOutlineShow, "preview.toolbar.markdown_outline_show")
+        XCTAssertNotEqual(L10n.Preview.Toolbar.markdownOutlineHide, "preview.toolbar.markdown_outline_hide")
         XCTAssertNotEqual(L10n.Preview.Epub.chapterProgress(1, 3), "preview.epub.chapter_progress %lld %lld")
         XCTAssertNotEqual(L10n.Preview.Epub.noChapters, "preview.epub.no_chapters")
         XCTAssertNotEqual(L10n.Preview.Toolbar.epubChapters, "preview.toolbar.epub_chapters")

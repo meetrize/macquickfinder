@@ -947,6 +947,8 @@
 "preview.loading" = "Loading preview...";
 "preview.markdown.mermaid_render_failed" = "Failed to render diagram";
 "preview.markdown.mermaid_rendering" = "Rendering diagram…";
+"preview.markdown.outline_empty" = "No headings";
+"preview.markdown.outline_title" = "Outline";
 "preview.model3d.dimensions %.1f %.1f %.1f" = "Size: %.1f × %.1f × %.1f";
 "preview.model3d.triangles %lld" = "Triangles: %lld";
 "preview.model3d.unit_hint" = "STL has no unit metadata; values are relative.";
@@ -1005,6 +1007,8 @@
 "preview.toolbar.jump_bottom" = "Jump to Bottom";
 "preview.toolbar.jump_to_page" = "Go to Page";
 "preview.toolbar.jump_top" = "Jump to Top";
+"preview.toolbar.markdown_outline_hide" = "Hide Outline";
+"preview.toolbar.markdown_outline_show" = "Show Outline";
 "preview.toolbar.markdown_to_preview" = "Switch to Preview Mode";
 "preview.toolbar.markdown_to_source" = "Switch to Source Mode";
 "preview.toolbar.model3d_rotate_down" = "Rotate Down";

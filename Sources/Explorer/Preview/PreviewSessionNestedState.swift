@@ -232,6 +232,8 @@ final class PreviewSessionTextState: ObservableObject {
     @Published var markdownMode: MarkdownDisplayMode = .preview
     @Published var markdownPreviewScale: CGFloat = 1.0
     @Published var markdownSourceFontSize: CGFloat = 13
+    /// Markdown 预览目录提纲侧栏是否展开。
+    @Published var markdownOutlineVisible = false
     @Published var htmlMode: HtmlDisplayMode = .preview
     @Published var displayMode: PreviewTextDisplayMode = .viewing
     @Published var originalContent = ""
@@ -256,6 +258,7 @@ final class PreviewSessionTextState: ObservableObject {
         markdownMode = .preview
         markdownPreviewScale = 1.0
         markdownSourceFontSize = 13
+        markdownOutlineVisible = false
         htmlMode = .preview
         resetEditState()
     }

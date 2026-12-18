@@ -58,8 +58,9 @@ final class PreviewSessionStore: ObservableObject {
         ids.forEach { remove($0) }
     }
 
-    /// 切走标签时：保留会话对象，但释放已解码的大图/PDF/文本，避免多标签常驻占内存与主线程。
-    /// 文本编辑模式中不清理（含未改内容）：否则失焦回来会 `beginLoadTask` → 强制回到预览。
+    /// 主动释放内联已解码预览（大图/PDF/文本），保留会话对象；切回后靠 `reloadSuspendedInlineSessions`。
+    /// 勿在窗口 resignKey / 应用失活时调用——清空后 UI 会短暂变成「无法预览」。
+    /// 文本编辑模式中不清理（含未改内容）：否则恢复加载会 `beginLoadTask` → 强制回到预览。
     func suspendInlineLoadedContent(forHostWindowID hostWindowID: UUID) {
         for session in sessions.values where session.hostWindowID == hostWindowID && !session.location.isDetached {
             if session.text.isEditing {

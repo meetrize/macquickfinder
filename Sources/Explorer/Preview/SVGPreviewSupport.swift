@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ImageIO
 
 /// SVG 预览辅助：解析逻辑尺寸并按显示预算栅格化。
 enum SVGPreviewSupport {
@@ -47,13 +48,41 @@ enum SVGPreviewSupport {
         let logical = markup.flatMap(logicalSize(from:)) ?? CGSize(width: 300, height: 150)
         let renderSize = rasterSize(logical: logical, maxPixelSize: maxPixelSize)
 
-        if let markup, let image = MarkdownPreviewMermaidRenderer.makeImage(fromSVG: markup, size: renderSize) {
+        if let markup, let image = makeImage(fromSVG: markup, size: renderSize) {
             image.size = logical
             return image
         }
 
         if let image = NSImage(data: data), image.isValid {
             image.size = logical
+            return image
+        }
+
+        return nil
+    }
+
+    /// 将 SVG 标记栅格化为位图（供图片预览等路径复用）。
+    static func makeImage(fromSVG svg: String, size: NSSize) -> NSImage? {
+        var markup = svg.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !markup.isEmpty else { return nil }
+
+        if !markup.lowercased().contains("xmlns=") {
+            markup = markup.replacingOccurrences(
+                of: "<svg",
+                with: "<svg xmlns=\"http://www.w3.org/2000/svg\"",
+                options: .caseInsensitive
+            )
+        }
+
+        guard let data = markup.data(using: .utf8) else { return nil }
+
+        if let source = CGImageSourceCreateWithData(data as CFData, nil),
+           let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+            return NSImage(cgImage: cgImage, size: size)
+        }
+
+        if let image = NSImage(data: data), image.isValid, image.size.width > 0, image.size.height > 0 {
+            image.size = size
             return image
         }
 

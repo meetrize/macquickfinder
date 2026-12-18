@@ -947,6 +947,8 @@
 "preview.loading" = "正在加载预览…";
 "preview.markdown.mermaid_render_failed" = "流程图渲染失败";
 "preview.markdown.mermaid_rendering" = "正在渲染流程图…";
+"preview.markdown.outline_empty" = "暂无标题";
+"preview.markdown.outline_title" = "目录";
 "preview.model3d.dimensions %.1f %.1f %.1f" = "尺寸：%.1f × %.1f × %.1f";
 "preview.model3d.triangles %lld" = "三角面：%lld";
 "preview.model3d.unit_hint" = "STL 文件不含单位信息，所示尺寸为相对值。";
@@ -1005,6 +1007,8 @@
 "preview.toolbar.jump_bottom" = "跳转底部";
 "preview.toolbar.jump_to_page" = "跳转到页码";
 "preview.toolbar.jump_top" = "跳转顶部";
+"preview.toolbar.markdown_outline_hide" = "隐藏目录";
+"preview.toolbar.markdown_outline_show" = "显示目录";
 "preview.toolbar.markdown_to_preview" = "切换为预览模式";
 "preview.toolbar.markdown_to_source" = "切换为源码模式";
 "preview.toolbar.model3d_rotate_down" = "向下旋转";

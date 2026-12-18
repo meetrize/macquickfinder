@@ -2259,6 +2259,12 @@ enum L10n {
             static var mermaidRenderFailed: String {
                 ModuleLocalization.localized("preview.markdown.mermaid_render_failed", bundle: .module)
             }
+            static var outlineTitle: String {
+                ModuleLocalization.localized("preview.markdown.outline_title", bundle: .module)
+            }
+            static var outlineEmpty: String {
+                ModuleLocalization.localized("preview.markdown.outline_empty", bundle: .module)
+            }
         }
 
         enum FolderInlineChild {
@@ -2480,6 +2486,12 @@ enum L10n {
             static var wrapEnable: String { ModuleLocalization.localized("preview.toolbar.wrap_enable", bundle: .module) }
             static var markdownToSource: String { ModuleLocalization.localized("preview.toolbar.markdown_to_source", bundle: .module) }
             static var markdownToPreview: String { ModuleLocalization.localized("preview.toolbar.markdown_to_preview", bundle: .module) }
+            static var markdownOutlineShow: String {
+                ModuleLocalization.localized("preview.toolbar.markdown_outline_show", bundle: .module)
+            }
+            static var markdownOutlineHide: String {
+                ModuleLocalization.localized("preview.toolbar.markdown_outline_hide", bundle: .module)
+            }
             static var spreadsheetToQuickLook: String { ModuleLocalization.localized("preview.toolbar.spreadsheet_to_quicklook", bundle: .module) }
             static var spreadsheetToText: String { ModuleLocalization.localized("preview.toolbar.spreadsheet_to_text", bundle: .module) }
             static var wordDocumentToFormatted: String { ModuleLocalization.localized("preview.toolbar.word_document_to_formatted", bundle: .module) }

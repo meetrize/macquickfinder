@@ -34,7 +34,6 @@ enum AppMemoryPressure {
         TextSyntaxHighlighter.clearCache()
         FileListWorkspaceIconCache.clearAll()
         PreviewSessionStore.shared.respondToMemoryPressure(clearInline: level == .critical)
-        MarkdownPreviewMermaidRenderer.shared.clearCachesOnMemoryPressure()
 
         switch level {
         case .warning:

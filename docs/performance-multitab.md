@@ -28,7 +28,7 @@
 2. **`DirectoryMetadataAppKitBridge`**：元数据列只刷新选中标签（双栏同窗仍都会更新）  
 3. **`FileListTable/ThumbnailController.update`**：非选中标签延后 listing 应用，`didBecomeKey` 时 `flushSuspendedListingIfNeeded`  
 4. **`ContentView`**：去掉对 `PreviewDetachCoordinator` 的整树观察；listing/Git/归档等通知加 `isActiveExplorerTab` 门闩  
-5. **预览**：切走 `suspendInlineLoadedContent`，切回 `reloadSuspendedInlineSessions`  
+5. **预览**：失焦**不再** `suspendInlineLoadedContent`（否则可见窗会显示「无法预览」）；仅内存压力等显式路径可卸内容，切回仍走 `reloadSuspendedInlineSessions`  
 6. **`FilePreviewView` / `FilePreviewSessionHost`**：仅跟踪 `placement`，避免其它 revision 重绘预览  
 7. **收藏侧栏**：后台标签跳过 `syncFromParent` / `refreshRowHighlighting`；高亮只刷可见行（不再 `makeIfNecessary: true` 全建 cell）  
 8. **右侧重面板**：失焦且无未保存预览编辑时 `deferHeavyRightPanels = true`，切回 key 后再挂载，避免 N 套预览树常驻  
@@ -120,7 +120,7 @@ Tahoe liquid glass 下系统 `NSTabBar` 选中/未选中常几乎无差别。`Ex
 
 | 休眠 | 恢复 |
 |------|------|
-| 内联预览 `suspendInlineLoadedContent` | `reloadSuspendedInlineSessions` |
+| ~~内联预览 unload~~（已取消：失焦须保持预览） | `reloadSuspendedInlineSessions`（仅补载曾挂起项） |
 | 副栏 FSEvents `stop` | 双栏开启时 `syncSecondaryFSEvents` |
 | 全文搜索 `cancelInFlightSearch` | `resumeSearchIfNeeded` |
 | 无未保存编辑时 `deferHeavyRightPanels` | 下一帧清除占位并挂回重面板 |
