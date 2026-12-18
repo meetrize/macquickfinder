@@ -42,6 +42,8 @@
 "action.services" = "服务";
 "action.show_finder_info" = "显示简介";
 "action.show_info" = "属性";
+"ai.actions.allow_file_ops_without_approval" = "允许无批准执行文件操作";
+"ai.actions.allow_file_ops_without_approval_help" = "开启后，覆盖已有文件等文件变更将直接执行、不再询问。可随时在此或「设置 → AI」关闭。";
 "ai.actions.allow_without_approval" = "允许自动应用";
 "ai.actions.allow_without_approval_help" = "开启后将自动应用建议（写入/运行命令/打开网页等），不再询问。可随时在此或「设置 → AI」关闭。";
 "ai.actions.applied_hint" = "部分建议已应用。";
@@ -1242,6 +1244,8 @@
 "settings.ai.reorder_providers_hint" = "拖拽可调整供应商顺序";
 "settings.ai.require_action_approval" = "应用前需要批准";
 "settings.ai.require_action_approval_footer" = "关闭后，AI 建议（写入/运行命令/打开网页等）将自动执行且不再询问。也可在「应用建议」卡片中勾选「允许自动应用」。";
+"settings.ai.require_file_op_approval" = "文件操作前需要批准";
+"settings.ai.require_file_op_approval_footer" = "关闭后，覆盖已有文件等文件操作将直接执行、不再询问。确认会出现在 AI 对话内，而不是应用级弹窗。也可在覆盖确认卡片中勾选「允许无批准执行文件操作」。";
 "settings.ai.save_api_key" = "保存 API Key";
 "settings.ai.section.conversation" = "对话与默认";
 "settings.ai.section.local_actions" = "本机操作";

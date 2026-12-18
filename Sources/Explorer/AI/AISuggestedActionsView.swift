@@ -32,6 +32,23 @@ struct AISuggestedActionsView: View {
         )
     }
 
+    /// 「允许无批准执行文件操作」= 关闭「文件操作前需要批准」。
+    private var allowFileOpsWithoutApprovalBinding: Binding<Bool> {
+        Binding(
+            get: { !chat.requireFileOpApproval },
+            set: { chat.requireFileOpApproval = !$0 }
+        )
+    }
+
+    private var activeFileOpConfirmation: AIChatController.InlineFileOpConfirmation? {
+        guard let pending = chat.pendingFileOpConfirmation else { return nil }
+        if let related = pending.relatedAssistantMessageID {
+            return related == messageID ? pending : nil
+        }
+        // 无关联消息时挂在当前正在应用的卡片上。
+        return isApplying ? pending : nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.AI.Actions.title)
@@ -59,7 +76,9 @@ struct AISuggestedActionsView: View {
                 }
             }
 
-            if awaitingConfirmation {
+            if let fileConfirm = activeFileOpConfirmation {
+                inlineFileOpConfirmationCard(fileConfirm)
+            } else if awaitingConfirmation {
                 inlineConfirmationCard
             } else {
                 actionBar
@@ -94,6 +113,12 @@ struct AISuggestedActionsView: View {
         }
         .onChange(of: chat.autoApplySignal) { _ in
             autoApplyIfAllowed(userInitiated: false)
+        }
+        .onChange(of: chat.requireFileOpApproval) { requiresApproval in
+            // 用户在覆盖确认卡勾选「允许无批准执行文件操作」：立即放行当前确认。
+            if !requiresApproval, activeFileOpConfirmation != nil {
+                chat.resolveFileOpConfirmation(true)
+            }
         }
     }
 
@@ -174,6 +199,57 @@ struct AISuggestedActionsView: View {
                 Button(L10n.AI.Actions.confirmProceed) {
                     awaitingConfirmation = false
                     performApply()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(.orange)
+
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.orange.opacity(0.12))
+        )
+    }
+
+    private func inlineFileOpConfirmationCard(
+        _ confirm: AIChatController.InlineFileOpConfirmation
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .font(.system(size: 14))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.AI.Actions.overwriteTitle)
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(L10n.AI.Actions.overwriteMessage(confirm.fileName))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+
+            Toggle(isOn: allowFileOpsWithoutApprovalBinding) {
+                Text(L10n.AI.Actions.allowFileOpsWithoutApproval)
+                    .font(.system(size: 11))
+            }
+            .toggleStyle(.checkbox)
+            .help(L10n.AI.Actions.allowFileOpsWithoutApprovalHelp)
+
+            HStack(spacing: 8) {
+                Button(L10n.Action.cancel) {
+                    chat.resolveFileOpConfirmation(false)
+                }
+                .controlSize(.small)
+
+                Button(L10n.AI.Actions.overwriteConfirm) {
+                    // 若用户刚勾选「无批准文件操作」，直接放行后续同类操作。
+                    chat.resolveFileOpConfirmation(true)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)

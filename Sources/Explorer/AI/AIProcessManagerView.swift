@@ -214,12 +214,10 @@ struct AIProcessManagerView: View {
         let hadDetachRisk = job.provenance?.detachRisk == true
         JobStore.shared.cancel(jobID: job.id)
         if hadDetachRisk {
-            let alert = NSAlert()
-            alert.messageText = L10n.AI.Processes.detachAfterTerminateTitle
-            alert.informativeText = L10n.AI.Processes.detachAfterTerminateMessage
-            alert.alertStyle = .informational
-            alert.addButton(withTitle: L10n.Action.ok)
-            alert.runModal()
+            // 不弹应用级对话框：提示挂在 AI 对话 toast。
+            ActiveWindowAICenter.shared.resolveChat().showToast(
+                L10n.AI.Processes.detachAfterTerminateMessage
+            )
         }
     }
 

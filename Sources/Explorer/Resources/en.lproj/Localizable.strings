@@ -42,6 +42,8 @@
 "action.services" = "Services";
 "action.show_finder_info" = "Get Info in Finder";
 "action.show_info" = "Get Info";
+"ai.actions.allow_file_ops_without_approval" = "Allow file ops without approval";
+"ai.actions.allow_file_ops_without_approval_help" = "When on, overwriting existing files and similar file changes proceed without asking. Turn off anytime here or in Settings → AI.";
 "ai.actions.allow_without_approval" = "Allow auto-apply";
 "ai.actions.allow_without_approval_help" = "When on, MeoFind auto-applies suggestions (write/shell/open) without asking. Turn off anytime here or in Settings → AI.";
 "ai.actions.applied_hint" = "Some actions were applied.";
@@ -1242,6 +1244,8 @@
 "settings.ai.reorder_providers_hint" = "Drag to reorder providers";
 "settings.ai.require_action_approval" = "Require approval before applying";
 "settings.ai.require_action_approval_footer" = "When off, MeoFind auto-applies suggestions (write/shell/open, etc.) without asking. You can also allow this from the suggestion card.";
+"settings.ai.require_file_op_approval" = "Require approval before file changes";
+"settings.ai.require_file_op_approval_footer" = "When off, overwriting existing files and similar file ops run without asking. Confirmations appear in the AI panel, not as app-wide alerts. You can also allow this from the overwrite card.";
 "settings.ai.save_api_key" = "Save API Key";
 "settings.ai.section.conversation" = "Chat & Defaults";
 "settings.ai.section.local_actions" = "Local Actions";

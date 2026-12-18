@@ -414,6 +414,12 @@ enum L10n {
             static var requireActionApprovalFooter: String {
                 ModuleLocalization.localized("settings.ai.require_action_approval_footer", bundle: .module)
             }
+            static var requireFileOpApproval: String {
+                ModuleLocalization.localized("settings.ai.require_file_op_approval", bundle: .module)
+            }
+            static var requireFileOpApprovalFooter: String {
+                ModuleLocalization.localized("settings.ai.require_file_op_approval_footer", bundle: .module)
+            }
             static var localActionsSection: String {
                 ModuleLocalization.localized("settings.ai.local_actions_section", bundle: .module)
             }
@@ -1172,6 +1178,12 @@ enum L10n {
             }
             static var allowWithoutApprovalHelp: String {
                 ModuleLocalization.localized("ai.actions.allow_without_approval_help", bundle: .module)
+            }
+            static var allowFileOpsWithoutApproval: String {
+                ModuleLocalization.localized("ai.actions.allow_file_ops_without_approval", bundle: .module)
+            }
+            static var allowFileOpsWithoutApprovalHelp: String {
+                ModuleLocalization.localized("ai.actions.allow_file_ops_without_approval_help", bundle: .module)
             }
             static var appliedHint: String {
                 ModuleLocalization.localized("ai.actions.applied_hint", bundle: .module)

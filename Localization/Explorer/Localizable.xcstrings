@@ -715,6 +715,40 @@
         }
       }
     },
+    "ai.actions.allow_file_ops_without_approval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow file ops without approval"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许无批准执行文件操作"
+          }
+        }
+      }
+    },
+    "ai.actions.allow_file_ops_without_approval_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, overwriting existing files and similar file changes proceed without asking. Turn off anytime here or in Settings → AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，覆盖已有文件等文件变更将直接执行、不再询问。可随时在此或「设置 → AI」关闭。"
+          }
+        }
+      }
+    },
     "ai.actions.allow_without_approval": {
       "extractionState": "manual",
       "localizations": {
@@ -20363,6 +20397,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭后，AI 建议（写入/运行命令/打开网页等）将自动执行且不再询问。也可在「应用建议」卡片中勾选「允许自动应用」。"
+          }
+        }
+      }
+    },
+    "settings.ai.require_file_op_approval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Require approval before file changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件操作前需要批准"
+          }
+        }
+      }
+    },
+    "settings.ai.require_file_op_approval_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When off, overwriting existing files and similar file ops run without asking. Confirmations appear in the AI panel, not as app-wide alerts. You can also allow this from the overwrite card."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭后，覆盖已有文件等文件操作将直接执行、不再询问。确认会出现在 AI 对话内，而不是应用级弹窗。也可在覆盖确认卡片中勾选「允许无批准执行文件操作」。"
           }
         }
       }

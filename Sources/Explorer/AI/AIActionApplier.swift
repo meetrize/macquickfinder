@@ -56,6 +56,7 @@ enum AIActionApplier {
                 let summary = try await performAsync(
                     item,
                     cwd: cwd,
+                    chat: chat,
                     shellContext: shellContext.withActionIndex(index)
                 )
                 item.status = .applied
@@ -186,6 +187,7 @@ enum AIActionApplier {
     private static func performAsync(
         _ item: AIFileActionSuggestion,
         cwd: String,
+        chat: AIChatController,
         shellContext: ShellRunContext
     ) async throws -> String {
         switch item.op {
@@ -201,7 +203,15 @@ enum AIActionApplier {
             return try await runArchiveCompress(item, cwd: cwd)
         case .extract:
             return try await runArchiveExtract(item, cwd: cwd)
-        case .rename, .move, .copy, .duplicate, .mkdir, .write, .delete, .trash,
+        case .write:
+            try await performWrite(
+                item,
+                cwd: cwd,
+                chat: chat,
+                relatedAssistantMessageID: shellContext.assistantMessageID
+            )
+            return successSummary(for: item)
+        case .rename, .move, .copy, .duplicate, .mkdir, .delete, .trash,
              .tag, .untag, .navigate, .select, .reveal:
             try performFileOp(item, cwd: cwd)
             return successSummary(for: item)
@@ -234,12 +244,75 @@ enum AIActionApplier {
         case .archive, .extract:
             // 异步 Job；同步入口仅标记不支持，请走 apply/executeSequentially。
             throw ApplyError.unsupported
-        case .rename, .move, .copy, .duplicate, .mkdir, .write, .delete, .trash,
+        case .write:
+            // 同步入口：需要批准时无法内联确认，直接失败提示走异步 apply。
+            try performWriteSyncCompatible(item, cwd: cwd)
+        case .rename, .move, .copy, .duplicate, .mkdir, .delete, .trash,
              .tag, .untag, .navigate, .select, .reveal:
             try performFileOp(item, cwd: cwd)
         case .unknown:
             throw ApplyError.unsupported
         }
+    }
+
+    private static func performWrite(
+        _ item: AIFileActionSuggestion,
+        cwd: String,
+        chat: AIChatController,
+        relatedAssistantMessageID: UUID?
+    ) async throws {
+        let fm = FileManager.default
+        let path = resolve(item.path ?? item.to, cwd: cwd)
+        guard !path.isEmpty else { throw ApplyError.invalidPaths }
+        let url = URL(fileURLWithPath: path)
+        let parent = url.deletingLastPathComponent()
+        if !fm.fileExists(atPath: parent.path) {
+            try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        }
+        if fm.fileExists(atPath: path) {
+            let allowWithoutPrompt = !chat.requireFileOpApproval
+            if !allowWithoutPrompt {
+                let allowed = await chat.awaitFileOpConfirmation(
+                    kind: .overwrite,
+                    fileName: url.lastPathComponent,
+                    path: path,
+                    relatedAssistantMessageID: relatedAssistantMessageID
+                )
+                guard allowed else { throw ApplyError.cancelled }
+            }
+        }
+        let body = item.content ?? ""
+        guard let data = body.data(using: .utf8) else { throw ApplyError.invalidPaths }
+        try data.write(to: url, options: [.atomic])
+    }
+
+    /// 同步 write：仅当已关闭「文件操作需批准」或目标不存在时允许；否则取消。
+    private static func performWriteSyncCompatible(
+        _ item: AIFileActionSuggestion,
+        cwd: String
+    ) throws {
+        let fm = FileManager.default
+        let path = resolve(item.path ?? item.to, cwd: cwd)
+        guard !path.isEmpty else { throw ApplyError.invalidPaths }
+        let url = URL(fileURLWithPath: path)
+        let parent = url.deletingLastPathComponent()
+        if !fm.fileExists(atPath: parent.path) {
+            try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        }
+        if fm.fileExists(atPath: path) {
+            let requireApproval: Bool = {
+                if UserDefaults.standard.object(forKey: AppPreferences.AI.requireFileOpApproval) == nil {
+                    return true
+                }
+                return UserDefaults.standard.bool(forKey: AppPreferences.AI.requireFileOpApproval)
+            }()
+            if requireApproval {
+                throw ApplyError.cancelled
+            }
+        }
+        let body = item.content ?? ""
+        guard let data = body.data(using: .utf8) else { throw ApplyError.invalidPaths }
+        try data.write(to: url, options: [.atomic])
     }
 
     private static func performFileOp(_ item: AIFileActionSuggestion, cwd: String) throws {
@@ -282,27 +355,8 @@ enum AIActionApplier {
                 withIntermediateDirectories: true
             )
         case .write:
-            let path = resolve(item.path ?? item.to, cwd: cwd)
-            guard !path.isEmpty else { throw ApplyError.invalidPaths }
-            let url = URL(fileURLWithPath: path)
-            let parent = url.deletingLastPathComponent()
-            if !fm.fileExists(atPath: parent.path) {
-                try fm.createDirectory(at: parent, withIntermediateDirectories: true)
-            }
-            if fm.fileExists(atPath: path) {
-                let alert = NSAlert()
-                alert.messageText = L10n.AI.Actions.overwriteTitle
-                alert.informativeText = L10n.AI.Actions.overwriteMessage(url.lastPathComponent)
-                alert.alertStyle = .warning
-                alert.addButton(withTitle: L10n.AI.Actions.overwriteConfirm)
-                alert.addButton(withTitle: L10n.Action.cancel)
-                guard alert.runModal() == .alertFirstButtonReturn else {
-                    throw ApplyError.cancelled
-                }
-            }
-            let body = item.content ?? ""
-            guard let data = body.data(using: .utf8) else { throw ApplyError.invalidPaths }
-            try data.write(to: url, options: [.atomic])
+            // 异步路径走 performWrite；同步兼容走 performWriteSyncCompatible。
+            throw ApplyError.unsupported
         case .delete, .trash:
             let path = resolve(item.path ?? item.from, cwd: cwd)
             guard !path.isEmpty else { throw ApplyError.invalidPaths }

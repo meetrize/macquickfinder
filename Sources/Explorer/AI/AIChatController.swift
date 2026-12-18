@@ -65,7 +65,7 @@ final class AIChatController: ObservableObject {
             ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
-    /// 应用「应用建议」前是否需要确认；关闭后自动应用且跳过非破坏性确认。
+    /// 应用「应用建议」前是否需要确认；关闭后自动应用且跳过批量确认。
     @Published var requireActionApproval: Bool {
         didSet {
             UserDefaults.standard.set(requireActionApproval, forKey: AppPreferences.AI.requireActionApproval)
@@ -73,6 +73,29 @@ final class AIChatController: ObservableObject {
             ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
+    /// 写入覆盖等文件变更是否需要确认；关闭后直接覆盖/执行，不再询问。
+    @Published var requireFileOpApproval: Bool {
+        didSet {
+            UserDefaults.standard.set(requireFileOpApproval, forKey: AppPreferences.AI.requireFileOpApproval)
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
+
+    /// AI 面板内联文件确认（覆盖等）；替代应用级 NSAlert。
+    struct InlineFileOpConfirmation: Equatable {
+        enum Kind: Equatable {
+            case overwrite
+        }
+
+        let kind: Kind
+        let fileName: String
+        let path: String
+        let relatedAssistantMessageID: UUID?
+    }
+
+    @Published private(set) var pendingFileOpConfirmation: InlineFileOpConfirmation?
+    private var fileOpConfirmationContinuation: CheckedContinuation<Bool, Never>?
     /// Skills 意图推荐条（suggest / auto 低置信回退）。
     @Published private(set) var skillSuggestion: SkillSuggestion?
     /// 正在进行「意图 + 目录关键词 → AI 判定」专用轮。
@@ -120,6 +143,13 @@ final class AIChatController: ObservableObject {
                 forKey: AppPreferences.AI.requireActionApproval
             )
         }
+        if UserDefaults.standard.object(forKey: AppPreferences.AI.requireFileOpApproval) == nil {
+            self.requireFileOpApproval = true
+        } else {
+            self.requireFileOpApproval = UserDefaults.standard.bool(
+                forKey: AppPreferences.AI.requireFileOpApproval
+            )
+        }
         switch bootstrap {
         case .none, .emptyWorkspace:
             activeSessionID = nil
@@ -155,6 +185,12 @@ final class AIChatController: ObservableObject {
             }
             return UserDefaults.standard.bool(forKey: AppPreferences.AI.requireActionApproval)
         }()
+        let nextFileOpApproval: Bool = {
+            if UserDefaults.standard.object(forKey: AppPreferences.AI.requireFileOpApproval) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: AppPreferences.AI.requireFileOpApproval)
+        }()
         suppressPreferenceBroadcast = true
         defer { suppressPreferenceBroadcast = false }
         if autoSwitchChatMode != nextAuto {
@@ -163,6 +199,38 @@ final class AIChatController: ObservableObject {
         if requireActionApproval != nextApproval {
             requireActionApproval = nextApproval
         }
+        if requireFileOpApproval != nextFileOpApproval {
+            requireFileOpApproval = nextFileOpApproval
+        }
+    }
+
+    /// 写入覆盖等：在 AI 对话内询问；返回是否继续。
+    func awaitFileOpConfirmation(
+        kind: InlineFileOpConfirmation.Kind,
+        fileName: String,
+        path: String,
+        relatedAssistantMessageID: UUID?
+    ) async -> Bool {
+        // 若已有挂起确认，先拒绝旧的，避免 continuation 泄漏。
+        if fileOpConfirmationContinuation != nil {
+            resolveFileOpConfirmation(false)
+        }
+        pendingFileOpConfirmation = InlineFileOpConfirmation(
+            kind: kind,
+            fileName: fileName,
+            path: path,
+            relatedAssistantMessageID: relatedAssistantMessageID
+        )
+        return await withCheckedContinuation { continuation in
+            fileOpConfirmationContinuation = continuation
+        }
+    }
+
+    func resolveFileOpConfirmation(_ allow: Bool) {
+        pendingFileOpConfirmation = nil
+        let cont = fileOpConfirmationContinuation
+        fileOpConfirmationContinuation = nil
+        cont?.resume(returning: allow)
     }
 
     var activeSession: AIChatSession? {
@@ -428,6 +496,11 @@ final class AIChatController: ObservableObject {
 
     func endActionApply(for messageID: UUID) {
         actionApplyInFlightMessageIDs.remove(messageID)
+        // 应用结束时若仍挂着本条文件确认（视图销毁等），拒绝以免 continuation 泄漏。
+        if let pending = pendingFileOpConfirmation,
+           pending.relatedAssistantMessageID == messageID {
+            resolveFileOpConfirmation(false)
+        }
     }
 
     /// 将磁盘中已有助手消息标为不可自动应用（关闭应用 = 放弃未跑完的任务）。

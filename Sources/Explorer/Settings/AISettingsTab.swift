@@ -490,11 +490,21 @@ struct AISettingsTab: View {
                     set: { chat.requireActionApproval = $0 }
                 )
             )
+            Toggle(
+                L10n.Settings.AI.requireFileOpApproval,
+                isOn: Binding(
+                    get: { chat.requireFileOpApproval },
+                    set: { chat.requireFileOpApproval = $0 }
+                )
+            )
         } header: {
             Text(L10n.Settings.AI.actionApprovalSection)
         } footer: {
-            Text(L10n.Settings.AI.requireActionApprovalFooter)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Settings.AI.requireActionApprovalFooter)
+                Text(L10n.Settings.AI.requireFileOpApprovalFooter)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -374,3 +374,58 @@ struct AIAutoApplyEligibilityTests {
         #expect(chat.isEligibleForAutoApply(messageID: messageID))
     }
 }
+
+struct AIFileOpOverwriteTests {
+    @MainActor
+    @Test func writeOverwriteAllowedWithoutApproval() async throws {
+        let fm = FileManager.default
+        let cwd = fm.temporaryDirectory
+            .appendingPathComponent("meofind-ai-overwrite-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: cwd, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: cwd) }
+
+        let target = cwd.appendingPathComponent("chart.html")
+        try "old".write(to: target, atomically: true, encoding: .utf8)
+
+        let chat = AIChatController.makeWindowScoped()
+        chat.requireFileOpApproval = false
+
+        let suggestion = AIFileActionSuggestion(
+            op: .write,
+            path: "chart.html",
+            content: "new-content\n"
+        )
+        let results = await AIActionApplier.executeSequentially(
+            [suggestion],
+            cwd: cwd.path,
+            chat: chat
+        )
+        #expect(results.first?.status == .applied)
+        let written = try String(contentsOf: target, encoding: .utf8)
+        #expect(written == "new-content\n")
+        #expect(chat.pendingFileOpConfirmation == nil)
+    }
+
+    @MainActor
+    @Test func resolveFileOpConfirmationResumesWaiter() async {
+        let chat = AIChatController.makeWindowScoped()
+        let task = Task { @MainActor in
+            await chat.awaitFileOpConfirmation(
+                kind: .overwrite,
+                fileName: "a.html",
+                path: "/tmp/a.html",
+                relatedAssistantMessageID: nil
+            )
+        }
+        // 等 pending 挂上
+        for _ in 0..<20 {
+            if chat.pendingFileOpConfirmation != nil { break }
+            await Task.yield()
+        }
+        #expect(chat.pendingFileOpConfirmation != nil)
+        chat.resolveFileOpConfirmation(true)
+        let allowed = await task.value
+        #expect(allowed == true)
+        #expect(chat.pendingFileOpConfirmation == nil)
+    }
+}

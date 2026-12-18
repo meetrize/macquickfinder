@@ -179,6 +179,8 @@ enum AppPreferences {
         static let lastChatMode = "ai.lastChatMode"
         /// 应用 AI 文件操作建议前是否需要确认（默认 true；未写入时视为 true）。
         static let requireActionApproval = "ai.requireActionApproval"
+        /// 写入覆盖等文件变更是否需要确认（默认 true；未写入时视为 true）。
+        static let requireFileOpApproval = "ai.requireFileOpApproval"
         /// Skills 意图匹配模式：`off` / `suggest` / `auto`。
         static let skillMatchMode = "ai.skillMatchMode"
         /// 对话框是否开启「按意图匹配技能」（默认 false：普通对话）。
