@@ -46,7 +46,6 @@ enum AIConnectionTester {
         }
         let body = String(data: data, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let snippet = body.isEmpty ? "" : " — " + String(body.prefix(160))
-        return .failure(L10n.Settings.AI.testHTTPError(http.statusCode) + snippet)
+        return .failure(AIProviderHTTPErrorPresenter.userMessage(status: http.statusCode, body: body))
     }
 }

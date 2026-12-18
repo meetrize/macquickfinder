@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AppKit
+import FileList
 
 @MainActor
 final class FilePropertiesWindowViewModel: ObservableObject {
@@ -194,7 +195,7 @@ final class FilePropertiesWindowViewModel: ObservableObject {
             }
             lastSavedComment = snapshot
             lastFailedAction = nil
-            Task { await invalidateParents() }
+            notifyListMetadataPatched(comment: snapshot, tags: nil)
         } catch {
             lastFailedAction = .comment(snapshot)
         }
@@ -217,7 +218,7 @@ final class FilePropertiesWindowViewModel: ObservableObject {
 
                 lastFailedAction = nil
                 applySuccessState(message: L10n.Properties.Status.saved)
-                await invalidateParents()
+                notifyListMetadataPatched(comment: nil, tags: tagsToSave)
             } catch {
                 lastFailedAction = .tags
                 applyErrorState()
@@ -265,7 +266,7 @@ final class FilePropertiesWindowViewModel: ObservableObject {
                     ? L10n.Properties.Status.commentCleared
                     : L10n.Properties.Status.saved
             )
-            await invalidateParents()
+            notifyListMetadataPatched(comment: snapshot, tags: nil)
         } catch {
             lastFailedAction = .comment(snapshot)
             applyErrorState()
@@ -298,10 +299,23 @@ final class FilePropertiesWindowViewModel: ObservableObject {
         saveMessage = L10n.Properties.Status.saveFailed
     }
 
-    private func invalidateParents() async {
-        let dirs = Set(items.map { $0.url.deletingLastPathComponent().path })
-        let paths = Array(dirs)
-        if paths.isEmpty { return }
-        await DirectoryMetadataScheduler.invalidate(paths: paths)
+    private func notifyListMetadataPatched(comment: String?, tags: [String]?) {
+        let urls = items.map(\.url)
+        DirectoryListingItemRefreshCenter.notifyMetadataPatched(
+            urls: urls,
+            comment: comment,
+            tags: tags
+        )
+        // 属性窗为 key 时浏览列表 update 会被挂起；直接补丁 AppKit 表格，保证注释/标签列即时可见。
+        let tagsDisplay = tags?.joined(separator: ", ")
+        for url in urls {
+            FileListFocusRegistry.forEachTable { table in
+                _ = table.patchFinderMetadata(
+                    path: url.path,
+                    comment: comment,
+                    tagsDisplay: tagsDisplay
+                )
+            }
+        }
     }
 }

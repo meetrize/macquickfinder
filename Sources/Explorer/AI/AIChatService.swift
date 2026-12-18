@@ -21,8 +21,7 @@ enum AIChatServiceError: Error, LocalizedError, Equatable {
         case .missingAPIKey: return L10n.AI.Chat.errorMissingKey
         case .invalidURL: return L10n.AI.Chat.errorInvalidURL
         case .httpStatus(let code, let body):
-            let snippet = body.isEmpty ? "" : " — " + String(body.prefix(160))
-            return L10n.AI.Chat.errorHTTP(code) + snippet
+            return AIProviderHTTPErrorPresenter.userMessage(status: code, body: body)
         case .emptyResponse: return L10n.AI.Chat.errorEmptyResponse
         case .cancelled: return L10n.AI.Chat.errorCancelled
         case .decoding(let detail): return L10n.AI.Chat.errorDecoding(detail)

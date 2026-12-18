@@ -3050,13 +3050,200 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HTTP %lld"
+            "value": "The AI request failed (error %lld). Please try again later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "HTTP %lld"
+            "value": "AI 请求失败（错误码 %lld），请稍后再试。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_auth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key is invalid or expired. Check it in Settings → AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key 无效或已过期，请到「设置 → AI」检查。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_model_disabled %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model “%@” is disabled by the provider. Choose another model in the chat panel."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型「%@」已被供应商停用，请在对话面板换成其他可用模型。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_model_disabled_generic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This model is disabled by the provider. Choose another model in the chat panel."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前模型已被供应商停用，请在对话面板换成其他可用模型。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_model_not_found %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model “%@” was not found. Confirm the model ID or refresh the model list in Settings → AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到模型「%@」，请确认模型 ID，或到「设置 → AI」重新拉取模型列表。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_model_not_found_generic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected model was not found. Confirm the model ID or refresh the model list in Settings → AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到所选模型，请确认模型 ID，或到「设置 → AI」重新拉取模型列表。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_model_retired %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model “%@” has been retired. Choose another model."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型「%@」已下线，请换用其他模型。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_provider %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI provider returned an error: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务返回错误：%@"
+          }
+        }
+      }
+    },
+    "ai.chat.error_quota": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your provider quota is insufficient or exhausted. Check the account balance."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户额度不足或已用尽，请检查供应商账户余额。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_rate_limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many requests. Please wait a moment and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求过于频繁，请稍后再试。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_rate_limit_free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This free model is rate-limited. Wait a bit, or switch to another model."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费模型调用次数过多，请稍后再试，或换用其他模型。"
+          }
+        }
+      }
+    },
+    "ai.chat.error_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI service is temporarily unavailable. Please try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务暂时不可用，请稍后再试。"
           }
         }
       }

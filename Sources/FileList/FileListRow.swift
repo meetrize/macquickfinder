@@ -145,6 +145,39 @@ public struct FileListRow: Equatable, Sendable, Identifiable {
             expandErrorMessage: expandErrorMessage
         )
     }
+
+    /// 属性窗补丁注释/标签时使用，其它字段保持不变。
+    public func withFinderMetadata(comment: String? = nil, tagsDisplay: String? = nil) -> FileListRow {
+        let nextComment = comment ?? self.comment
+        let nextTags = tagsDisplay ?? self.tagsDisplay
+        guard nextComment != self.comment || nextTags != self.tagsDisplay else { return self }
+        return FileListRow(
+            id: id,
+            name: name,
+            fileType: fileType,
+            sizeDisplay: sizeDisplay,
+            childCountDisplay: childCountDisplay,
+            dateDisplay: dateDisplay,
+            creationDateDisplay: creationDateDisplay,
+            addedDateDisplay: addedDateDisplay,
+            comment: nextComment,
+            tagsDisplay: nextTags,
+            size: size,
+            modificationDate: modificationDate,
+            creationDate: creationDate,
+            addedToDirectoryDate: addedToDirectoryDate,
+            isDirectory: isDirectory,
+            isHidden: isHidden,
+            isParentDirectoryEntry: isParentDirectoryEntry,
+            iconPath: iconPath,
+            depth: depth,
+            parentID: parentID,
+            isExpandable: isExpandable,
+            isExpanded: isExpanded,
+            isExpanding: isExpanding,
+            expandErrorMessage: expandErrorMessage
+        )
+    }
     
     func withChildCountDisplay(_ info: DirectoryItemCountDisplayInfo) -> FileListRow {
         guard isDirectory, !isParentDirectoryEntry else { return self }

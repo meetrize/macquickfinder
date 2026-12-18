@@ -215,49 +215,165 @@ extension ContentView {
         // 上面已 bump：Reveal 场景需要立刻可见选中。
     }
 
+    func handleListingItemDidChange(_ notification: Notification) {
+        guard let filePath = notification.userInfo?[DirectoryListingItemRefreshCenter.pathUserInfoKey] as? String else {
+            return
+        }
+        let info = notification.userInfo
+        let hasComment = notificationFlag(info, key: DirectoryListingItemRefreshCenter.hasCommentUserInfoKey)
+            || info?[DirectoryListingItemRefreshCenter.commentUserInfoKey] != nil
+        let hasTags = notificationFlag(info, key: DirectoryListingItemRefreshCenter.hasTagsUserInfoKey)
+            || info?[DirectoryListingItemRefreshCenter.tagsUserInfoKey] != nil
+        if hasComment || hasTags {
+            let comment = hasComment ? (info?[DirectoryListingItemRefreshCenter.commentUserInfoKey] as? String ?? "") : nil
+            let tags = hasTags ? (info?[DirectoryListingItemRefreshCenter.tagsUserInfoKey] as? [String] ?? []) : nil
+            patchListingMetadata(at: filePath, comment: comment, tags: tags)
+            return
+        }
+        refreshListingItem(at: filePath)
+    }
+
+    private func notificationFlag(_ info: [AnyHashable: Any]?, key: String) -> Bool {
+        if let flag = info?[key] as? Bool { return flag }
+        if let number = info?[key] as? NSNumber { return number.boolValue }
+        return false
+    }
+
+    /// 属性窗写完注释/标签后的内存补丁：主栏 + 副栏 + AppKit 表即时刷新。
+    func patchListingMetadata(at filePath: String, comment: String?, tags: [String]?) {
+        let matchKeys = listingPathMatchKeys(for: filePath)
+
+        func patch(_ list: [FileItem]) -> (items: [FileItem], changed: Bool) {
+            var changed = false
+            let next = list.map { item -> FileItem in
+                let keys = listingPathMatchKeys(for: item.id)
+                guard !keys.isDisjoint(with: matchKeys) else { return item }
+                changed = true
+                var updated = item
+                if let comment { updated = updated.withFinderComment(comment) }
+                if let tags { updated = updated.withTags(tags) }
+                return updated
+            }
+            return (next, changed)
+        }
+
+        let primary = patch(items)
+        if primary.changed {
+            items = primary.items
+        }
+
+        if isDualPaneActive {
+            let secondary = patch(secondaryPane.items)
+            if secondary.changed {
+                secondaryPane.items = secondary.items
+            }
+        }
+
+        let tagsDisplay = tags?.joined(separator: ", ")
+        // 属性窗为 key 时 SwiftUI→AppKit 更新会被挂起；直接补丁所有存活表格。
+        FileListFocusRegistry.forEachTable { table in
+            table.patchFinderMetadata(
+                path: filePath,
+                comment: comment,
+                tagsDisplay: tagsDisplay
+            )
+        }
+    }
+
+    private func listingPathMatchKeys(for path: String) -> Set<String> {
+        let standardized = ExternalSelectionPathMatcher.standardizedPath(path)
+        let canonical = DirectoryListingPathNormalization.canonicalPath(path)
+            .precomposedStringWithCanonicalMapping
+        return Set([path, standardized, canonical].filter { !$0.isEmpty })
+    }
+
     func refreshListingItem(at filePath: String) {
         let standardizedPath = ExternalSelectionPathMatcher.standardizedPath(filePath)
         let parentDirectory = ExternalSelectionPathMatcher.standardizedPath(
             (standardizedPath as NSString).deletingLastPathComponent
         )
-        guard ExternalSelectionPathMatcher.standardizedPath(path) == parentDirectory else { return }
+        let matchesPrimary = ExternalSelectionPathMatcher.standardizedPath(path) == parentDirectory
+        let matchesSecondary = isDualPaneActive
+            && ExternalSelectionPathMatcher.standardizedPath(secondaryPane.path) == parentDirectory
+        guard matchesPrimary || matchesSecondary else { return }
 
-        let listingOptions = DirectoryListingOptions.forPath(path)
-        guard let refreshed = try? DirectoryListingIncrementalUpdate.loadFileItems(
+        let listingOptions = DirectoryListingOptions.forPath(
+            matchesPrimary ? path : secondaryPane.path
+        )
+        guard let refreshedBase = try? DirectoryListingIncrementalUpdate.loadFileItems(
             at: [URL(fileURLWithPath: standardizedPath)],
             showHiddenFiles: showHiddenFiles,
             options: listingOptions
         ).first else {
             // 文件已删除/移走：从列表剔除，避免元数据刷新路径留下幽灵行。
-            let removed = Set(
-                items
-                    .map(\.id)
-                    .filter {
-                        DirectoryListingPathNormalization.canonicalPath($0) ==
-                            DirectoryListingPathNormalization.canonicalPath(standardizedPath)
-                    }
-            )
-            guard !removed.isEmpty else { return }
-            items = DirectoryListingIncrementalUpdate.merge(
-                adding: [],
-                removing: removed,
-                into: items,
-                sort: FileListPreferencesStore.shared.sort
-            )
-            sessionStore.subtractFromSelection(removed)
+            if matchesPrimary {
+                let removed = Set(
+                    items
+                        .map(\.id)
+                        .filter {
+                            DirectoryListingPathNormalization.canonicalPath($0) ==
+                                DirectoryListingPathNormalization.canonicalPath(standardizedPath)
+                        }
+                )
+                guard !removed.isEmpty else { return }
+                items = DirectoryListingIncrementalUpdate.merge(
+                    adding: [],
+                    removing: removed,
+                    into: items,
+                    sort: FileListPreferencesStore.shared.sort
+                )
+                sessionStore.subtractFromSelection(removed)
+            }
+            if matchesSecondary {
+                let removed = Set(
+                    secondaryPane.items
+                        .map(\.id)
+                        .filter {
+                            DirectoryListingPathNormalization.canonicalPath($0) ==
+                                DirectoryListingPathNormalization.canonicalPath(standardizedPath)
+                        }
+                )
+                guard !removed.isEmpty else { return }
+                secondaryPane.items = DirectoryListingIncrementalUpdate.merge(
+                    adding: [],
+                    removing: removed,
+                    into: secondaryPane.items,
+                    sort: secondaryFileListPreferences.preferences.sort
+                )
+                secondaryPane.selectionStore.subtractFromSelection(removed)
+            }
             return
         }
 
-        guard items.contains(where: {
-            DirectoryListingPathNormalization.canonicalPath($0.id) ==
-                DirectoryListingPathNormalization.canonicalPath(refreshed.id)
-        }) else { return }
-        items = DirectoryListingIncrementalUpdate.merge(
-            adding: [refreshed],
-            removing: [],
-            into: items,
-            sort: FileListPreferencesStore.shared.sort
-        )
+        // 单行刷新时补读 Finder 注释，避免注释列长期停留在列举时的空值。
+        let comment = FileItem.finderComment(for: refreshedBase.url)
+        let refreshed = refreshedBase.withFinderComment(comment)
+
+        if matchesPrimary,
+           items.contains(where: {
+               DirectoryListingPathNormalization.canonicalPath($0.id) ==
+                   DirectoryListingPathNormalization.canonicalPath(refreshed.id)
+           }) {
+            items = DirectoryListingIncrementalUpdate.merge(
+                adding: [refreshed],
+                removing: [],
+                into: items,
+                sort: FileListPreferencesStore.shared.sort
+            )
+        }
+
+        if matchesSecondary,
+           secondaryPane.items.contains(where: {
+               DirectoryListingPathNormalization.canonicalPath($0.id) ==
+                   DirectoryListingPathNormalization.canonicalPath(refreshed.id)
+           }) {
+            secondaryPane.items = DirectoryListingIncrementalUpdate.merge(
+                adding: [refreshed],
+                removing: [],
+                into: secondaryPane.items,
+                sort: secondaryFileListPreferences.preferences.sort
+            )
+        }
     }
 
     func restoreSelectionAfterListingLoad(
@@ -904,8 +1020,8 @@ struct ContentView: View {
                 onGitWorkingTreeChanged: { cwd in
                     gitStatusStore.scheduleRefresh(cwd: cwd)
                 },
-                onListingItemChanged: { changedPath in
-                    refreshListingItem(at: changedPath)
+                onListingItemChanged: { notification in
+                    handleListingItemDidChange(notification)
                 },
                 onArchiveCompleted: { paths, navigateIntoResult in
                     handleArchiveOperationCompleted(paths: paths, navigateIntoResult: navigateIntoResult)
@@ -2420,6 +2536,8 @@ struct ContentView: View {
                 loadedItems: items,
                 for: currentPath
             )
+            // 对账未改身份时仍可能刚在属性窗写过注释：补读一次，避免关窗后列空白。
+            scheduleFinderCommentEnrichment(for: items, generation: currentGeneration)
             if pendingListingReloadAfterLoad {
                 pendingListingReloadAfterLoad = false
                 DispatchQueue.main.async {
@@ -2429,29 +2547,31 @@ struct ContentView: View {
             return true
         }
 
-        items = loadedItems
+        // 列举热路径不读 Finder 注释；合并旧行注释，避免对账/重载瞬间清空注释列。
+        let mergedItems = Self.mergePreservingFinderComments(incoming: loadedItems, existing: items)
+        items = mergedItems
         // 须在 apply 清空 pending 之前采样：成功选中后 pending 变 nil，若再按「nil 则 restore」
         // 会把刚设好的外部/升目录选中覆盖成空（preserved 来自旧目录）。
         let hadPendingExternalSelection = pendingExternalSelectionPath != nil
         let hadPendingInlineRename = pendingInlineRenamePath != nil
         applyPendingExternalSelectionIfNeeded(
-            loadedItems: loadedItems,
+            loadedItems: mergedItems,
             for: currentPath
         )
         applyPendingInlineRenameIfNeeded(
-            loadedItems: loadedItems,
+            loadedItems: mergedItems,
             for: currentPath
         )
         if !hadPendingExternalSelection, !hadPendingInlineRename {
             restoreSelectionAfterListingLoad(
                 preservedSelection,
-                loadedItems: loadedItems,
+                loadedItems: mergedItems,
                 shouldPreserve: shouldPreserveSelection
             )
         }
         // 选中落定后再 bump，确保 TableHost 同帧拿到 selection 并滚入可视区。
         fileListFocusToken &+= 1
-        scheduleFinderCommentEnrichment(for: loadedItems, generation: currentGeneration)
+        scheduleFinderCommentEnrichment(for: mergedItems, generation: currentGeneration)
         refreshSecondaryPaneIfSamePath(as: currentPath)
         if pendingListingReloadAfterLoad {
             pendingListingReloadAfterLoad = false
@@ -2486,7 +2606,49 @@ struct ContentView: View {
                 guard generation == loadGeneration else { return }
                 guard fileListPreferences.configuration.visible.contains(.comment) else { return }
                 items = FinderCommentEnricher.enrich(items, with: comments)
+                for (path, comment) in comments {
+                    FileListFocusRegistry.forEachTable { table in
+                        _ = table.patchFinderMetadata(
+                            path: path,
+                            comment: comment,
+                            tagsDisplay: nil
+                        )
+                    }
+                }
             }
+        }
+    }
+
+    /// 列举默认不带注释；重载时保留内存里已有注释，直到异步 enrich 用磁盘值校正。
+    private static func mergePreservingFinderComments(
+        incoming: [FileItem],
+        existing: [FileItem]
+    ) -> [FileItem] {
+        guard !existing.isEmpty else { return incoming }
+        var existingComments: [String: String] = [:]
+        existingComments.reserveCapacity(existing.count)
+        for item in existing {
+            guard !item.finderComment.isEmpty else { continue }
+            for key in [
+                item.id,
+                ExternalSelectionPathMatcher.standardizedPath(item.id),
+                DirectoryListingPathNormalization.canonicalPath(item.id)
+            ] where !key.isEmpty {
+                existingComments[key] = item.finderComment
+            }
+        }
+        guard !existingComments.isEmpty else { return incoming }
+        return incoming.map { item in
+            guard item.finderComment.isEmpty else { return item }
+            let keys = [
+                item.id,
+                ExternalSelectionPathMatcher.standardizedPath(item.id),
+                DirectoryListingPathNormalization.canonicalPath(item.id)
+            ]
+            guard let comment = keys.lazy.compactMap({ existingComments[$0] }).first else {
+                return item
+            }
+            return item.withFinderComment(comment)
         }
     }
     

@@ -28,8 +28,7 @@ enum AIModelCatalogError: Error, Equatable, LocalizedError {
         case .noHTTPResponse:
             return L10n.Settings.AI.testNoHTTPResponse
         case .httpError(let status, let bodySnippet):
-            let base = L10n.Settings.AI.testHTTPError(status)
-            return bodySnippet.isEmpty ? base : base + " — " + bodySnippet
+            return AIProviderHTTPErrorPresenter.userMessage(status: status, body: bodySnippet)
         case .decodeFailed:
             return L10n.Settings.AI.fetchModelsDecodeFailed
         case .network(let message):

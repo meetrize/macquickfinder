@@ -17,6 +17,7 @@ public class FileListContentController: NSObject {
     var lastSearchText = ""
     var lastQuickSearchText = ""
     var lastListingSignatureHash = 0
+    var lastListingContentHash = 0
     var lastAppliedSort: FileListSortState?
     /// 用于区分「换目录」与「同目录列举刷新」（改名/增删）：仅换目录时滚到顶部。
     var lastDirectoryPath: String?
@@ -106,6 +107,7 @@ public class FileListContentController: NSObject {
         sort: FileListSortState
     ) -> Bool {
         FileListListingSignature.hash(for: rows) == lastListingSignatureHash
+            && FileListListingSignature.contentHash(for: rows) == lastListingContentHash
             && interaction.searchText == lastSearchText
             && interaction.quickSearchText == lastQuickSearchText
             && lastAppliedSort == sort
@@ -187,11 +189,15 @@ public class FileListContentController: NSObject {
         lastQuickSearchText = interaction.quickSearchText
 
         let listingHash = FileListListingSignature.hash(for: rows)
+        let contentHash = FileListListingSignature.contentHash(for: rows)
         let listingChanged = listingHash != lastListingSignatureHash
         if listingChanged {
             lastListingSignatureHash = listingHash
             lastDirectorySizeRevision = 0
             lastDirectoryItemCountRevision = 0
+        }
+        if contentHash != lastListingContentHash {
+            lastListingContentHash = contentHash
         }
 
         let previousSourceRows = sourceRows

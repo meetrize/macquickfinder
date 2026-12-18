@@ -163,7 +163,7 @@ struct ExplorerActiveTabNotificationLane: View {
     let path: String
     let showGit: Bool
     let onGitWorkingTreeChanged: (String) -> Void
-    let onListingItemChanged: (String) -> Void
+    let onListingItemChanged: (Notification) -> Void
     let onArchiveCompleted: (_ paths: [String], _ navigateIntoResult: Bool) -> Void
 
     var body: some View {
@@ -179,11 +179,8 @@ struct ExplorerActiveTabNotificationLane: View {
                 onGitWorkingTreeChanged(path)
             }
             .onReceive(NotificationCenter.default.publisher(for: .directoryListingItemDidChange)) { notification in
-                guard isActiveExplorerTab else { return }
-                guard let changedPath = notification.userInfo?[DirectoryListingItemRefreshCenter.pathUserInfoKey] as? String else {
-                    return
-                }
-                onListingItemChanged(changedPath)
+                // 属性窗成为 key 时浏览窗不再是 key/main，仍须接收注释/标签补丁；单行刷新也足够轻量。
+                onListingItemChanged(notification)
             }
             .onReceive(NotificationCenter.default.publisher(for: .archiveOperationCompleted)) { notification in
                 guard isActiveExplorerTab else { return }

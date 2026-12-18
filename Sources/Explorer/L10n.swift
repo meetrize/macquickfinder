@@ -980,6 +980,62 @@ enum L10n {
                     detail
                 )
             }
+
+            static var errorModelDisabledGeneric: String {
+                ModuleLocalization.localized("ai.chat.error_model_disabled_generic", bundle: .module)
+            }
+
+            static func errorModelDisabled(_ model: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.error_model_disabled %@", bundle: .module),
+                    model
+                )
+            }
+
+            static var errorRateLimitFree: String {
+                ModuleLocalization.localized("ai.chat.error_rate_limit_free", bundle: .module)
+            }
+
+            static var errorRateLimit: String {
+                ModuleLocalization.localized("ai.chat.error_rate_limit", bundle: .module)
+            }
+
+            static var errorAuth: String {
+                ModuleLocalization.localized("ai.chat.error_auth", bundle: .module)
+            }
+
+            static var errorQuota: String {
+                ModuleLocalization.localized("ai.chat.error_quota", bundle: .module)
+            }
+
+            static var errorModelNotFoundGeneric: String {
+                ModuleLocalization.localized("ai.chat.error_model_not_found_generic", bundle: .module)
+            }
+
+            static func errorModelNotFound(_ model: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.error_model_not_found %@", bundle: .module),
+                    model
+                )
+            }
+
+            static func errorModelRetired(_ model: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.error_model_retired %@", bundle: .module),
+                    model
+                )
+            }
+
+            static var errorServer: String {
+                ModuleLocalization.localized("ai.chat.error_server", bundle: .module)
+            }
+
+            static func errorProvider(_ detail: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable("ai.chat.error_provider %@", bundle: .module),
+                    detail
+                )
+            }
         }
 
         enum ModelPicker {

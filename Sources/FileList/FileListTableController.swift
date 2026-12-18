@@ -170,6 +170,7 @@ public final class FileListTableController: FileListContentController {
         (tableView as? FileListTableView)?.servicesRequestor = interaction.servicesRequestor
 
         // 后台标签仍会收到 SwiftUI updateNSView；延后重活，避免多标签时主线程被 N 份列表拖垮。
+        // 但注释/标签等「身份不变、内容变了」的补丁必须立刻上屏（属性窗为 key 时浏览窗不是 selected）。
         guard isInSelectedTabWindow else {
             suspendedInactiveListing = (
                 rows: rows,
@@ -177,6 +178,7 @@ public final class FileListTableController: FileListContentController {
                 useIconPreview: useIconPreview,
                 rowHoverHighlight: rowHoverHighlight
             )
+            applyContentOnlyMetadataIfNeeded(rows: rows)
             return
         }
         suspendedInactiveListing = nil
@@ -287,6 +289,11 @@ public final class FileListTableController: FileListContentController {
             }
         } else if sizeOnlyChanged {
             reloadSizeColumnPreservingScroll()
+        } else if !plan.displayUnchanged {
+            // 同目录下注释/标签等字段变更：身份未变，但仍需刷新单元格。
+            FileListTableAnimations.performWithoutAnimation {
+                reloadDataPreservingScrollOffset()
+            }
         }
         updateSortIndicators(for: sort)
 
@@ -317,9 +324,14 @@ public final class FileListTableController: FileListContentController {
             scheduleVisibleDirectoryPathsNotify(debounce: 0.05)
             return
         }
+        // 关属性窗回到浏览窗时：用当前表里已补丁的注释/标签合并进挂起 listing，避免旧空值冲掉。
+        let mergedRows = mergeSuspendedRowsPreservingFinderMetadata(
+            suspended.rows,
+            preserving: displayRows
+        )
         suspendedInactiveListing = nil
         update(
-            rows: suspended.rows,
+            rows: mergedRows,
             interaction: suspended.interaction,
             selectionGet: selectionGet,
             selectionSet: selectionSet,
@@ -327,6 +339,155 @@ public final class FileListTableController: FileListContentController {
             useIconPreview: suspended.useIconPreview,
             rowHoverHighlight: suspended.rowHoverHighlight
         )
+    }
+
+    private func mergeSuspendedRowsPreservingFinderMetadata(
+        _ suspendedRows: [FileListRow],
+        preserving currentRows: [FileListRow]
+    ) -> [FileListRow] {
+        guard !currentRows.isEmpty else { return suspendedRows }
+        var currentByID: [String: FileListRow] = [:]
+        currentByID.reserveCapacity(currentRows.count)
+        for row in currentRows {
+            currentByID[DirectoryListingPathNormalization.canonicalPath(row.id)] = row
+        }
+        return suspendedRows.map { row in
+            let key = DirectoryListingPathNormalization.canonicalPath(row.id)
+            guard let current = currentByID[key] else { return row }
+            return mergeFinderMetadata(old: current, fresh: row)
+        }
+    }
+
+    /// 属性窗写完注释/标签后直接补丁可见行，不依赖 key 窗 / SwiftUI update 路径。
+    @discardableResult
+    public func patchFinderMetadata(
+        path: String,
+        comment: String?,
+        tagsDisplay: String?
+    ) -> Bool {
+        let targets = pathMatchKeys(for: path)
+        guard !targets.isEmpty else { return false }
+
+        var changedIndexes = IndexSet()
+        var anyChanged = false
+
+        sourceRows = sourceRows.map { row in
+            guard pathMatchKeys(for: row.id).contains(where: targets.contains) else { return row }
+            let next = row.withFinderMetadata(comment: comment, tagsDisplay: tagsDisplay)
+            if next != row { anyChanged = true }
+            return next
+        }
+
+        displayRows = displayRows.enumerated().map { index, row in
+            guard pathMatchKeys(for: row.id).contains(where: targets.contains) else { return row }
+            let next = row.withFinderMetadata(comment: comment, tagsDisplay: tagsDisplay)
+            if next != row {
+                anyChanged = true
+                changedIndexes.insert(index)
+            }
+            return next
+        }
+
+        if let suspended = suspendedInactiveListing {
+            let patched = suspended.rows.map { row -> FileListRow in
+                guard pathMatchKeys(for: row.id).contains(where: targets.contains) else { return row }
+                return row.withFinderMetadata(comment: comment, tagsDisplay: tagsDisplay)
+            }
+            suspendedInactiveListing = (
+                rows: patched,
+                interaction: suspended.interaction,
+                useIconPreview: suspended.useIconPreview,
+                rowHoverHighlight: suspended.rowHoverHighlight
+            )
+        }
+
+        guard anyChanged else { return false }
+        lastListingContentHash = FileListListingSignature.contentHash(for: sourceRows)
+        reloadCommentAndTagsColumns(rows: changedIndexes)
+        return true
+    }
+
+    private func applyContentOnlyMetadataIfNeeded(rows: [FileListRow]) {
+        let identitySame = FileListListingSignature.hash(for: rows) == lastListingSignatureHash
+        let contentChanged = FileListListingSignature.contentHash(for: rows) != lastListingContentHash
+        guard identitySame, contentChanged, !sourceRows.isEmpty, rows.count == sourceRows.count else { return }
+
+        var byID: [String: FileListRow] = [:]
+        byID.reserveCapacity(rows.count)
+        for row in rows {
+            byID[DirectoryListingPathNormalization.canonicalPath(row.id)] = row
+        }
+
+        var changedIndexes = IndexSet()
+        sourceRows = sourceRows.map { old in
+            let key = DirectoryListingPathNormalization.canonicalPath(old.id)
+            guard let fresh = byID[key] else { return old }
+            return mergeFinderMetadata(old: old, fresh: fresh)
+        }
+        displayRows = displayRows.enumerated().map { index, old in
+            let key = DirectoryListingPathNormalization.canonicalPath(old.id)
+            guard let fresh = byID[key] else { return old }
+            let next = mergeFinderMetadata(old: old, fresh: fresh)
+            if next != old { changedIndexes.insert(index) }
+            return next
+        }
+        lastListingContentHash = FileListListingSignature.contentHash(for: sourceRows)
+        reloadCommentAndTagsColumns(rows: changedIndexes)
+    }
+
+    /// 空注释/标签不得覆盖内存里已有的非空值（属性窗补丁后、SwiftUI 又推来旧行时）。
+    private func mergeFinderMetadata(old: FileListRow, fresh: FileListRow) -> FileListRow {
+        let comment: String? = {
+            if !fresh.comment.isEmpty { return fresh.comment }
+            if !old.comment.isEmpty { return old.comment }
+            return fresh.comment
+        }()
+        let tagsDisplay: String? = {
+            if !fresh.tagsDisplay.isEmpty { return fresh.tagsDisplay }
+            if !old.tagsDisplay.isEmpty { return old.tagsDisplay }
+            return fresh.tagsDisplay
+        }()
+        return old.withFinderMetadata(comment: comment, tagsDisplay: tagsDisplay)
+    }
+
+    private func reloadCommentAndTagsColumns(rows: IndexSet) {
+        guard let tableView, !rows.isEmpty else {
+            if !displayRows.isEmpty {
+                FileListTableAnimations.performWithoutAnimation {
+                    reloadDataPreservingScrollOffset()
+                }
+            }
+            return
+        }
+        guard let scrollView else {
+            tableView.reloadData(forRowIndexes: rows, columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns))
+            return
+        }
+        let clipView = scrollView.contentView
+        let savedOrigin = clipView.bounds.origin
+        var columnIndexes = IndexSet()
+        for (index, column) in tableView.tableColumns.enumerated() {
+            guard let id = FileListColumnID(rawValue: column.identifier.rawValue) else { continue }
+            if id == .comment || id == .tags {
+                columnIndexes.insert(index)
+            }
+        }
+        FileListTableAnimations.performWithoutAnimation {
+            if columnIndexes.isEmpty {
+                tableView.reloadData(forRowIndexes: rows, columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns))
+            } else {
+                tableView.reloadData(forRowIndexes: rows, columnIndexes: columnIndexes)
+            }
+            clipView.bounds.origin = savedOrigin
+            scrollView.reflectScrolledClipView(clipView)
+        }
+    }
+
+    private func pathMatchKeys(for path: String) -> Set<String> {
+        let standardized = DirectoryListingPathNormalization.nfcStandardized(path)
+        let canonical = DirectoryListingPathNormalization.canonicalPath(path)
+            .precomposedStringWithCanonicalMapping
+        return Set([path, standardized, canonical].filter { !$0.isEmpty })
     }
 
     func clearDeferredListingUpdateWhileRenaming() {

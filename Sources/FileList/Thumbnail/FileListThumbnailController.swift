@@ -224,12 +224,15 @@ public final class FileListThumbnailController: FileListContentController {
                 pendingScrollToTop = true
             }
             scheduleCollectionReload()
+        } else if !plan.displayUnchanged {
+            // 注释/标签等字段变更：身份未变，仍刷新缩略图格文案。
+            pendingDisplayRows = plan.sortedDisplayRows
+            pendingCollectionReloadFull = false
+            scheduleCollectionReload()
+        } else if plan.quickSearchChanged {
+            scheduleQuickSearchRefresh()
         } else {
-            if plan.quickSearchChanged {
-                scheduleQuickSearchRefresh()
-            } else if plan.displayUnchanged {
-                scheduleVisibleDirectoryPathsNotify(debounce: 0.08)
-            }
+            scheduleVisibleDirectoryPathsNotify(debounce: 0.08)
         }
     }
     
