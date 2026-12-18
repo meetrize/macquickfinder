@@ -5594,6 +5594,23 @@
         }
       }
     },
+    "preview.text_edit.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览"
+          }
+        }
+      }
+    },
     "preview.text_edit.not_writable": {
       "extractionState": "manual",
       "localizations": {

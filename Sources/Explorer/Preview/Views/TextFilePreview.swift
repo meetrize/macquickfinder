@@ -49,13 +49,15 @@ struct TextFilePreview: NSViewRepresentable {
         textView.allowsEditing = isEditing
         textView.isEditable = isEditing
         textView.isSelectable = true
-        textView.drawsBackground = false
         textView.isRichText = !isEditing
         textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         textView.textContainer?.lineFragmentPadding = 0
         Self.applyTextContainerInset(to: textView, showLineNumbers: showLineNumbers, edgeInset: textContentInset)
-        textView.textStorage?.setAttributedString(TextSyntaxHighlighter.makePlainText(text: text, fontSize: fontSize))
+        textView.textStorage?.setAttributedString(
+            Self.makeDisplayAttributedString(text: text, fontSize: fontSize, isEditing: isEditing)
+        )
         PreviewTextWrapLayout.applyParagraphWrapStyle(to: textView, wrapLines: wrapLines)
+        Self.applyEditingChrome(to: textView, scrollView: scrollView, isEditing: isEditing)
 
         scrollView.documentView = textView
         context.coordinator.textView = textView
@@ -74,6 +76,7 @@ struct TextFilePreview: NSViewRepresentable {
             textView: textView,
             text: text,
             show: showLineNumbers,
+            isEditing: isEditing,
             coordinator: context.coordinator
         )
         PreviewTextWrapLayout.configure(textView: textView, scrollView: scrollView, wrapLines: wrapLines)
@@ -102,10 +105,6 @@ struct TextFilePreview: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        scrollView.drawsBackground = false
-        scrollView.backgroundColor = .clear
-        scrollView.contentView.drawsBackground = false
-
         guard let textView = context.coordinator.textView else { return }
         context.coordinator.onLiveContentChange = onLiveContentChange
 
@@ -117,10 +116,13 @@ struct TextFilePreview: NSViewRepresentable {
                 fileExtension: fileExtension,
                 fontSize: fontSize,
                 wrapLines: wrapLines,
-                textView: textView
+                textView: textView,
+                scrollView: scrollView
             )
             context.coordinator.lastDisplayMode = displayMode
             context.coordinator.installTextChangeTracking(for: textView, isEditing: isEditing)
+        } else {
+            Self.applyEditingChrome(to: textView, scrollView: scrollView, isEditing: isEditing)
         }
 
         if let previewTextView = textView as? PreviewCodeTextView {
@@ -186,6 +188,7 @@ struct TextFilePreview: NSViewRepresentable {
                 textView: textView,
                 text: text,
                 show: showLineNumbers,
+                isEditing: isEditing,
                 coordinator: context.coordinator
             )
             if wrapLines {
@@ -206,14 +209,14 @@ struct TextFilePreview: NSViewRepresentable {
                 textView.scrollToBeginningOfDocument(nil)
             case .scrollBottom:
                 textView.scrollToEndOfDocument(nil)
-            case .beginEdit, .save, .revert:
+            case .beginEdit, .endEdit, .save, .revert:
                 break
             }
             DispatchQueue.main.async {
                 switch action {
                 case .copyAll, .scrollTop, .scrollBottom:
                     self.action = nil
-                case .beginEdit, .save, .revert:
+                case .beginEdit, .endEdit, .save, .revert:
                     break
                 }
             }
@@ -396,7 +399,8 @@ struct TextFilePreview: NSViewRepresentable {
             fileExtension: String,
             fontSize: CGFloat,
             wrapLines: Bool,
-            textView: NSTextView
+            textView: NSTextView,
+            scrollView: NSScrollView
         ) {
             renderWorkItem?.cancel()
             lastHighlightedSearchRanges = []
@@ -407,14 +411,18 @@ struct TextFilePreview: NSViewRepresentable {
             switch newMode {
             case .editing:
                 lastHighlightKey = nil
-                if textView.string.isEmpty {
-                    textView.string = text
-                }
+                let plain = textView.string.isEmpty ? text : textView.string
+                textView.textStorage?.setAttributedString(
+                    TextFilePreview.makeDisplayAttributedString(text: plain, fontSize: fontSize, isEditing: true)
+                )
+                PreviewTextWrapLayout.applyParagraphWrapStyle(to: textView, wrapLines: wrapLines)
                 textView.isRichText = false
                 textView.isEditable = true
                 if let previewTextView = textView as? PreviewCodeTextView {
                     previewTextView.allowsEditing = true
                 }
+                TextFilePreview.applyEditingChrome(to: textView, scrollView: scrollView, isEditing: true)
+                lineNumberRuler?.needsDisplay = true
                 onLiveContentChange?(textView.string)
                 activateEditingFocus(on: textView)
             case .viewing:
@@ -423,6 +431,7 @@ struct TextFilePreview: NSViewRepresentable {
                 if let previewTextView = textView as? PreviewCodeTextView {
                     previewTextView.allowsEditing = false
                 }
+                TextFilePreview.applyEditingChrome(to: textView, scrollView: scrollView, isEditing: false)
                 textView.textStorage?.setAttributedString(
                     TextSyntaxHighlighter.makePlainText(text: text, fontSize: fontSize)
                 )
@@ -649,6 +658,62 @@ struct TextFilePreview: NSViewRepresentable {
     }
 
     private static let lineNumberGutterGap: CGFloat = 4
+    private static let editingBackgroundColor = NSColor.white
+    private static let editingTextColor = NSColor.black
+
+    private static func makeDisplayAttributedString(
+        text: String,
+        fontSize: CGFloat,
+        isEditing: Bool
+    ) -> NSAttributedString {
+        let plain = TextSyntaxHighlighter.makePlainText(text: text, fontSize: fontSize)
+        guard isEditing else { return plain }
+        let mutable = NSMutableAttributedString(attributedString: plain)
+        let fullRange = NSRange(location: 0, length: mutable.length)
+        mutable.addAttribute(.foregroundColor, value: editingTextColor, range: fullRange)
+        mutable.addAttribute(
+            .font,
+            value: NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular),
+            range: fullRange
+        )
+        return mutable
+    }
+
+    private static func applyEditingChrome(
+        to textView: NSTextView,
+        scrollView: NSScrollView,
+        isEditing: Bool
+    ) {
+        let font = textView.font
+            ?? NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        if isEditing {
+            scrollView.drawsBackground = true
+            scrollView.backgroundColor = editingBackgroundColor
+            scrollView.contentView.drawsBackground = true
+            scrollView.contentView.backgroundColor = editingBackgroundColor
+            textView.drawsBackground = true
+            textView.backgroundColor = editingBackgroundColor
+            textView.textColor = editingTextColor
+            textView.insertionPointColor = editingTextColor
+            textView.typingAttributes = [
+                .font: font,
+                .foregroundColor: editingTextColor,
+            ]
+        } else {
+            scrollView.drawsBackground = false
+            scrollView.backgroundColor = .clear
+            scrollView.contentView.drawsBackground = false
+            scrollView.contentView.backgroundColor = .clear
+            textView.drawsBackground = false
+            textView.backgroundColor = .clear
+            textView.textColor = .labelColor
+            textView.insertionPointColor = .labelColor
+            textView.typingAttributes = [
+                .font: font,
+                .foregroundColor: NSColor.labelColor,
+            ]
+        }
+    }
 
     private static func applyTextContainerInset(to textView: NSTextView, showLineNumbers: Bool, edgeInset: CGFloat) {
         textView.textContainerInset = NSSize(
@@ -662,13 +727,12 @@ struct TextFilePreview: NSViewRepresentable {
         textView: NSTextView,
         text: String,
         show: Bool,
+        isEditing: Bool,
         coordinator: Coordinator
     ) {
         scrollView.hasVerticalRuler = show
         scrollView.rulersVisible = show
-        scrollView.drawsBackground = false
-        scrollView.backgroundColor = .clear
-        scrollView.contentView.drawsBackground = false
+        applyEditingChrome(to: textView, scrollView: scrollView, isEditing: isEditing)
         if show {
             let ruler = coordinator.lineNumberRuler ?? CodePreviewLineNumberRulerView(
                 scrollView: scrollView,

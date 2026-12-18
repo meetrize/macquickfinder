@@ -966,6 +966,7 @@
 "preview.text_edit.dont_save" = "Don't Save";
 "preview.text_edit.edit" = "Edit";
 "preview.text_edit.not_writable" = "File is not writable";
+"preview.text_edit.preview" = "Preview";
 "preview.text_edit.save" = "Save";
 "preview.text_edit.save_confirm_message %@" = "This will overwrite \"%@\".";
 "preview.text_edit.save_confirm_title" = "Save Changes";

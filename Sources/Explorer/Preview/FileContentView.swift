@@ -314,7 +314,7 @@ struct FileContentView: View {
                         fileExtension: fileExtension,
                         wrapLines: session.text.wrapEnabled,
                         fontSize: PreviewTypeClassifier.isMarkdownFile(fileExtension) ? session.text.markdownSourceFontSize : NSFont.systemFontSize,
-                        showLineNumbers: showsCodeLineNumbers,
+                        showLineNumbers: showsCodeLineNumbers || session.text.isEditing,
                         textContentInset: effectiveTextContentInsets,
                         displayMode: $session.text.displayMode,
                         onLiveContentChange: { session.updateTextEditDirtyState(with: $0) },
@@ -443,6 +443,9 @@ struct FileContentView: View {
             switch action {
             case .beginEdit:
                 session.enterTextEditMode()
+                DispatchQueue.main.async { session.text.previewAction = nil }
+            case .endEdit:
+                Task { _ = await session.exitTextEditToPreview() }
                 DispatchQueue.main.async { session.text.previewAction = nil }
             case .save:
                 Task { await session.saveEditedText() }

@@ -171,7 +171,7 @@ final class PreviewSessionTextEditTests: XCTestCase {
         XCTAssertFalse(session.text.hasUnsavedChanges)
     }
 
-    func testSaveEditedTextUpdatesPreviewInPlaceWithoutReload() async throws {
+    func testSaveEditedTextStaysInEditingMode() async throws {
         let url = try makeWritableFile(named: "sample.txt", content: "hello")
         defer { try? FileManager.default.removeItem(at: url) }
 
@@ -188,9 +188,25 @@ final class PreviewSessionTextEditTests: XCTestCase {
         XCTAssertEqual(session.content.loadPhase, .loaded)
         XCTAssertEqual(session.contentLoadedItemID, url.path)
         XCTAssertEqual(session.content.textContent, "hello world")
-        XCTAssertEqual(session.text.displayMode, .viewing)
+        XCTAssertEqual(session.text.displayMode, .editing)
         XCTAssertFalse(session.text.hasUnsavedChanges)
         let diskContent = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(diskContent, "hello world")
+    }
+
+    func testExitTextEditToPreviewWithoutChanges() async throws {
+        let url = try makeWritableFile(named: "sample.txt", content: "hello")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let session = PreviewSession(hostWindowID: UUID(), file: makeFileItem(url: url))
+        session.content.textContent = "hello"
+        session.content.loadPhase = .loaded
+        session.enterTextEditMode()
+
+        let exited = await session.exitTextEditToPreview()
+
+        XCTAssertTrue(exited)
+        XCTAssertEqual(session.text.displayMode, .viewing)
+        XCTAssertFalse(session.text.hasUnsavedChanges)
     }
 }

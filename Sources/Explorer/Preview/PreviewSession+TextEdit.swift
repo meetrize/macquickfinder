@@ -137,12 +137,23 @@ extension PreviewSession {
         return true
     }
 
-    func saveEditedText() async -> Bool {
+    func exitTextEditToPreview() async -> Bool {
         guard text.isEditing else { return true }
-        guard text.hasUnsavedChanges else {
-            text.displayMode = .viewing
+        if text.hasUnsavedChanges {
+            guard await confirmDiscardTextEditsIfNeeded() else { return false }
+            // 选择「保存」后仍留在 editing；「不保存」已回到 viewing。
+            if text.isEditing {
+                text.displayMode = .viewing
+            }
             return true
         }
+        text.displayMode = .viewing
+        return true
+    }
+
+    func saveEditedText() async -> Bool {
+        guard text.isEditing else { return true }
+        guard text.hasUnsavedChanges else { return true }
 
         let item = browseTarget
         let textToSave = text.liveEditContent
@@ -212,7 +223,8 @@ extension PreviewSession {
         text.originalContent = savedContent
         text.liveEditContent = savedContent
         text.hasUnsavedChanges = false
-        text.displayMode = .viewing
+        // 保存后继续留在编辑模式；回到预览仅由「预览」按钮触发。
+        text.displayMode = .editing
         browseContentPrefetcher.cancel()
         DirectoryListingItemRefreshCenter.notifyItemDidChange(at: fileURL)
         GitWorkingTreeRefreshCenter.notifyWorkingTreeMayHaveChanged(at: fileURL.path)

@@ -156,6 +156,14 @@ extension PreviewSession {
         if text.isEditing {
             items.append(
                 previewToolbarIconItem(
+                    id: "text-preview",
+                    title: L10n.Preview.TextEdit.preview,
+                    systemImage: "eye",
+                    action: { [self] in text.previewAction = .endEdit }
+                )
+            )
+            items.append(
+                previewToolbarIconItem(
                     id: "text-save",
                     title: L10n.Preview.TextEdit.save,
                     systemImage: "tray.and.arrow.down",

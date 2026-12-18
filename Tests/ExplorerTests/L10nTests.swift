@@ -301,6 +301,7 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Search.filterInclude, "search.filter.include")
         XCTAssertNotEqual(L10n.Help.entryName("content_search"), "help.entry.content_search.name")
         XCTAssertNotEqual(L10n.Preview.TextEdit.edit, "preview.text_edit.edit")
+        XCTAssertNotEqual(L10n.Preview.TextEdit.preview, "preview.text_edit.preview")
         XCTAssertNotEqual(L10n.Preview.TextEdit.save, "preview.text_edit.save")
         XCTAssertNotEqual(L10n.Preview.TextEdit.tooLarge, "preview.text_edit.too_large")
         XCTAssertNotEqual(L10n.Preview.Archive.loadingMore, "preview.archive.loading_more")

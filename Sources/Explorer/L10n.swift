@@ -2189,6 +2189,7 @@ enum L10n {
 
         enum TextEdit {
             static var edit: String { ModuleLocalization.localized("preview.text_edit.edit", bundle: .module) }
+            static var preview: String { ModuleLocalization.localized("preview.text_edit.preview", bundle: .module) }
             static var save: String { ModuleLocalization.localized("preview.text_edit.save", bundle: .module) }
             static var revert: String { ModuleLocalization.localized("preview.text_edit.discard", bundle: .module) }
             static var saveConfirmTitle: String {

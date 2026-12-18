@@ -966,6 +966,7 @@
 "preview.text_edit.dont_save" = "不保存";
 "preview.text_edit.edit" = "编辑";
 "preview.text_edit.not_writable" = "文件不可写";
+"preview.text_edit.preview" = "预览";
 "preview.text_edit.save" = "保存";
 "preview.text_edit.save_confirm_message %@" = "将覆盖原文件「%@」。";
 "preview.text_edit.save_confirm_title" = "保存修改";

@@ -14,6 +14,7 @@ enum TextPreviewAction: Equatable {
     case scrollTop
     case scrollBottom
     case beginEdit
+    case endEdit
     case save
     case revert
 }
