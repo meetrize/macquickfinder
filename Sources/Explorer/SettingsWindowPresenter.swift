@@ -14,6 +14,8 @@ final class SettingsWindowPresenter: NSObject {
 
     private var window: NSWindow?
     private(set) var pendingPrefillExtension: String?
+    /// 冷启动设置窗时，通知可能早于 `SettingsView` 订阅发出；用 pending tab 在 `onAppear` 落位。
+    private(set) var pendingSelectedTab: SettingsTab?
 
     private override init() {
         super.init()
@@ -28,10 +30,22 @@ final class SettingsWindowPresenter: NSObject {
         return pendingPrefillExtension
     }
 
+    func stageSelectedTab(_ tab: SettingsTab?) {
+        pendingSelectedTab = tab
+    }
+
+    func consumePendingSelectedTab() -> SettingsTab? {
+        defer { pendingSelectedTab = nil }
+        return pendingSelectedTab
+    }
+
     func show() {
         if let window {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+            // 窗已在：切 tab 靠 Notification；丢掉冷启动 pending，避免下次误用
+            _ = consumePendingSelectedTab()
+            _ = consumePendingPrefillExtension()
             return
         }
 
@@ -102,6 +116,7 @@ extension SettingsWindowPresenter: NSWindowDelegate {
 
 @MainActor
 func openPreviewSettings(prefillExtension: String? = nil) {
+    SettingsWindowPresenter.shared.stageSelectedTab(.preview)
     SettingsWindowPresenter.shared.stagePrefillExtension(prefillExtension)
 
     if let prefillExtension, !prefillExtension.isEmpty {
@@ -124,12 +139,14 @@ extension Notification.Name {
 
 @MainActor
 func openGeneralSettings() {
+    SettingsWindowPresenter.shared.stageSelectedTab(.general)
     NotificationCenter.default.post(name: .openGeneralSettingsRequested, object: nil)
     SettingsWindowPresenter.shared.openSettingsWindow()
 }
 
 @MainActor
 func openAISettings() {
+    SettingsWindowPresenter.shared.stageSelectedTab(.ai)
     NotificationCenter.default.post(name: .openAISettingsRequested, object: nil)
     SettingsWindowPresenter.shared.openSettingsWindow()
 }

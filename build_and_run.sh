@@ -151,24 +151,31 @@ fi
 # Make the binary executable
 chmod +x "$MACOS_DIR/Explorer"
 
-# Ad-hoc 签名（含 Apple Events entitlement，废纸篓需自动化权限）
+# 稳定本地签名（避免 ad-hoc 每次换 cdhash 导致完全磁盘访问失效）
 ENTITLEMENTS="Explorer/Explorer.entitlements"
 HELPER_BINARY="$APP_DIR/Library/Helpers/MeoFindDocumentOpener.app/Contents/MacOS/DocumentOpener"
+# shellcheck source=Scripts/ensure_dev_codesign_identity.sh
+source "$(cd "$(dirname "$0")" && pwd)/Scripts/ensure_dev_codesign_identity.sh"
+ensure_meofind_codesign_identity
+CODESIGN_IDENTITY="${MEOFIND_CODESIGN_IDENTITY:--}"
+
 sign_meofind_app() {
+    local identity="${CODESIGN_IDENTITY}"
     local entitlements_arg=()
     if [ -f "$ENTITLEMENTS" ]; then
         entitlements_arg=(--entitlements "$ENTITLEMENTS")
     fi
     for bundle in "$MACOS_DIR"/Explorer_*.bundle; do
         [ -d "$bundle" ] || continue
-        codesign --force --sign - "$bundle"
+        codesign --force --sign "$identity" "$bundle"
     done
-    codesign --force --sign - "${entitlements_arg[@]}" "$MACOS_DIR/Explorer" \
-        && codesign --force --sign - "$HELPER_BINARY" \
-        && codesign --force --sign - "$APP_DIR/Library/Helpers/MeoFindDocumentOpener.app" \
-        && codesign --force --sign - "./$APP_NAME"
+    codesign --force --sign "$identity" "${entitlements_arg[@]}" "$MACOS_DIR/Explorer" \
+        && codesign --force --sign "$identity" "$HELPER_BINARY" \
+        && codesign --force --sign "$identity" "$APP_DIR/Library/Helpers/MeoFindDocumentOpener.app" \
+        && codesign --force --sign "$identity" "./$APP_NAME"
 }
 
+echo "==> 代码签名身份: ${CODESIGN_IDENTITY}"
 if sign_meofind_app; then
     :
 else

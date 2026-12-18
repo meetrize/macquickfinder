@@ -1,11 +1,16 @@
 #!/bin/bash
-# 将 build_and_run.sh 产出的 MeoFind.app 安装到 /Applications，并尝试授予「完全磁盘访问权限」。
+# 将 build_and_run.sh 产出的 MeoFind.app 安装到 /Applications，并用稳定身份重签。
 #
 # 用法：
 #   ./Scripts/install_to_applications.sh
 #   ./build_install.sh
 #
-# 可选：在项目根目录创建 .install.local.env（见 .install.local.env.example）以非交互 sudo。
+# 可选：在项目根目录创建 .install.local.env（见 .install.local.env.example）以非交互 sudo / 解锁钥匙串。
+#
+# 关于「完全磁盘访问」：
+#   新版 macOS 的系统 TCC.db 受 SIP 保护，sudo 也无法写入。真正有效的做法是用固定
+#   「MeoFind Dev」证书签名，授权一次后跨重装保留。本脚本仍会尽力写 TCC（SIP 关闭时），
+#   并在首次创建证书时打开系统设置引导勾选。
 
 set -euo pipefail
 
@@ -25,6 +30,9 @@ if [[ -f "$REPO_ROOT/.install.local.env" ]]; then
     source "$REPO_ROOT/.install.local.env"
 fi
 
+# shellcheck source=Scripts/ensure_dev_codesign_identity.sh
+source "$REPO_ROOT/Scripts/ensure_dev_codesign_identity.sh"
+
 run_sudo() {
     if [[ -n "${SUDO_PASSWORD:-}" ]]; then
         # 用 here-string 提供密码，避免 `echo | sudo -S` 在凭据已缓存时
@@ -40,6 +48,9 @@ if [[ ! -d "$SRC_APP" ]]; then
     exit 1
 fi
 
+ensure_meofind_codesign_identity
+CODESIGN_IDENTITY="${MEOFIND_CODESIGN_IDENTITY:--}"
+
 echo "==> 退出正在运行的 MeoFind"
 osascript -e 'tell application "MeoFind" to quit' >/dev/null 2>&1 || true
 pkill -x Explorer >/dev/null 2>&1 || true
@@ -52,7 +63,7 @@ fi
 run_sudo ditto "$SRC_APP" "$DEST_APP"
 run_sudo chown -R "$(whoami):admin" "$DEST_APP"
 
-echo "==> 对安装副本重新 ad-hoc 签名"
+echo "==> 对安装副本签名 (身份: ${CODESIGN_IDENTITY})"
 # app 根目录的 SPM bundle 副本会导致 deep sign 报 unsealed contents；Resources 内已有副本。
 run_sudo rm -rf \
     "$DEST_APP/Explorer_Explorer.bundle" \
@@ -61,19 +72,22 @@ run_sudo rm -rf \
 sign_app() {
     local target="$1"
     local entitlements="${2:-}"
+    # 安装副本属主已是当前用户；优先不用 sudo 调 codesign，以便使用 login keychain 私钥。
     if [[ -n "$entitlements" && -f "$entitlements" ]]; then
-        run_sudo codesign --force --sign - --entitlements "$entitlements" "$target"
+        codesign --force --sign "${CODESIGN_IDENTITY}" --entitlements "$entitlements" "$target"
     else
-        run_sudo codesign --force --sign - "$target"
+        codesign --force --sign "${CODESIGN_IDENTITY}" "$target"
     fi
 }
 
 if sign_app "$DEST_APP/Contents/MacOS/Explorer" "$ENTITLEMENTS" \
     && sign_app "$DEST_APP/Contents/Library/Helpers/MeoFindDocumentOpener.app/Contents/MacOS/DocumentOpener" \
+    && sign_app "$DEST_APP/Contents/Library/Helpers/MeoFindDocumentOpener.app" \
     && sign_app "$DEST_APP"; then
     echo "    签名完成"
+    codesign -dv --verbose=2 "$DEST_APP" 2>&1 | grep -E '^(Authority|Identifier|Signature)=' || true
 else
-    echo "警告: codesign 部分失败，完全磁盘访问可能需手动重新授权"
+    echo "警告: codesign 部分失败，完全磁盘访问可能需手动重新授权" >&2
 fi
 
 open_full_disk_access_settings() {
@@ -114,27 +128,29 @@ VALUES
         return 0
     fi
     # 只读 / SIP 保护是新版 macOS 常态，不把 sqlite 噪音打满终端。
-    if [[ "$err" == *"readonly database"* ]] || [[ "$err" == *"authorization denied"* ]]; then
+    if [[ "$err" == *"readonly database"* ]] \
+        || [[ "$err" == *"authorization denied"* ]] \
+        || [[ "$err" == *"unable to open database"* ]]; then
         return 1
     fi
     echo "    sqlite3: $err" >&2
     return 1
 }
 
-echo "==> 尝试授予「完全磁盘访问权限」"
+echo "==> 尝试写入 TCC「完全磁盘访问」（SIP 开启时通常会失败，属预期）"
 FDA_OK=false
 if grant_full_disk_access "$BUNDLE_ID" 0; then
     echo "    已写入 Bundle ID: $BUNDLE_ID"
     FDA_OK=true
 else
-    echo "    Bundle ID 写入失败（可能受 SIP 保护）"
+    echo "    Bundle ID 写入跳过（SIP / 只读）"
 fi
 
 if grant_full_disk_access "$DEST_APP" 1; then
     echo "    已写入应用路径: $DEST_APP"
     FDA_OK=true
 else
-    echo "    应用路径写入失败（可能受 SIP 保护）"
+    echo "    应用路径写入跳过（SIP / 只读）"
 fi
 
 if $FDA_OK; then
@@ -142,18 +158,28 @@ if $FDA_OK; then
     run_sudo killall tccd 2>/dev/null || true
     sleep 0.5
     echo "    完全磁盘访问权限已写入 TCC 数据库"
+elif [[ "${CODESIGN_IDENTITY}" != "-" ]]; then
+    echo "==> 使用稳定签名 [${CODESIGN_IDENTITY}]：重装后无需反复重授完全磁盘访问"
+    if [[ "${MEOFIND_CODESIGN_JUST_CREATED:-0}" == "1" ]]; then
+        echo "    首次创建证书：请现在勾选一次 MeoFind（之后安装可跳过）"
+        open_full_disk_access_settings
+    else
+        echo "    若桌面/文稿仍打不开，到「系统设置 → 隐私与安全性 → 完全磁盘访问」确认已勾选 MeoFind"
+    fi
 else
-    echo "==> 无法自动写入 TCC 数据库（新版 macOS 默认保护系统 TCC.db）"
+    echo "==> 当前为 ad-hoc 签名，每次重装后需重新勾选完全磁盘访问"
     open_full_disk_access_settings
 fi
 
 echo ""
 echo "==> 安装完成: $DEST_APP"
 echo ""
-if ! $FDA_OK; then
-    echo "请在上方的系统设置中，为 MeoFind 开启「完全磁盘访问」。"
-    echo "（若需脚本自动写入，需在恢复模式下关闭 SIP 后再运行本脚本。）"
-else
+if $FDA_OK; then
     echo "请重启 MeoFind 以使完全磁盘访问权限生效："
     echo "  open -a /Applications/MeoFind.app"
+elif [[ "${CODESIGN_IDENTITY}" != "-" && "${MEOFIND_CODESIGN_JUST_CREATED:-0}" != "1" ]]; then
+    echo "可直接打开："
+    echo "  open -a /Applications/MeoFind.app"
+else
+    echo "请在系统设置中为 MeoFind 开启「完全磁盘访问」后打开应用。"
 fi

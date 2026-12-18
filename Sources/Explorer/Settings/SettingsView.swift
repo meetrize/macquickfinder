@@ -45,6 +45,9 @@ struct SettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
+            if let tab = SettingsWindowPresenter.shared.consumePendingSelectedTab() {
+                selectedTab = tab
+            }
             if let ext = SettingsWindowPresenter.shared.consumePendingPrefillExtension() {
                 selectedTab = .preview
                 previewPrefillExtension = ext

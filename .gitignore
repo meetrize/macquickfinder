@@ -8,6 +8,8 @@ MeoFind.app/
 
 # 本地安装脚本 sudo 密码（Scripts/install_to_applications.sh）
 .install.local.env
+# 本地稳定代码签名证书备份（勿提交；删除会导致完全磁盘访问需重授）
+.install.local/
 
 # IDE / local config
 .cursor/*
