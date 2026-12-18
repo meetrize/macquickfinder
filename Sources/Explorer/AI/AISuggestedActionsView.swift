@@ -17,7 +17,14 @@ struct AISuggestedActionsView: View {
 
     private var pendingCount: Int { pendingSelected.count }
 
-    /// 「允许自动应用」= 关闭「应用前需要批准」。
+    /// 选中待执行项中是否含疑似脱管的 shell。
+    private var pendingDetachRisk: Bool {
+        pendingSelected.contains { item in
+            item.op == .shell && AIShellDetachRisk.detects(item.shellCommand)
+        }
+    }
+
+    /// 「允许自动应用」= 关闭「应用前需要批准」（与设置页同步）。
     private var allowAutoApplyBinding: Binding<Bool> {
         Binding(
             get: { !chat.requireActionApproval },
@@ -35,10 +42,19 @@ struct AISuggestedActionsView: View {
                     Toggle("", isOn: $item.selected)
                         .labelsHidden()
                         .disabled(item.status != .pending || awaitingConfirmation || isApplying)
-                    Text(item.displaySummary)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(statusColor(item.status))
-                        .textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.displaySummary)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(statusColor(item.status))
+                            .textSelection(.enabled)
+                        if item.op == .shell,
+                           item.status == .pending,
+                           AIShellDetachRisk.detects(item.shellCommand) {
+                            Text(L10n.AI.Processes.detachWarning)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.orange)
+                        }
+                    }
                     Spacer(minLength: 0)
                 }
             }
@@ -112,9 +128,13 @@ struct AISuggestedActionsView: View {
                     .foregroundStyle(.orange)
                     .font(.system(size: 14))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.AI.Actions.confirmTitle)
+                    Text(pendingDetachRisk
+                          ? L10n.AI.Processes.detachConfirmTitle
+                          : L10n.AI.Actions.confirmTitle)
                         .font(.system(size: 12, weight: .semibold))
-                    Text(L10n.AI.Actions.confirmMessage(pendingCount))
+                    Text(pendingDetachRisk
+                          ? L10n.AI.Processes.detachConfirmMessage
+                          : L10n.AI.Actions.confirmMessage(pendingCount))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

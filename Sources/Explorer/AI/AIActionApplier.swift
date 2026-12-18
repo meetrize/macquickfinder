@@ -515,17 +515,7 @@ enum AIActionApplier {
         let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw ApplyError.invalidPaths }
 
-        if AIShellDetachRisk.detects(trimmed) {
-            let alert = NSAlert()
-            alert.messageText = L10n.AI.Processes.detachConfirmTitle
-            alert.informativeText = L10n.AI.Processes.detachConfirmMessage
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: L10n.AI.Processes.detachConfirmProceed)
-            alert.addButton(withTitle: L10n.Action.cancel)
-            guard alert.runModal() == .alertFirstButtonReturn else {
-                throw ApplyError.cancelled
-            }
-        }
+        // 脱管风险确认改在 AI 面板内联（AISuggestedActionsView），此处不再弹系统对话框。
 
         let jobID = startShell(command: trimmed, cwd: cwd, context: context)
         let (status, job) = await JobStore.shared.waitUntilFinished(
