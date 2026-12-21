@@ -69,11 +69,15 @@ struct AITaskAcceptanceEvidence: Sendable {
 
 /// check 注册表：确定性评估； inconclusive 交给 Judge。
 enum AITaskAcceptanceChecks {
-    /// 粗粒度信号：页文像有业务数据（图表/行情等）。
+    /// 粗粒度信号：页文像有业务数据（图表/行情/人口竞速等）。
     static let dataSignalPatterns: [String] = [
         "收盘", "开盘", "成交", "K线", "kline", "candlestick",
         "close", "open", "volume", "high", "low",
         "GB", "MB", "剩余", "Avail", "Filesystem",
+        // 人口 / 省级可视化（避免裸 chart/canvas 等过宽词误伤）
+        "人口", "常住", "万人", "省份", "省级", "自治区", "直辖市",
+        "排行", "排名", "竞速", "bar race", "barrace", "population",
+        "广东", "山东", "河南", "江苏", "四川", "河北", "湖南", "安徽",
     ]
 
     static func evaluate(
@@ -112,22 +116,33 @@ enum AITaskAcceptanceChecks {
 
         case .pageTextNotMatch:
             guard let open = evidence.lastOpen else { return .inconclusive(detail: nil) }
-            if open.outcome == .needsAttention || open.outcome == .failed {
+            if open.outcome == .failed {
+                return .failed(detail: open.attentionReason ?? open.openStatus)
+            }
+            // 明确业务/加载错误才硬失败；空页或抓取失败交给 Judge/Vision，避免 canvas 页死循环。
+            if open.outcome == .needsAttention {
+                let reason = (open.attentionReason ?? "").lowercased()
+                if reason.contains("page_text: unavailable") || reason.isEmpty {
+                    return .inconclusive(detail: open.attentionReason ?? "page_text: unavailable")
+                }
                 return .failed(detail: open.attentionReason ?? open.pageText)
             }
             let page = evidence.pageText
             if page.isEmpty || page.contains("page_text: unavailable") {
-                return .failed(detail: "page_text: unavailable")
+                return .inconclusive(detail: "page_text: unavailable")
             }
-            if evidence.parsed.needsAIIntervention {
-                return .failed(detail: evidence.parsed.attentionReasons.first)
+            if evidence.parsed.needsAIIntervention,
+               let reason = evidence.parsed.attentionReasons.first,
+               !reason.lowercased().contains("page_text: unavailable") {
+                return .failed(detail: reason)
             }
             return .passed(detail: nil)
 
         case .pageTextHasSignal:
             let page = evidence.pageText
             if page.isEmpty || page.contains("page_text: unavailable") {
-                return .failed(detail: "page_text: unavailable")
+                // 空页不等于失败：可视化可能全在 canvas 上，交 Judge / 软通过。
+                return .inconclusive(detail: "page_text: unavailable")
             }
             if pageLooksLikeData(page) {
                 return .passed(detail: String(page.prefix(80)))
@@ -201,7 +216,32 @@ enum AITaskAcceptanceChecks {
         let digitLines = page.split(separator: "\n").filter { line in
             line.filter(\.isNumber).count >= 2
         }
-        return digitLines.count >= 3
+        if digitLines.count >= 3 { return true }
+        // 单行/密集正文里有较多数字（竞速条、年份轴等）
+        let digitCount = page.filter(\.isNumber).count
+        if digitCount >= 12, page.count >= 40 { return true }
+        return false
+    }
+
+    /// HTML 可视化：open 干净且页文有一定实质内容时，弱信号可软通过，避免无限 repair。
+    static func htmlVizLooksVisuallyAcceptable(
+        evidence: AITaskAcceptanceEvidence,
+        openPassed: Bool,
+        noErrorPassed: Bool
+    ) -> Bool {
+        guard openPassed else { return false }
+        let page = evidence.pageText
+        if page.isEmpty || page.contains("page_text: unavailable") {
+            // 无正文时仅当 open 成功且未标业务错误：仍不足以软通过 has_data，留给 Judge。
+            return false
+        }
+        if pageLooksLikeData(page) { return true }
+        // open + 无错误 UI 已过，且页文有可读内容并含数字（避免纯 placeholder 误通过）
+        let digits = page.filter(\.isNumber).count
+        if noErrorPassed, page.count >= 40, digits >= 4 {
+            return true
+        }
+        return false
     }
 
     /// 已注册 check 列表（设置页 / 文档用）。

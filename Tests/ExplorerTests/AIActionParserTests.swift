@@ -24,6 +24,46 @@ struct AIActionParserTests {
         #expect(actions[2].op == .move)
     }
 
+    @Test func parsesAngleBracketMeofindActionsTags() {
+        // 模型常误输出 XML 标签而非 ``` 围栏 → 聊天里像源码，且不会出「应用建议」。
+        let raw = """
+        <meofind-actions>
+        [{"op":"open","url":"/Users/shisan/Downloads/world-temperature-monthly.html"}]
+        </meofind-actions>
+        """
+        let actions = AIActionParser.parseSuggestions(from: raw)
+        #expect(actions.count == 1)
+        #expect(actions[0].op == .open)
+        #expect(actions[0].path == "/Users/shisan/Downloads/world-temperature-monthly.html")
+
+        let normalized = AIActionDSMLNormalizer.normalize(raw)
+        #expect(normalized.contains("```meofind-actions"))
+        #expect(!normalized.lowercased().contains("<meofind-actions>"))
+        #expect(!normalized.lowercased().contains("</meofind-actions>"))
+
+        let segments = AIStreamingContentPresenter.segments(from: raw)
+        #expect(segments.contains { segment in
+            if case .meofindActions(_, true) = segment { return true }
+            return false
+        })
+    }
+
+    @Test func normalizesIncompleteAngleBracketActionsWhileStreaming() {
+        let partial = """
+        先打开文件：
+        <meofind-actions>
+        [{"op":"open","url":"/tmp/a.html"}]
+        """
+        let normalized = AIActionDSMLNormalizer.normalize(partial)
+        #expect(normalized.contains("```meofind-actions"))
+        #expect(!normalized.contains("<meofind-actions>"))
+        let segments = AIStreamingContentPresenter.segments(from: partial)
+        #expect(segments.contains { segment in
+            if case .meofindActions(_, false) = segment { return true }
+            return false
+        })
+    }
+
     @Test func parsesDeepSeekDSMLMeofindActionsLeak() {
         // 网关把 DSML tool_calls 泄漏进 content（全角 ｜，DeepSeek V4 方言）。
         let fw = "｜DSML｜"

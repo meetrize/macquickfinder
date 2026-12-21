@@ -1,11 +1,12 @@
 import Foundation
 
-/// 流式回复展示分段：正文 Markdown + 友好的 meofind-actions 预览（避免裸转义 JSON）。
+/// 流式回复展示分段：正文 Markdown + 友好的 meofind-actions / meofind-tools 预览（避免裸转义 JSON）。
 enum AIStreamingContentPresenter {
     enum Segment: Equatable {
         case markdown(String)
         /// `body` 为围栏内 JSON 文本（可能未闭合）；`isComplete` 表示已遇到闭合 ```。
         case meofindActions(body: String, isComplete: Bool)
+        case meofindTools(body: String, isComplete: Bool)
         case codeFence(language: String, body: String, isComplete: Bool)
     }
 
@@ -19,8 +20,16 @@ enum AIStreamingContentPresenter {
         var isParsedComplete: Bool
     }
 
+    struct ToolDraft: Equatable, Identifiable {
+        var id: String { "\(tool.rawValue)-\(detail)-\(isParsedComplete)" }
+        var tool: AIToolName
+        /// 给人看的一行摘要（查询词 / 主机名等）。
+        var detail: String
+        var isParsedComplete: Bool
+    }
+
     static func segments(from content: String) -> [Segment] {
-        // DSML 泄漏先归一成 meofind-actions 围栏，避免聊天里刷原始标签。
+        // DSML / 尖括号标签先归一；裸 tool JSON 再收成 tools 段，避免聊天气泡刷 `{"query":…}`。
         let content = AIActionDSMLNormalizer.normalize(content)
         var result: [Segment] = []
         var cursor = content.startIndex
@@ -28,7 +37,7 @@ enum AIStreamingContentPresenter {
         while cursor < content.endIndex {
             guard let fenceStart = content.range(of: "```", range: cursor..<content.endIndex) else {
                 let rest = String(content[cursor...])
-                if !rest.isEmpty { result.append(.markdown(rest)) }
+                appendUnfencedSegments(rest, into: &result)
                 break
             }
 
@@ -48,27 +57,181 @@ enum AIStreamingContentPresenter {
 
             if let close = content.range(of: "```", range: bodyStart..<content.endIndex) {
                 let body = String(content[bodyStart..<close.lowerBound])
-                if language.hasPrefix("meofind-actions") {
-                    result.append(.meofindActions(body: body, isComplete: true))
-                } else {
-                    result.append(.codeFence(language: language, body: body, isComplete: true))
-                }
+                result.append(classifyFence(language: language, body: body, isComplete: true))
                 cursor = close.upperBound
                 if cursor < content.endIndex, content[cursor] == "\n" {
                     cursor = content.index(after: cursor)
                 }
             } else {
                 let body = String(content[bodyStart...])
-                if language.hasPrefix("meofind-actions") {
-                    result.append(.meofindActions(body: body, isComplete: false))
-                } else {
-                    result.append(.codeFence(language: language, body: body, isComplete: false))
-                }
+                result.append(classifyFence(language: language, body: body, isComplete: false))
                 break
             }
         }
 
         return result
+    }
+
+    private static func classifyFence(language: String, body: String, isComplete: Bool) -> Segment {
+        if language.hasPrefix("meofind-actions") {
+            return .meofindActions(body: body, isComplete: isComplete)
+        }
+        if language.hasPrefix("meofind-tools") {
+            return .meofindTools(body: body, isComplete: isComplete)
+        }
+        // 模型常误用 ```json / 无语言标记输出工具调用。
+        if language.isEmpty || language == "json" || language.hasPrefix("json") {
+            if looksLikeWebToolsPayload(body) {
+                return .meofindTools(body: body, isComplete: isComplete)
+            }
+        }
+        return .codeFence(language: language, body: body, isComplete: isComplete)
+    }
+
+    private static func looksLikeWebToolsPayload(_ body: String) -> Bool {
+        if !MeoFindToolsParser.parseCallsPayload(body).isEmpty {
+            return true
+        }
+        let lower = body.lowercased()
+        return lower.contains("\"tool\"")
+            && (lower.contains("web_search")
+                || lower.contains("web_fetch")
+                || lower.contains("deep_research"))
+    }
+
+    /// 无围栏正文：把裸 tools / actions JSON 收成卡片段，其余当 Markdown。
+    private static func appendUnfencedSegments(_ text: String, into result: inout [Segment]) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        if !MeoFindToolsParser.parseCallsPayload(trimmed).isEmpty {
+            result.append(.meofindTools(body: trimmed, isComplete: true))
+            return
+        }
+        if !AIActionParser.decodeActions(trimmed).isEmpty {
+            result.append(.meofindActions(body: trimmed, isComplete: true))
+            return
+        }
+
+        // 正文里夹杂独立 JSON 对象时，尽量拆出 tools，避免 query 泄漏成可见源码。
+        if let start = trimmed.firstIndex(where: { $0 == "{" || $0 == "[" }),
+           let end = AIActionParser.endIndexOfJSONValue(in: trimmed, from: start) {
+            let json = String(trimmed[start..<end])
+            let preface = String(trimmed[trimmed.startIndex..<start])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let suffix = String(trimmed[end...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !MeoFindToolsParser.parseCallsPayload(json).isEmpty {
+                if !preface.isEmpty { result.append(.markdown(preface)) }
+                result.append(.meofindTools(body: json, isComplete: true))
+                if !suffix.isEmpty { appendUnfencedSegments(suffix, into: &result) }
+                return
+            }
+            if !AIActionParser.decodeActions(json).isEmpty {
+                if !preface.isEmpty { result.append(.markdown(preface)) }
+                result.append(.meofindActions(body: json, isComplete: true))
+                if !suffix.isEmpty { appendUnfencedSegments(suffix, into: &result) }
+                return
+            }
+        }
+
+        result.append(.markdown(text))
+    }
+
+    /// 从 meofind-tools / 工具形 JSON 提取友好草稿。
+    static func toolDrafts(from fenceBody: String) -> [ToolDraft] {
+        let complete = MeoFindToolsParser.parseCallsPayload(fenceBody)
+        if !complete.isEmpty {
+            return complete.map { call in
+                ToolDraft(
+                    tool: call.tool,
+                    detail: humanDetail(for: call.tool, arguments: call.arguments),
+                    isParsedComplete: true
+                )
+            }
+        }
+        return extractPartialToolDrafts(from: fenceBody)
+    }
+
+    private static func extractPartialToolDrafts(from body: String) -> [ToolDraft] {
+        var drafts: [ToolDraft] = []
+        var search = body.startIndex
+        while search < body.endIndex {
+            guard let toolKey = body.range(of: "\"tool\"", range: search..<body.endIndex)
+                    ?? body.range(of: "\"name\"", range: search..<body.endIndex) else {
+                break
+            }
+            let sliceStart = toolKey.lowerBound
+            let nextTool = body.range(of: "\"tool\"", range: toolKey.upperBound..<body.endIndex)?.lowerBound
+                ?? body.range(of: "\"name\"", range: toolKey.upperBound..<body.endIndex)?.lowerBound
+                ?? body.endIndex
+            let slice = String(body[sliceStart..<nextTool])
+            if let draft = partialToolDraft(fromObjectSlice: slice) {
+                drafts.append(draft)
+            }
+            search = nextTool
+        }
+        return drafts
+    }
+
+    private static func partialToolDraft(fromObjectSlice slice: String) -> ToolDraft? {
+        let nameRaw = stringValue(forKey: "tool", in: slice)
+            ?? stringValue(forKey: "name", in: slice)
+            ?? ""
+        guard let tool = AIToolName(rawValue: nameRaw) else { return nil }
+        let query = stringValue(forKey: "query", in: slice, allowIncomplete: true)
+        let url = stringValue(forKey: "url", in: slice, allowIncomplete: true)
+        var args: [String: Any] = [:]
+        if let query, !query.isEmpty { args["query"] = query }
+        if let url, !url.isEmpty { args["url"] = url }
+        let normalized = MeoFindToolsParser.normalizeArguments(tool: tool, args: args)
+        return ToolDraft(
+            tool: tool,
+            detail: humanDetail(for: tool, arguments: normalized),
+            isParsedComplete: false
+        )
+    }
+
+    private static func humanDetail(for tool: AIToolName, arguments: [String: Any]) -> String {
+        switch tool {
+        case .webSearch:
+            if let items = arguments["items"] as? [[String: Any]],
+               let query = items.first?["query"] as? String,
+               !query.isEmpty {
+                return query
+            }
+            if let query = arguments["query"] as? String, !query.isEmpty {
+                return query
+            }
+            return ""
+        case .webFetch:
+            if let items = arguments["items"] as? [[String: Any]],
+               let urlString = items.first?["url"] as? String,
+               !urlString.isEmpty {
+                return friendlyURL(urlString)
+            }
+            if let urlString = arguments["url"] as? String, !urlString.isEmpty {
+                return friendlyURL(urlString)
+            }
+            return ""
+        case .deepResearch:
+            if let q = arguments["query"] as? String, !q.isEmpty { return q }
+            if let q = arguments["question"] as? String, !q.isEmpty { return q }
+            if let q = arguments["prompt"] as? String, !q.isEmpty { return q }
+            return ""
+        }
+    }
+
+    private static func friendlyURL(_ string: String) -> String {
+        guard let url = URL(string: string) else { return string }
+        if let host = url.host, !host.isEmpty {
+            let path = url.path
+            if path.isEmpty || path == "/" {
+                return host
+            }
+            let clipped = path.count > 36 ? String(path.prefix(36)) + "…" : path
+            return host + clipped
+        }
+        return string
     }
 
     /// 从可能不完整的 meofind-actions JSON 中提取可展示草稿。

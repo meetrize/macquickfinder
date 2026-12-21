@@ -38,7 +38,7 @@ final class AIURLPreviewController: ObservableObject {
     /// 确保预览面板可见后加载 URL，等待导航结束或超时。
     func presentAndLoad(
         _ url: URL,
-        timeout: TimeInterval = 15
+        timeout: TimeInterval = 30
     ) async -> LoadResult {
         finishPending(.failed(L10n.AI.Actions.openSuperseded))
         ensurePreviewPanelVisible()
@@ -54,10 +54,22 @@ final class AIURLPreviewController: ObservableObject {
                 guard !Task.isCancelled else { return }
                 guard self.loadGeneration == generation else { return }
                 self.isLoading = false
-                self.lastError = L10n.AI.Actions.openTimedOut
+                self.lastError = Self.timeoutErrorMessage()
                 self.finishPending(.timedOut)
             }
         }
+    }
+
+    /// 超时文案：未开预览代理时提示可能需代理（如 futunn）。
+    private static func timeoutErrorMessage() -> String {
+        let runtime = WebResearchStore.shared.runtime
+        if runtime.shouldProxyAIPreview {
+            return L10n.AI.Actions.openTimedOut
+        }
+        if #available(macOS 14.0, *) {
+            return "\(L10n.AI.Actions.openTimedOut) \(L10n.AI.Actions.openTimedOutProxyHint)"
+        }
+        return "\(L10n.AI.Actions.openTimedOut) \(L10n.AI.Actions.openTimedOutProxyHintLegacy)"
     }
 
     /// 地址栏回车 / 前往：解析并加载；不阻塞等待（用户手动导航）。

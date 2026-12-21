@@ -36,7 +36,8 @@ enum AITaskAcceptanceEvaluator {
         parsed: AILocalActionResultParser.Parsed,
         to plan: inout AITaskAcceptancePlan
     ) {
-        plan.round = min(plan.round + 1, plan.maxRounds)
+        // 不 clamp：用 round > maxRounds 判定耗尽，保证第 maxRounds 轮仍可续跑/验收。
+        plan.round += 1
 
         switch plan.kind {
         case .htmlDataViz:
@@ -81,19 +82,43 @@ enum AITaskAcceptanceEvaluator {
             return
         }
 
+        let openPassed = plan.steps.contains(where: { $0.id == "open" && $0.status == .passed })
+        let noErrorPassed = plan.steps.contains(where: {
+            $0.id == "no_error_ui" && ($0.status == .passed || $0.status == .skipped)
+        })
+
         let hasData = verdict(forStepID: "has_data", evidence: evidence, plan: plan)
-        applyVerdict(hasData, toStepID: "has_data", plan: &plan)
         switch hasData {
         case .passed:
+            applyVerdict(hasData, toStepID: "has_data", plan: &plan)
             plan.setStatus(.passed, forStepID: "done")
-        case .failed, .inconclusive:
-            // inconclusive 先记 failed（弱信号），由 Judge 升级或确认续跑
-            if case .inconclusive(let detail) = hasData {
-                plan.setStatus(.failed, forStepID: "has_data", detail: detail)
-            }
+        case .failed(let detail):
+            plan.setStatus(.failed, forStepID: "has_data", detail: detail)
             plan.setStatus(.pending, forStepID: "done")
+        case .inconclusive(let detail):
+            // 弱信号：优先软通过（页文有实质内容），否则保持 pending 交 Judge——切勿标 failed 触发无限 repair。
+            if AITaskAcceptanceChecks.htmlVizLooksVisuallyAcceptable(
+                evidence: evidence,
+                openPassed: openPassed,
+                noErrorPassed: noErrorPassed
+            ) {
+                plan.setStatus(
+                    .passed,
+                    forStepID: "has_data",
+                    detail: detail ?? "visual_soft_pass"
+                )
+                plan.setStatus(.passed, forStepID: "done")
+            } else if openPassed, case .inconclusive(let noErrorDetail) = noError {
+                // open 成功但页文空/弱：no_error 与 has_data 都 inconclusive → 等 Judge，不 hard-fail。
+                plan.setStatus(.pending, forStepID: "no_error_ui", detail: noErrorDetail)
+                plan.setStatus(.pending, forStepID: "has_data", detail: detail)
+                plan.setStatus(.pending, forStepID: "done")
+            } else {
+                plan.setStatus(.pending, forStepID: "has_data", detail: detail)
+                plan.setStatus(.pending, forStepID: "done")
+            }
         case .skipped:
-            break
+            applyVerdict(hasData, toStepID: "has_data", plan: &plan)
         }
     }
 

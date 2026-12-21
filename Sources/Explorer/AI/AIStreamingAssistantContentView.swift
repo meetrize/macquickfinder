@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 流式助手正文：Markdown 分段渲染；`meofind-actions` 用卡片预览，不展示转义墙。
+/// 流式助手正文：Markdown 分段渲染；`meofind-actions` / `meofind-tools` 用卡片预览，不展示转义墙。
 struct AIStreamingAssistantContentView: View {
     let content: String
 
@@ -13,6 +13,8 @@ struct AIStreamingAssistantContentView: View {
                     AIMarkdownView(markdown: text)
                 case .meofindActions(let body, let isComplete):
                     meofindActionsCard(body: body, isComplete: isComplete)
+                case .meofindTools(let body, let isComplete):
+                    meofindToolsCard(body: body, isComplete: isComplete)
                 case .codeFence(let language, let body, let isComplete):
                     codeFenceCard(language: language, body: body, isComplete: isComplete)
                 }
@@ -93,6 +95,91 @@ struct AIStreamingAssistantContentView: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
         )
+    }
+
+    @ViewBuilder
+    private func meofindToolsCard(body: String, isComplete: Bool) -> some View {
+        let drafts = AIStreamingContentPresenter.toolDrafts(from: body)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                if !isComplete {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: "globe")
+                        .foregroundStyle(Color.accentColor)
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                Text(isComplete
+                     ? L10n.AI.Chat.streamingToolsReady
+                     : L10n.AI.Chat.streamingToolsGenerating)
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+            }
+
+            if drafts.isEmpty {
+                Text(L10n.AI.Chat.streamingToolsWaiting)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(drafts) { draft in
+                    toolDraftRow(draft)
+                }
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.accentColor.opacity(0.08))
+        )
+    }
+
+    @ViewBuilder
+    private func toolDraftRow(_ draft: AIStreamingContentPresenter.ToolDraft) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: toolSymbol(draft.tool))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 14, alignment: .center)
+                .padding(.top, 1)
+            Text(toolSummary(draft))
+                .font(.system(size: 11))
+                .foregroundStyle(.primary)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(6)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.primary.opacity(0.04))
+        )
+    }
+
+    private func toolSymbol(_ tool: AIToolName) -> String {
+        switch tool {
+        case .webSearch: return "magnifyingglass"
+        case .webFetch: return "link"
+        case .deepResearch: return "brain.head.profile"
+        }
+    }
+
+    private func toolSummary(_ draft: AIStreamingContentPresenter.ToolDraft) -> String {
+        let detail = draft.detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch draft.tool {
+        case .webSearch:
+            return detail.isEmpty
+                ? L10n.AI.Chat.streamingToolsSearchFallback
+                : L10n.AI.Chat.streamingToolsSearch(detail)
+        case .webFetch:
+            return detail.isEmpty
+                ? L10n.AI.Chat.streamingToolsFetchFallback
+                : L10n.AI.Chat.streamingToolsFetch(detail)
+        case .deepResearch:
+            return detail.isEmpty
+                ? L10n.AI.Chat.streamingToolsDeepFallback
+                : L10n.AI.Chat.streamingToolsDeep(detail)
+        }
     }
 
     @ViewBuilder

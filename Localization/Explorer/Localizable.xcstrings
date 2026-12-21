@@ -953,6 +953,23 @@
         }
       }
     },
+    "ai.actions.ask_ai_synthesize_accepted_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MeoFind task acceptance PASSED (preview/open evidence is enough). Give a short natural-language wrap-up only. Do NOT emit ```meofind-actions```, do NOT rewrite or re-open the HTML, and do NOT chase earlier prompt bugs or polish requests—the deliverable is already accepted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MeoFind 任务验收已通过（预览/open 证据已足够）。请只用简短自然语言收尾。禁止再输出 ```meofind-actions```，禁止重写或再次 open HTML，禁止回头修提示词里的历史 bug 或继续打磨——交付物已被验收通过。"
+          }
+        }
+      }
+    },
     "ai.actions.bytes %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -2517,6 +2534,57 @@
         }
       }
     },
+    "ai.actions.open_timed_out_proxy_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the site needs a proxy, enable HTTP proxy and “AI preview uses this proxy” in Settings (e.g. 127.0.0.1:7890)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若站点需代理，请在设置中开启 HTTP 代理并勾选「AI 网页预览也使用该代理」（如 127.0.0.1:7890）。"
+          }
+        }
+      }
+    },
+    "ai.actions.open_timed_out_proxy_hint_legacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-app preview proxy needs macOS 14+. Enable system proxy in Clash, or open the link in your browser."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用内预览代理需 macOS 14+。可在 Clash 开启系统代理，或用浏览器打开该链接。"
+          }
+        }
+      }
+    },
+    "ai.actions.open_preview_proxy_badge %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理 %@"
+          }
+        }
+      }
+    },
     "ai.actions.overwrite_confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -3635,6 +3703,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "代码 · %@"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_generating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing web research…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备联网检索…"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web research"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网检索"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for search details…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在接收检索内容…"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_search %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索：%@"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_search_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web search"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页搜索"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_fetch %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open page: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开网页：%@"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_fetch_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open web page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开网页"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_deep %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep research: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度研究：%@"
+          }
+        }
+      }
+    },
+    "ai.chat.streaming_tools_deep_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep research"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度研究"
           }
         }
       }
@@ -28595,6 +28816,23 @@
         }
       }
     },
+    "ai.acceptance.status_exhausted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max verification rounds reached — stopped auto-continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已达验收轮次上限，已停止自动续跑。"
+          }
+        }
+      }
+    },
     "ai.acceptance.detail_weak_data_signal": {
       "extractionState": "manual",
       "localizations": {
@@ -29084,6 +29322,1961 @@
           "stringUnit": {
             "state": "translated",
             "value": "执行动作并在收工前采集可观察证据。"
+          }
+        }
+      }
+    },
+    "settings.ai.section.web_research": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web Research"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网检索"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web research"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网检索"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light mode uses TinySearch (search + scrape). Deep mode can delegate to an agentic research engine. Requires a local runtime (e.g. uvx). Query logs stay on this Mac and are off by default."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻量模式使用 TinySearch（搜索 + 读页）。深度模式可委托 agentic research 引擎。需本机运行时（如 uvx）。查询日志仅存本机，默认关闭。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.gate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议模式"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.gate_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.gate_suggest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.gate_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.default_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default chat mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话默认模式"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.mode_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.mode_light": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻量"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.mode_deep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.light_backend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light backend"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻量后端"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.deep_backend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep backend"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度后端"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.backend_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.backend_tinysearch_mcp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch (MCP / uvx)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch（MCP / uvx）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.backend_tinysearch_http": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch (HTTP)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch（HTTP）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.backend_deep_mcp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agentic-research (MCP)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agentic-research（MCP）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.backend_deep_http": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agentic-research (HTTP)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "agentic-research（HTTP）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.light_base_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light HTTP base URL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻量 HTTP 地址"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.light_executable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light executable (optional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻量可执行文件（可选）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.local_query_log": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log queries on this Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本机记录查询"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.local_query_log_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never uploaded. Off by default."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不会上传。默认关闭。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.refresh_doctor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check runtime"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测运行时"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.reset_runtime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset runtime defaults"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复运行时默认"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行时状态"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_gate_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web research is off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网检索已关闭"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_gate_off_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set suggestion mode to Suggest or Auto to enable tools."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将建议模式设为「建议」或「自动」以启用工具。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_no_backend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No light backend"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未配置轻量后端"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_no_backend_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose TinySearch MCP or HTTP."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择 TinySearch MCP 或 HTTP。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_missing_uvx": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uvx not found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到 uvx"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_missing_uvx_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install uv (https://github.com/astral-sh/uv), then click Check runtime. Default command uses: uvx --from tinysuite-search[server] tinysearch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请安装 uv（https://github.com/astral-sh/uv）后点击「检测运行时」。默认命令：uvx --from tinysuite-search[server] tinysearch"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_timeout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime check timed out"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行时检测超时"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_timeout_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uvx may be downloading packages. Retry after the first install completes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uvx 可能正在下载依赖。首次安装完成后再试。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime looks ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行时可用"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_needs_setup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime needs setup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行时需配置"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_needs_setup_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try: uvx --from \"tinysuite-search[server]\" tinysearch setup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可尝试：uvx --from \"tinysuite-search[server]\" tinysearch setup"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_bad_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid HTTP URL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP 地址无效"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_http_ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP endpoint reachable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP 端点可达"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_http_fail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP endpoint unreachable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP 端点不可达"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.install_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install tip: curl -LsSf https://astral.sh/uv/install.sh | sh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装提示：curl -LsSf https://astral.sh/uv/install.sh | sh"
+          }
+        }
+      }
+    },
+    "ai.web_research.disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web research is disabled."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网检索已关闭。"
+          }
+        }
+      }
+    },
+    "ai.web_research.runtime_not_ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web research runtime is not ready. Open Settings → AI → Web Research."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网检索运行时未就绪。请打开设置 → AI → 联网检索。"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_requires_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deep_research requires Deep mode."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deep_research 需要深度模式。"
+          }
+        }
+      }
+    },
+    "ai.web_research.no_adapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No search adapter is registered."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未注册检索适配器。"
+          }
+        }
+      }
+    },
+    "ai.web_research.invalid_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid URL."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL 无效。"
+          }
+        }
+      }
+    },
+    "ai.web_research.only_http": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only http(s) URLs are allowed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅允许 http(s) URL。"
+          }
+        }
+      }
+    },
+    "ai.web_research.private_host_blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private or local hosts are blocked."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拦截私网或本机地址。"
+          }
+        }
+      }
+    },
+    "ai.web_research.invalid_args": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid tool arguments."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工具参数无效。"
+          }
+        }
+      }
+    },
+    "ai.web_research.searching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching the web…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在搜索…"
+          }
+        }
+      }
+    },
+    "ai.web_research.fetching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading pages…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在阅读页面…"
+          }
+        }
+      }
+    },
+    "ai.web_research.sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源"
+          }
+        }
+      }
+    },
+    "ai.web_research.chip_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网关"
+          }
+        }
+      }
+    },
+    "ai.web_research.chip_light": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web · Light"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网 · 轻量"
+          }
+        }
+      }
+    },
+    "ai.web_research.chip_deep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web · Deep"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网 · 深度"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.deep_base_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep HTTP base URL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度 HTTP 地址"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.deep_executable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep executable (optional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度可执行文件（可选）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.deep_install_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install: pip install agentic-research-engine  (then python3 -m engine.mcp.server)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装：pip install agentic-research-engine（随后 python3 -m engine.mcp.server）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.reset_memory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear research memory"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除研究记忆"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.reset_memory_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Research memory cleared."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "研究记忆已清除。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.cove_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep verification checks consistency with retrieved evidence (CoVe), not absolute ground truth."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度验证检查的是与检索证据的一致性（CoVe），并非世界真值。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.proxy_enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use HTTP proxy for web research"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联网检索使用 HTTP 代理"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.proxy_host": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy host"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理主机"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.proxy_port": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy port"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理端口"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.proxy_preview %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy URL: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理地址：%@"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.proxy_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When enabled, TinySearch search/scrape traffic uses this proxy (e.g. Clash 127.0.0.1:7890). Domestic finance sites are bypassed by default so local quotes stay fast. Optionally route AI URL preview through the same proxy (macOS 14+)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，TinySearch 的搜索/读页走此代理（如 Clash 的 127.0.0.1:7890）。国内行情站默认不走代理，避免拖慢东财等站点。可同时让 AI 网页预览走同一代理（需 macOS 14+）。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.preview_proxy_enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI preview uses this proxy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 网页预览也使用该代理"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.preview_proxy_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routes meofind-actions “open” / preview WKWebView via HTTP CONNECT (Clash mixed port 7890). Requires macOS 14+. Keep Clash running and allow LAN if needed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让应用建议「打开」与预览面板内的网页经 HTTP CONNECT 走代理（Clash 混合端口 7890）。需 macOS 14+；请保持 Clash 运行，必要时开启允许局域网。"
+          }
+        }
+      }
+    },
+    "ai.web_research.cove_disclaimer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified claims are evidence-consistent (CoVe), not guaranteed ground truth."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「已验证」表示与证据一致（CoVe），不保证是世界真值。"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_backend_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep backend is not configured. Open Settings → AI → Web Research."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未配置深度后端。请打开设置 → AI → 联网检索。"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A deep research call is already running."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已有深度研究正在进行。"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_running": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running deep research…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在深度研究…"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_result_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep research"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度研究"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_result_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No answer returned."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未返回结论。"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_verified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified claims"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已验证主张"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_unverified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unverified claims"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未验证主张"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_trace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trace"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轨迹"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue with this answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用该结论继续"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_continue_prefix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please continue from this deep-research answer (cite it; then use meofind-actions for local file changes if needed):"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请基于以下深度研究结论继续（引用它；若需改本机文件再用 meofind-actions）："
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_suggest_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Deep research?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到深度研究？"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_suggest_accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep research & send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深度研究并发送"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_suggest_dismiss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Light & send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持轻量并发送"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_suggest_reason_generic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This looks like a multi-hop or comparison question."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这看起来像多跳或对比类问题。"
+          }
+        }
+      }
+    },
+    "ai.web_research.deep_suggest_reason %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matched signals: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匹配信号：%@"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao Search (paid API)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝搜索（付费 API）"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_secret_id": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao SecretId"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝 SecretId"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_secret_key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao SecretKey"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝 SecretKey"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Yuanbao credentials"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存元宝密钥"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_test": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test Yuanbao"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测试元宝连通"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao credentials missing. Open Settings → AI → Web research."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝密钥未配置。请打开 设置 → AI → 联网检索。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao credentials saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝密钥已保存。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.yuanbao_open_summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao model-friendly summary"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝模型友好摘要"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.open_web_search_enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch fallback"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch 兜底"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.open_web_search_engines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch engines"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch 引擎"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.open_web_search_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requires Node.js (npx on PATH). No API key. Runs via npx open-websearch; first launch may take longer while the package downloads. Suggested engines: bing,baidu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需本机安装 Node.js（PATH 中有 npx），无需 API Key。通过 npx 启动 open-websearch；首次会拉包，可能较慢。建议引擎：bing,baidu。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.cascade_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light search cascades: Yuanbao → open-websearch → TinySearch. Tools stay available if Yuanbao or Node/npx is ready even when TinySearch doctor is red."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻量检索级联：元宝 → open-websearch → TinySearch。即使 TinySearch 检测为红，只要元宝或 Node/npx 就绪仍可出站。"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_cascade_ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cascade ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "级联就绪"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_yuanbao_ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao: credentials present"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝：密钥已配置"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_yuanbao_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao: credentials missing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝：密钥未配置"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_open_web_ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch: npx available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch：npx 可用"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_open_web_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch: npx not found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch：未找到 npx"
+          }
+        }
+      }
+    },
+    "settings.ai.web_research.doctor_tiny_skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch: skipped (backend none)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch：已跳过（后端为 none）"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search path"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检索路径"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_hit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命中"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_fast_path": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct URL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直连 URL"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_yuanbao": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuanbao Search"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元宝搜索"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_open_web_search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open-websearch"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_tiny_search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TinySearch"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_app_recovery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App recovery"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用补救"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_miss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no hit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命中"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disabled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未启用"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_npx_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "npx missing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少 npx"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_fetch_skip_yuanbao": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "search API N/A for fetch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读页不走元宝"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_tool_search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "web_search"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页搜索"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_tool_fetch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "web_fetch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读网页"
+          }
+        }
+      }
+    },
+    "ai.web_research.path_direct_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct URL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直连 URL"
           }
         }
       }

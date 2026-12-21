@@ -60,10 +60,14 @@ struct AITaskAcceptanceProgressView: View {
                     }
                 }
 
-                if plan.isComplete {
+                if plan.isComplete || plan.didFinalize {
                     Text(L10n.AI.Acceptance.statusComplete)
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.green)
+                } else if plan.isExhausted {
+                    Text(L10n.AI.Acceptance.statusExhausted)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.orange)
                 } else if plan.hasFailedStep {
                     Text(L10n.AI.Acceptance.statusNeedsFix)
                         .font(.system(size: 10, weight: .medium))

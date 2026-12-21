@@ -5,7 +5,8 @@ import Foundation
 enum AIActionApplier {
     /// 后台长驻进程（如 web server）在此时限内未退出，视为「已启动」并允许继续链式 open。
     private static let shellStartTimeout: TimeInterval = 8
-    private static let openLoadTimeout: TimeInterval = 15
+    /// 外网页（含代理）常需更长时间；过短会误报「预览页面加载超时」。
+    private static let openLoadTimeout: TimeInterval = 30
     private static let resultSummaryMaxChars = 4_000
     /// shell 命令写入摘要时的上限（避免 python heredoc 整页 HTML 塞进对话）。
     private static let resultCommandMaxChars = 480
@@ -683,7 +684,8 @@ enum AIActionApplier {
             case .failed(let message):
                 throw ApplyError.openFailedDetail(message)
             case .timedOut:
-                throw ApplyError.openTimedOut
+                throw ApplyError.openTimedOutDetail(AIURLPreviewController.shared.lastError
+                    ?? L10n.AI.Actions.openTimedOut)
             }
         }
 
@@ -869,7 +871,18 @@ enum AIActionApplier {
     }
 
     private static func failureSummary(for item: AIFileActionSuggestion, message: String) -> String {
-        "[MeoFind \(item.op.rawValue)]\n\(item.displaySummary)\nstatus: failed\nerror: \(message)"
+        if item.op == .open {
+            let target = item.openTarget.isEmpty ? item.targetDetail : item.openTarget
+            let timedOut = message == L10n.AI.Actions.openTimedOut
+                || message.hasPrefix(L10n.AI.Actions.openTimedOut)
+            let status = timedOut ? "timed_out" : "failed"
+            return openSummary(
+                requested: target,
+                status: status,
+                detail: "error: \(message)"
+            )
+        }
+        return "[MeoFind \(item.op.rawValue)]\n\(item.displaySummary)\nstatus: failed\nerror: \(message)"
     }
 
     private static func skippedSummary(for item: AIFileActionSuggestion) -> String {
@@ -883,6 +896,7 @@ enum AIActionApplier {
         case openFailed
         case openFailedDetail(String)
         case openTimedOut
+        case openTimedOutDetail(String)
         case shellFailed(String)
         case targetExists(String)
         case tagFailed(String)
@@ -895,6 +909,7 @@ enum AIActionApplier {
             case .openFailed: return L10n.AI.Actions.openFailed
             case .openFailedDetail(let message): return message
             case .openTimedOut: return L10n.AI.Actions.openTimedOut
+            case .openTimedOutDetail(let message): return message
             case .shellFailed(let detail):
                 return detail.isEmpty ? L10n.AI.Actions.shellFailed : detail
             case .targetExists(let name):

@@ -1476,6 +1476,7 @@ private final class ExplorerAppDelegate: NSObject, NSApplicationDelegate {
         PasteboardPasteAvailability.shared.install()
         GlobalHotkeyService.shared.start()
         MeoFindAISocketServer.shared.start()
+        WebResearchBootstrap.configureDefaults()
     }
 
     func applicationDidResignActive(_ notification: Notification) {

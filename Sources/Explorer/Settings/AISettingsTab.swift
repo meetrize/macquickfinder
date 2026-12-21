@@ -6,6 +6,7 @@ private enum AISettingsSection: String, CaseIterable, Identifiable, Hashable {
     case conversation
     case localActions
     case skills
+    case webResearch
     case usageTools
 
     var id: String { rawValue }
@@ -16,6 +17,7 @@ private enum AISettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .conversation: return L10n.Settings.AI.Section.conversation
         case .localActions: return L10n.Settings.AI.Section.localActions
         case .skills: return L10n.Settings.AI.Section.skills
+        case .webResearch: return L10n.Settings.AI.Section.webResearch
         case .usageTools: return L10n.Settings.AI.Section.usageTools
         }
     }
@@ -26,6 +28,7 @@ private enum AISettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .conversation: return "bubble.left.and.bubble.right"
         case .localActions: return "hammer"
         case .skills: return "puzzlepiece.extension"
+        case .webResearch: return "globe"
         case .usageTools: return "chart.bar"
         }
     }
@@ -36,6 +39,7 @@ struct AISettingsTab: View {
     @ObservedObject private var usage = AIUsageStore.shared
     @ObservedObject private var chat = AIChatController.shared
     @ObservedObject private var skills = SkillStore.shared
+    @ObservedObject private var webResearch = WebResearchStore.shared
     @State private var selectedSection: AISettingsSection = .providers
     @State private var selectedProviderID: UUID?
     @State private var cliInstallMessage: String?
@@ -44,6 +48,12 @@ struct AISettingsTab: View {
     @State private var skillHubResults: [SkillManifest] = []
     @State private var skillHubBusy = false
     @State private var skillHubMessage: String?
+    @State private var doctorBusy = false
+    @State private var resetMemoryMessage: String?
+    @State private var yuanbaoSecretIDDraft = YuanbaoCredentialsStore.loadSecretID() ?? ""
+    @State private var yuanbaoSecretKeyDraft = YuanbaoCredentialsStore.loadSecretKey() ?? ""
+    @State private var yuanbaoStatusMessage: String?
+    @State private var yuanbaoTestBusy = false
 
     /// 用 `sheet(item:)` + 快照，避免 `isPresented` + `if let` 在 List 行按钮上卡死。
     @State private var providerEditorItem: ProviderEditorSheetItem?
@@ -183,6 +193,20 @@ struct AISettingsTab: View {
                 .formStyle(.grouped)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
+            }
+        case .webResearch:
+            ScrollView {
+                Form {
+                    webResearchSection
+                }
+                .formStyle(.grouped)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            }
+            .task {
+                if webResearch.doctorReport.status == .unknown {
+                    await refreshDoctor()
+                }
             }
         case .usageTools:
             ScrollView {
@@ -587,6 +611,298 @@ struct AISettingsTab: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var webResearchSection: some View {
+        Section {
+            Picker(L10n.Settings.AI.WebResearch.gate, selection: $webResearch.gate) {
+                ForEach(WebResearchGate.allCases) { gate in
+                    Text(gate.title).tag(gate)
+                }
+            }
+
+            Picker(L10n.Settings.AI.WebResearch.defaultMode, selection: $webResearch.defaultMode) {
+                ForEach(WebResearchMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+
+            Toggle(
+                L10n.Settings.AI.WebResearch.yuanbaoEnabled,
+                isOn: $webResearch.runtime.yuanbaoEnabled
+            )
+            if webResearch.runtime.yuanbaoEnabled {
+                KeyEquivalentAPIKeyField(
+                    text: $yuanbaoSecretIDDraft,
+                    isVisible: false,
+                    placeholder: L10n.Settings.AI.WebResearch.yuanbaoSecretID
+                )
+                .frame(height: 28)
+                KeyEquivalentAPIKeyField(
+                    text: $yuanbaoSecretKeyDraft,
+                    isVisible: false,
+                    placeholder: L10n.Settings.AI.WebResearch.yuanbaoSecretKey
+                )
+                .frame(height: 28)
+                Toggle(
+                    L10n.Settings.AI.WebResearch.yuanbaoOpenSummary,
+                    isOn: $webResearch.runtime.yuanbaoOpenSummary
+                )
+                HStack {
+                    Button(L10n.Settings.AI.WebResearch.yuanbaoSave) {
+                        do {
+                            try YuanbaoCredentialsStore.save(
+                                secretID: yuanbaoSecretIDDraft,
+                                secretKey: yuanbaoSecretKeyDraft
+                            )
+                            yuanbaoStatusMessage = L10n.Settings.AI.WebResearch.yuanbaoSaved
+                            Task { await refreshDoctor() }
+                        } catch {
+                            yuanbaoStatusMessage = error.localizedDescription
+                        }
+                    }
+                    Button(L10n.Settings.AI.WebResearch.yuanbaoTest) {
+                        Task { await testYuanbao() }
+                    }
+                    .disabled(yuanbaoTestBusy)
+                }
+                if let yuanbaoStatusMessage {
+                    Text(yuanbaoStatusMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+            }
+
+            Toggle(
+                L10n.Settings.AI.WebResearch.openWebSearchEnabled,
+                isOn: $webResearch.runtime.openWebSearchEnabled
+            )
+            if webResearch.runtime.openWebSearchEnabled {
+                TextField(
+                    L10n.Settings.AI.WebResearch.openWebSearchEngines,
+                    text: $webResearch.runtime.openWebSearchEngines
+                )
+                .textFieldStyle(.roundedBorder)
+                .help("bing,baidu")
+                Text(L10n.Settings.AI.WebResearch.openWebSearchHelp)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Picker(L10n.Settings.AI.WebResearch.lightBackend, selection: $webResearch.runtime.lightBackend) {
+                ForEach(WebSearchBackendKind.allCases) { kind in
+                    Text(kind.title).tag(kind)
+                }
+            }
+
+            if webResearch.runtime.lightBackend == .tinysearchHTTP {
+                TextField(
+                    L10n.Settings.AI.WebResearch.lightBaseURL,
+                    text: $webResearch.runtime.lightBaseURL
+                )
+            }
+
+            if webResearch.runtime.lightBackend == .tinysearchMCP {
+                TextField(
+                    L10n.Settings.AI.WebResearch.lightExecutable,
+                    text: $webResearch.runtime.lightExecutable
+                )
+                .help("uvx")
+            }
+
+            Picker(L10n.Settings.AI.WebResearch.deepBackend, selection: $webResearch.runtime.deepBackend) {
+                ForEach(DeepResearchBackendKind.allCases) { kind in
+                    Text(kind.title).tag(kind)
+                }
+            }
+
+            if webResearch.runtime.deepBackend == .agenticResearchHTTP {
+                TextField(
+                    L10n.Settings.AI.WebResearch.deepBaseURL,
+                    text: $webResearch.runtime.deepBaseURL
+                )
+            }
+
+            if webResearch.runtime.deepBackend == .agenticResearchMCP {
+                TextField(
+                    L10n.Settings.AI.WebResearch.deepExecutable,
+                    text: $webResearch.runtime.deepExecutable
+                )
+                .help("python3")
+
+                Text(L10n.Settings.AI.WebResearch.deepInstallHint)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+
+            if webResearch.runtime.deepBackend != .none {
+                Button(L10n.Settings.AI.WebResearch.resetMemory) {
+                    Task {
+                        resetMemoryMessage = await WebResearchBootstrap.deepAdapter?.resetMemory()
+                            ?? L10n.AI.WebResearch.deepBackendMissing
+                    }
+                }
+                if let resetMemoryMessage {
+                    Text(resetMemoryMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+            }
+
+            Text(L10n.Settings.AI.WebResearch.coveFooter)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Toggle(
+                L10n.Settings.AI.WebResearch.localQueryLog,
+                isOn: $webResearch.runtime.localQueryLogEnabled
+            )
+
+            Toggle(
+                L10n.Settings.AI.WebResearch.proxyEnabled,
+                isOn: $webResearch.runtime.proxyEnabled
+            )
+
+            if webResearch.runtime.proxyEnabled {
+                TextField(
+                    L10n.Settings.AI.WebResearch.proxyHost,
+                    text: $webResearch.runtime.proxyHost
+                )
+                .textFieldStyle(.roundedBorder)
+
+                TextField(
+                    L10n.Settings.AI.WebResearch.proxyPort,
+                    text: Binding(
+                        get: { String(webResearch.runtime.proxyPort) },
+                        set: { raw in
+                            let digits = raw.filter(\.isNumber)
+                            if let value = Int(digits), (1...65_535).contains(value) {
+                                webResearch.runtime.proxyPort = value
+                            } else if digits.isEmpty {
+                                webResearch.runtime.proxyPort = 7890
+                            }
+                        }
+                    )
+                )
+                .textFieldStyle(.roundedBorder)
+
+                Toggle(
+                    L10n.Settings.AI.WebResearch.previewProxyEnabled,
+                    isOn: $webResearch.runtime.previewProxyEnabled
+                )
+
+                if let proxyURL = webResearch.runtime.resolvedProxyURLString() {
+                    Text(L10n.Settings.AI.WebResearch.proxyPreview(proxyURL))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+
+                Text(L10n.Settings.AI.WebResearch.previewProxyHelp)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(alignment: .top, spacing: 8) {
+                Circle()
+                    .fill(doctorColor)
+                    .frame(width: 10, height: 10)
+                    .padding(.top, 4)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.Settings.AI.WebResearch.doctorStatus)
+                        .font(.caption.weight(.semibold))
+                    Text(doctorSummaryText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !webResearch.doctorReport.detail.isEmpty {
+                        Text(webResearch.doctorReport.detail)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(6)
+                            .textSelection(.enabled)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack {
+                Button(L10n.Settings.AI.WebResearch.refreshDoctor) {
+                    Task { await refreshDoctor() }
+                }
+                .disabled(doctorBusy)
+
+                Button(L10n.Settings.AI.WebResearch.resetRuntime) {
+                    webResearch.resetRuntimeToDefaults()
+                }
+            }
+
+            Text(L10n.Settings.AI.WebResearch.installHint)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        } header: {
+            Text(L10n.Settings.AI.WebResearch.section)
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Settings.AI.WebResearch.footer)
+                Text(L10n.Settings.AI.WebResearch.cascadeFooter)
+                Text(L10n.Settings.AI.WebResearch.localQueryLogFooter)
+                Text(L10n.Settings.AI.WebResearch.proxyFooter)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func testYuanbao() async {
+        yuanbaoTestBusy = true
+        defer { yuanbaoTestBusy = false }
+        do {
+            try YuanbaoCredentialsStore.save(
+                secretID: yuanbaoSecretIDDraft,
+                secretKey: yuanbaoSecretKeyDraft
+            )
+        } catch {
+            yuanbaoStatusMessage = error.localizedDescription
+            return
+        }
+        let result = await YuanbaoSearchClient.connectivityTest(runtime: webResearch.runtime)
+        switch result {
+        case .success(let msg):
+            yuanbaoStatusMessage = msg
+        case .failure(let error):
+            yuanbaoStatusMessage = error.localizedDescription
+        }
+        await refreshDoctor()
+    }
+
+    private var doctorColor: Color {
+        switch webResearch.doctorReport.status {
+        case .green: return .green
+        case .yellow: return .yellow
+        case .red: return .red
+        case .unknown: return .secondary
+        }
+    }
+
+    private var doctorSummaryText: String {
+        let summary = webResearch.doctorReport.summary
+        if summary.isEmpty {
+            return "—"
+        }
+        return summary
+    }
+
+    private func refreshDoctor() async {
+        doctorBusy = true
+        defer { doctorBusy = false }
+        await webResearch.refreshDoctor()
     }
 
     private var skillsSection: some View {

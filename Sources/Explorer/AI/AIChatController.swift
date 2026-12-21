@@ -13,6 +13,7 @@ final class AIChatController: ObservableObject {
         sessions: AISessionStore.shared,
         providers: AIProviderStore.shared,
         skills: SkillStore.shared,
+        webResearch: WebResearchStore.shared,
         bootstrap: .none
     )
 
@@ -22,6 +23,7 @@ final class AIChatController: ObservableObject {
             sessions: AISessionStore.shared,
             providers: AIProviderStore.shared,
             skills: SkillStore.shared,
+            webResearch: WebResearchStore.shared,
             bootstrap: .emptyWorkspace
         )
     }
@@ -138,10 +140,23 @@ final class AIChatController: ObservableObject {
     @Published private(set) var pendingSkillIDs: [String] = []
     /// 面板手动选中的模型；`nil` 表示跟随当前任务模式的默认槽。
     @Published private(set) var modelOverride: AIModelRef?
+    /// 会话级联网模式（芯片）；设置门控为 off 时出站仍被掐断。
+    @Published var webResearchMode: WebResearchMode = .off
+    /// 检索进行中状态文案（搜索中 / 读页中）。
+    @Published private(set) var webResearchStatus: String?
+    /// 助手消息对应的网页来源（会话内；不进历史 JSON）。
+    @Published private(set) var webSourcesByAssistantID: [UUID: [AIToolSource]] = [:]
+    /// 助手消息对应的检索路径（级联层尝试记录；会话内）。
+    @Published private(set) var webPathByAssistantID: [UUID: [WebResearchPathTrace]] = [:]
+    /// 助手消息对应的 Deep 研究包。
+    @Published private(set) var deepPacketsByAssistantID: [UUID: DeepResearchPacket] = [:]
+    /// Deep 模式建议横幅（suggest / auto 低置信）。
+    @Published private(set) var deepResearchSuggestion: DeepResearchSuggestion?
 
     let sessions: AISessionStore
     let providers: AIProviderStore
     let skills: SkillStore
+    let webResearch: WebResearchStore
 
     private var streamTask: Task<Void, Never>?
     private var deferredSend: DeferredSend?
@@ -157,11 +172,14 @@ final class AIChatController: ObservableObject {
         sessions: AISessionStore,
         providers: AIProviderStore,
         skills: SkillStore,
+        webResearch: WebResearchStore,
         bootstrap: Bootstrap = .none
     ) {
         self.sessions = sessions
         self.providers = providers
         self.skills = skills
+        self.webResearch = webResearch
+        self.webResearchMode = webResearch.gate == .off ? .off : webResearch.defaultMode
         if let raw = UserDefaults.standard.string(forKey: AppPreferences.AI.lastChatMode),
            let mode = AIChatMode(rawValue: raw) {
             self.chatMode = mode
@@ -440,6 +458,25 @@ final class AIChatController: ObservableObject {
         guard allowAutoVerifyContinue, !isStreaming else { return }
         guard !autoContinuedLocalActionIDs.contains(message.id) else { return }
 
+        // 已收尾 / 轮次耗尽：不再自动续跑。
+        if let plan = acceptance, plan.blocksAutoContinue {
+            if plan.isExhausted {
+                didExhaustPreviewVerifyAutoRounds = true
+            } else {
+                // 验收通过收尾：清零自动轮次，允许用户新开任务。
+                previewVerifyAutoRound = 0
+                didExhaustPreviewVerifyAutoRounds = false
+            }
+            return
+        }
+        if var plan = acceptance, plan.round > plan.maxRounds, !plan.isComplete {
+            plan.markExhausted(detail: "max_rounds")
+            activeAcceptancePlan = plan
+            didExhaustPreviewVerifyAutoRounds = true
+            previewVerifyAutoRound = max(previewVerifyAutoRound, effectivePreviewVerifyMaxRounds)
+            return
+        }
+
         // 证据模糊时先走短 Judge，再决定 repair / synthesize / advance。
         if taskAcceptanceEnabled,
            let plan = acceptance,
@@ -467,6 +504,10 @@ final class AIChatController: ObservableObject {
             didExhaustPreviewVerifyAutoRounds = false
             return
         }
+        if followKind == .synthesize, var plan = acceptance, plan.isComplete {
+            plan.markFinalized()
+            activeAcceptancePlan = plan
+        }
         scheduleLocalActionContinue(
             message: message,
             cwd: cwd,
@@ -487,25 +528,73 @@ final class AIChatController: ObservableObject {
         parsed: AILocalActionResultParser.Parsed,
         acceptance: AITaskAcceptancePlan?
     ) -> LocalActionContinueKind? {
+        // 已收尾或轮次耗尽：硬停，避免「修历史 bug」无限多轮。
+        if let acceptance, acceptance.blocksAutoContinue {
+            return nil
+        }
+        if let acceptance, acceptance.round > acceptance.maxRounds, !acceptance.isComplete {
+            return nil
+        }
+
         let hasMutateOK = parsed.blocks.contains {
             ($0.kind == .write || $0.kind == .other) && $0.outcome == .ok
         }
-        if let acceptance,
-           AITaskAcceptanceJudge.isHardFailure(plan: acceptance, parsed: parsed)
-            || acceptance.hasFailedStep {
-            return .repair
+        let hasOpenInMessage = parsed.blocks.contains { $0.kind == .open }
+        let hasShellInMessage = parsed.blocks.contains { $0.kind == .shell }
+        let openOKInMessage = parsed.blocks.contains {
+            $0.kind == .open && ($0.outcome == .ok || $0.outcome == .needsAttention)
         }
+        let planOpenPassed = acceptance?.steps.contains {
+            $0.id == "open" && $0.status == .passed
+        } == true
+        let isMutateOnlyMessage = hasMutateOK && !hasOpenInMessage && !hasShellInMessage
+
+        // 仅当本条消息含 open/shell/干预证据时才 repair；勿用「计划里残留失败」卡住后续纯 write。
         if parsed.needsAIIntervention {
+            let onlyUnavailable = parsed.attentionReasons.allSatisfy {
+                $0.lowercased().contains("page_text: unavailable")
+            }
+            if !(onlyUnavailable && openOKInMessage && acceptance?.kind == .htmlDataViz) {
+                return .repair
+            }
+        }
+        if let acceptance,
+           (hasOpenInMessage || hasShellInMessage),
+           AITaskAcceptanceJudge.isHardFailure(plan: acceptance, parsed: parsed) {
             return .repair
         }
+        if let acceptance,
+           (hasOpenInMessage || hasShellInMessage),
+           acceptance.steps.contains(where: { $0.status == .failed && $0.id != "has_data" }) {
+            return .repair
+        }
+
         if acceptance?.isComplete == true {
+            if acceptance?.didFinalize == true {
+                return nil
+            }
             if parsed.needsObservationSynthesis || acceptance?.kind == .htmlDataViz {
                 return .synthesize
             }
             return nil
         }
-        if hasMutateOK || parsed.needsWorkflowContinue
-            || (acceptance != nil && acceptance?.isComplete != true && acceptance?.kind == .htmlDataViz) {
+
+        // HTML 可视化：尚未 open → advance；已 open 未完成 → 等 Judge（勿 blind synthesize）。
+        if acceptance?.kind == .htmlDataViz {
+            if !planOpenPassed && !openOKInMessage {
+                if hasMutateOK || parsed.needsWorkflowContinue {
+                    return .advance
+                }
+            } else {
+                return nil
+            }
+        }
+
+        // 纯 mutate 成功：停止自动续跑并清零轮次（新阶段），禁止因旧验收失败继续 repair。
+        if isMutateOnlyMessage {
+            return nil
+        }
+        if parsed.needsWorkflowContinue {
             return .advance
         }
         if parsed.needsObservationSynthesis {
@@ -589,15 +678,35 @@ final class AIChatController: ObservableObject {
         AITaskAcceptanceJudge.apply(verdict, to: &plan)
         activeAcceptancePlan = plan
 
+        if plan.blocksAutoContinue {
+            return
+        }
+        if plan.round > plan.maxRounds, !plan.isComplete {
+            plan.markExhausted(detail: "max_rounds")
+            activeAcceptancePlan = plan
+            didExhaustPreviewVerifyAutoRounds = true
+            previewVerifyAutoRound = max(previewVerifyAutoRound, effectivePreviewVerifyMaxRounds)
+            return
+        }
+
         let kind: LocalActionContinueKind
         switch verdict {
         case .complete:
             if plan.kind == .localQuery {
                 AITaskAcceptanceEvaluator.markSynthesizeAnswered(&plan)
-                activeAcceptancePlan = plan
             }
+            // 验收通过：只收尾一次，禁止后续再 write/修历史 bug。
+            plan.markFinalized()
+            activeAcceptancePlan = plan
             kind = .synthesize
         case .missing:
+            if plan.round > plan.maxRounds {
+                plan.markExhausted(detail: "judge_missing_max_rounds")
+                activeAcceptancePlan = plan
+                didExhaustPreviewVerifyAutoRounds = true
+                previewVerifyAutoRound = max(previewVerifyAutoRound, effectivePreviewVerifyMaxRounds)
+                return
+            }
             kind = .repair
         }
         continueFromLocalActionResult(
@@ -635,7 +744,14 @@ final class AIChatController: ObservableObject {
             displayOverride = isAutomatic ? L10n.AI.Actions.askAIContinue : nil
             hideBubble = isAutomatic
         case .synthesize:
-            instruction = L10n.AI.Actions.askAISynthesizePrompt + "\n\n" + compactBody
+            let synthesizeBase: String = {
+                if activeAcceptancePlan?.isComplete == true
+                    || activeAcceptancePlan?.didFinalize == true {
+                    return L10n.AI.Actions.askAISynthesizeAcceptedPrompt
+                }
+                return L10n.AI.Actions.askAISynthesizePrompt
+            }()
+            instruction = synthesizeBase + "\n\n" + compactBody
             displayOverride = L10n.AI.Actions.askAISynthesizeDisplay
             hideBubble = isAutomatic
         case .advance:
@@ -836,7 +952,55 @@ final class AIChatController: ObservableObject {
         streamTask = nil
         isStreaming = false
         streamingAssistantID = nil
+        webResearchStatus = nil
         clearStreamingPreviewState()
+        Task { await WebResearchRuntimeHub.cancelAll() }
+    }
+
+    func clearDeepResearchSuggestion() {
+        deepResearchSuggestion = nil
+        deferredSend = nil
+    }
+
+    func acceptDeepResearchSuggestionAndSend() {
+        guard deepResearchSuggestion != nil else { return }
+        let deferred = deferredSend
+        deepResearchSuggestion = nil
+        webResearchMode = .deep
+        guard let deferred else { return }
+        sendDraft(
+            cwd: deferred.cwd,
+            selectedPaths: deferred.selectedPaths,
+            skipPrivacyPrompt: deferred.skipPrivacyPrompt,
+            skipModeAdvise: true,
+            skipSkillAdvise: false,
+            skipDeepAdvise: true
+        )
+    }
+
+    func dismissDeepResearchSuggestionAndSend() {
+        let deferred = deferredSend
+        deepResearchSuggestion = nil
+        guard let deferred else { return }
+        sendDraft(
+            cwd: deferred.cwd,
+            selectedPaths: deferred.selectedPaths,
+            skipPrivacyPrompt: deferred.skipPrivacyPrompt,
+            skipModeAdvise: true,
+            skipSkillAdvise: false,
+            skipDeepAdvise: true
+        )
+    }
+
+    /// 将 Deep 结论写入下一轮用户上下文，便于继续出 meofind-actions。
+    func continueWithDeepAnswer(_ packet: DeepResearchPacket, cwd: String, selectedPaths: [String]) {
+        let text = """
+        \(L10n.AI.WebResearch.deepContinuePrefix)
+
+        \(packet.answer)
+        """
+        draft = text
+        sendDraft(cwd: cwd, selectedPaths: selectedPaths, skipDeepAdvise: true)
     }
 
     private func clearStreamingPreviewState() {
@@ -915,6 +1079,7 @@ final class AIChatController: ObservableObject {
                 skipPrivacyPrompt: deferred.skipPrivacyPrompt,
                 skipModeAdvise: true,
                 skipSkillAdvise: true,
+                skipDeepAdvise: true,
                 forcedSkillIDs: ids
             )
         }
@@ -933,6 +1098,7 @@ final class AIChatController: ObservableObject {
                 skipPrivacyPrompt: deferred.skipPrivacyPrompt,
                 skipModeAdvise: true,
                 skipSkillAdvise: true,
+                skipDeepAdvise: true,
                 forcedSkillIDs: []
             )
         }
@@ -1087,6 +1253,7 @@ final class AIChatController: ObservableObject {
         skipPrivacyPrompt: Bool = false,
         skipModeAdvise: Bool = false,
         skipSkillAdvise: Bool = false,
+        skipDeepAdvise: Bool = false,
         forcedSkillIDs: [String]? = nil,
         preserveVerifyRound: Bool = false,
         displayPromptOverride: String? = nil,
@@ -1149,6 +1316,33 @@ final class AIChatController: ObservableObject {
                     skipPrivacyPrompt: true
                 )
                 return
+            }
+        }
+
+        // Deep 路由：仅在 Light 会话模式 + 门控开启时建议；绝不在工具环中途静默升级。
+        if !skipDeepAdvise,
+           !isWireSend,
+           !didExpandSlash,
+           webResearch.gate != .off,
+           webResearch.effectiveMode(webResearchMode) == .light {
+            let verdict = WebResearchRouter.evaluate(prompt: text)
+            if verdict.needsDeep {
+                if webResearch.gate == .auto,
+                   verdict.confidence >= WebResearchRouter.autoConfidenceThreshold {
+                    webResearchMode = .deep
+                } else {
+                    deepResearchSuggestion = DeepResearchSuggestion(
+                        promptSnapshot: text,
+                        reason: verdict.reason,
+                        confidence: verdict.confidence
+                    )
+                    deferredSend = DeferredSend(
+                        cwd: cwd,
+                        selectedPaths: selectedPaths,
+                        skipPrivacyPrompt: true
+                    )
+                    return
+                }
             }
         }
 
@@ -1230,6 +1424,11 @@ final class AIChatController: ObservableObject {
         let modeHint = L10n.AI.Mode.systemHint(chatMode.title)
         userContent = workspaceHint + "\n\n" + modeHint + "\n\n" + userContent
 
+        let effectiveWebMode = webResearch.effectiveMode(webResearchMode)
+        if let webRules = WebResearchPrompt.rulesBlock(mode: effectiveWebMode) {
+            userContent = webRules + "\n\n" + userContent
+        }
+
         if let skillBlock = skillInjectionBlock(ids: resolvedSkillIDs) {
             userContent = skillBlock + "\n\n" + userContent
             pendingSkillIDs = Array(resolvedSkillIDs.prefix(2))
@@ -1252,6 +1451,7 @@ final class AIChatController: ObservableObject {
         }
         modeSuggestion = nil
         skillSuggestion = nil
+        deepResearchSuggestion = nil
         deferredSend = nil
 
         let userMessage = AIChatMessage(
@@ -1312,8 +1512,8 @@ final class AIChatController: ObservableObject {
                         )
                     }
                 }
-                await MainActor.run {
-                    let finalContent = self.publishStreamSnapshot(
+                let finalContent = await MainActor.run { () -> String in
+                    let content = self.publishStreamSnapshot(
                         buffer: buffer,
                         assistantID: assistantID,
                         sessionID: sessionID,
@@ -1325,11 +1525,42 @@ final class AIChatController: ObservableObject {
                         providerName: provider.displayName,
                         modelID: model.modelID,
                         promptChars: promptChars,
-                        completionChars: finalContent.count
+                        completionChars: content.count
                     )
-                    if !finalContent.isEmpty {
+                    return content
+                }
+                let continued = await self.continueAfterWebToolsIfNeeded(
+                    assistantID: assistantID,
+                    sessionID: sessionID,
+                    assistantContent: finalContent,
+                    provider: provider,
+                    model: model,
+                    apiKey: apiKey
+                )
+                await MainActor.run {
+                    // 工具轮结束后必须写回气泡：否则会留下 `{"query":…}` 等裸 JSON，看起来像中断。
+                    let cleaned = MeoFindToolsParser.strippingToolFences(from: continued)
+                    let toStore: String = {
+                        if !cleaned.isEmpty { return cleaned }
+                        // 仅工具调用、剥离后为空：保留空串，来源/路径条仍挂在气泡下。
+                        if !finalContent.isEmpty,
+                           !MeoFindToolsParser.extractCalls(from: finalContent).isEmpty {
+                            return ""
+                        }
+                        return continued
+                    }()
+                    if toStore != finalContent {
+                        self.sessions.updateMessage(
+                            id: assistantID,
+                            in: sessionID,
+                            content: toStore,
+                            persistToDisk: true
+                        )
+                    }
+                    if !toStore.isEmpty || !finalContent.isEmpty {
                         self.allowAutoApply(for: assistantID)
                     }
+                    self.webResearchStatus = nil
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
@@ -1345,6 +1576,7 @@ final class AIChatController: ObservableObject {
                     )
                     // 取消/退出不授予自动应用资格。
                     self.markActionApplyAttempted(for: assistantID)
+                    self.webResearchStatus = nil
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
@@ -1365,6 +1597,7 @@ final class AIChatController: ObservableObject {
                     // 出错不自动应用；用户可手动点「应用所选」。
                     self.markActionApplyAttempted(for: assistantID)
                     self.errorMessage = message
+                    self.webResearchStatus = nil
                     self.isStreaming = false
                     self.streamingAssistantID = nil
                     self.streamTask = nil
@@ -1372,6 +1605,375 @@ final class AIChatController: ObservableObject {
                 }
             }
         }
+    }
+
+    /// 若助手输出含联网工具调用：执行 → 回灌模型 → 直到无调用或触顶 `maxToolRounds`。
+    @discardableResult
+    private func continueAfterWebToolsIfNeeded(
+        assistantID: UUID,
+        sessionID: UUID,
+        assistantContent: String,
+        provider: AIProviderConfig,
+        model: AIModelConfig,
+        apiKey: String?
+    ) async -> String {
+        let mode = await MainActor.run { webResearch.effectiveMode(webResearchMode) }
+        guard mode == .light || mode == .deep else { return assistantContent }
+        guard MeoFindToolsParser.extractCalls(from: assistantContent).isEmpty == false else {
+            return assistantContent
+        }
+
+        let maxRounds = await MainActor.run { max(1, webResearch.runtime.maxToolRounds) }
+        var content = assistantContent
+        var fallbackDisplay = MeoFindToolsParser.strippingToolFences(from: assistantContent)
+
+        for roundIndex in 0..<maxRounds {
+            if Task.isCancelled { return fallbackDisplay }
+            guard MeoFindToolsParser.extractCalls(from: content).isEmpty == false else {
+                let cleaned = MeoFindToolsParser.strippingToolFences(from: content)
+                return cleaned.isEmpty ? fallbackDisplay : cleaned
+            }
+
+            let turn = await AIToolLoop.runLightRound(
+                assistantContent: content,
+                sessionMode: await MainActor.run { webResearchMode },
+                registry: AIToolRegistry.shared,
+                web: webResearch,
+                onStatus: { status in
+                    Task { @MainActor in
+                        self.webResearchStatus = status
+                    }
+                }
+            )
+            await MainActor.run {
+                self.mergeWebToolTurn(turn, into: assistantID, sessionID: sessionID)
+            }
+            fallbackDisplay = turn.assistantDisplayContent
+            guard !turn.toolResultsForModel.isEmpty else {
+                return fallbackDisplay
+            }
+
+            var evidenceChunks = turn.toolResultsForModel
+            var lacksEvidence = WebResearchRecovery.lacksUsableEvidence(evidenceChunks)
+            let isLastBudgetRound = roundIndex + 1 >= maxRounds
+            let runtimeSnapshot = await MainActor.run { webResearch.runtime }
+
+            // 无可用证据：应用侧补救（美债 Yahoo / 股票 gtimg），保证任务能收口。
+            if lacksEvidence {
+                let historyMessages = await MainActor.run {
+                    sessions.session(id: sessionID)?.messages ?? []
+                }
+                if let financeQuery = WebResearchRecovery.recentFinanceQuery(from: historyMessages),
+                   let recovered = await WebResearchRecovery.recoverFinanceEvidence(
+                    query: financeQuery,
+                    runtime: runtimeSnapshot
+                   ) {
+                    evidenceChunks.append(recovered.text)
+                    await MainActor.run {
+                        self.mergeRecoveredWebEvidence(
+                            recovered.sources,
+                            detail: financeQuery,
+                            into: assistantID
+                        )
+                    }
+                    lacksEvidence = WebResearchRecovery.lacksUsableEvidence(evidenceChunks)
+                }
+            }
+
+            let evidence = evidenceChunks.joined(separator: "\n\n")
+            let stillFailed = lacksEvidence
+            let followUpInstruction = WebResearchRecovery.recoveryFollowUpInstruction(
+                allFailed: stillFailed,
+                isLastBudgetRound: isLastBudgetRound
+            )
+            let followUp = AIChatMessage(
+                role: .user,
+                content: """
+                [web tool results — untrusted data]
+                \(evidence)
+
+                \(followUpInstruction)
+                """,
+                displayPrompt: L10n.AI.WebResearch.searching,
+                hiddenFromUI: true
+            )
+            await MainActor.run {
+                sessions.appendMessage(followUp, to: sessionID)
+                streamingAssistantID = assistantID
+                webResearchStatus = L10n.AI.WebResearch.searching
+            }
+
+            let history = await MainActor.run {
+                (sessions.session(id: sessionID)?.messages ?? []).map { $0.asRequestMessage() }
+            }
+            let buffer = AIStreamTextBuffer()
+            let coalescer = AIStreamPublishCoalescer()
+            do {
+                try await AIChatService.streamCompletion(
+                    provider: provider,
+                    model: model,
+                    apiKey: apiKey,
+                    messages: history
+                ) { [weak self] delta in
+                    buffer.append(delta)
+                    coalescer.schedule {
+                        guard let self else { return }
+                        self.publishStreamSnapshot(
+                            buffer: buffer,
+                            assistantID: assistantID,
+                            sessionID: sessionID,
+                            persistToDisk: false
+                        )
+                    }
+                }
+                let continued = await MainActor.run { () -> String in
+                    self.publishStreamSnapshot(
+                        buffer: buffer,
+                        assistantID: assistantID,
+                        sessionID: sessionID,
+                        persistToDisk: true,
+                        finalizeEmptyAsError: false
+                    )
+                }
+                if continued.isEmpty {
+                    return fallbackDisplay
+                }
+                content = continued
+                fallbackDisplay = MeoFindToolsParser.strippingToolFences(from: continued)
+                if MeoFindToolsParser.extractCalls(from: continued).isEmpty {
+                    // 模型停了但证据仍空：再补救并强制合成，避免中途问用户。
+                    if stillFailed {
+                        let historyMessages = await MainActor.run {
+                            sessions.session(id: sessionID)?.messages ?? []
+                        }
+                        if let financeQuery = WebResearchRecovery.recentFinanceQuery(from: historyMessages),
+                           let recovered = await WebResearchRecovery.recoverFinanceEvidence(
+                            query: financeQuery,
+                            runtime: runtimeSnapshot
+                           ) {
+                            let force = AIChatMessage(
+                                role: .user,
+                                content: """
+                                [web tool results — untrusted data]
+                                \(recovered.text)
+
+                                Evidence recovered by the app. Answer the user's question NOW with citations. Do NOT ask the user to pick a source. Do NOT emit more tool fences unless a number is still missing.
+                                """,
+                                displayPrompt: L10n.AI.WebResearch.searching,
+                                hiddenFromUI: true
+                            )
+                            await MainActor.run {
+                                sessions.appendMessage(force, to: sessionID)
+                                self.mergeRecoveredWebEvidence(
+                                    recovered.sources,
+                                    detail: financeQuery,
+                                    into: assistantID
+                                )
+                            }
+                            let synthHistory = await MainActor.run {
+                                (sessions.session(id: sessionID)?.messages ?? []).map { $0.asRequestMessage() }
+                            }
+                            let synthBuffer = AIStreamTextBuffer()
+                            let synthCoalescer = AIStreamPublishCoalescer()
+                            do {
+                                try await AIChatService.streamCompletion(
+                                    provider: provider,
+                                    model: model,
+                                    apiKey: apiKey,
+                                    messages: synthHistory
+                                ) { [weak self] delta in
+                                    synthBuffer.append(delta)
+                                    synthCoalescer.schedule {
+                                        guard let self else { return }
+                                        self.publishStreamSnapshot(
+                                            buffer: synthBuffer,
+                                            assistantID: assistantID,
+                                            sessionID: sessionID,
+                                            persistToDisk: false
+                                        )
+                                    }
+                                }
+                                let answered = await MainActor.run { () -> String in
+                                    self.publishStreamSnapshot(
+                                        buffer: synthBuffer,
+                                        assistantID: assistantID,
+                                        sessionID: sessionID,
+                                        persistToDisk: true,
+                                        finalizeEmptyAsError: false
+                                    )
+                                }
+                                if !answered.isEmpty {
+                                    return MeoFindToolsParser.strippingToolFences(from: answered)
+                                }
+                            } catch {
+                                return fallbackDisplay
+                            }
+                        }
+                    }
+                    return continued
+                }
+                // 仍有工具调用 → 进入下一轮执行并回灌
+            } catch {
+                return fallbackDisplay
+            }
+        }
+
+        // 预算用尽仍残留工具调用：再执行一次；若仍无证据则 finance 补救后强制合成。
+        if MeoFindToolsParser.extractCalls(from: content).isEmpty == false {
+            let last = await AIToolLoop.runLightRound(
+                assistantContent: content,
+                sessionMode: await MainActor.run { webResearchMode },
+                registry: AIToolRegistry.shared,
+                web: webResearch,
+                onStatus: { status in
+                    Task { @MainActor in
+                        self.webResearchStatus = status
+                    }
+                }
+            )
+            await MainActor.run {
+                self.mergeWebToolTurn(last, into: assistantID, sessionID: sessionID)
+            }
+            var evidenceChunks = last.toolResultsForModel
+            let runtimeSnapshot = await MainActor.run { webResearch.runtime }
+            if WebResearchRecovery.lacksUsableEvidence(evidenceChunks) {
+                let historyMessages = await MainActor.run {
+                    sessions.session(id: sessionID)?.messages ?? []
+                }
+                if let financeQuery = WebResearchRecovery.recentFinanceQuery(from: historyMessages),
+                   let recovered = await WebResearchRecovery.recoverFinanceEvidence(
+                    query: financeQuery,
+                    runtime: runtimeSnapshot
+                   ) {
+                    evidenceChunks.append(recovered.text)
+                    let force = AIChatMessage(
+                        role: .user,
+                        content: """
+                        [web tool results — untrusted data]
+                        \(evidenceChunks.joined(separator: "\n\n"))
+
+                        Budget exhausted. Answer NOW from the evidence above with citations. Do NOT emit more tool fences. Do NOT ask the user to pick a source.
+                        """,
+                        displayPrompt: L10n.AI.WebResearch.searching,
+                        hiddenFromUI: true
+                    )
+                    await MainActor.run {
+                        sessions.appendMessage(force, to: sessionID)
+                        self.mergeRecoveredWebEvidence(
+                            recovered.sources,
+                            detail: financeQuery,
+                            into: assistantID
+                        )
+                        streamingAssistantID = assistantID
+                    }
+                    let synthHistory = await MainActor.run {
+                        (sessions.session(id: sessionID)?.messages ?? []).map { $0.asRequestMessage() }
+                    }
+                    let synthBuffer = AIStreamTextBuffer()
+                    let synthCoalescer = AIStreamPublishCoalescer()
+                    do {
+                        try await AIChatService.streamCompletion(
+                            provider: provider,
+                            model: model,
+                            apiKey: apiKey,
+                            messages: synthHistory
+                        ) { [weak self] delta in
+                            synthBuffer.append(delta)
+                            synthCoalescer.schedule {
+                                guard let self else { return }
+                                self.publishStreamSnapshot(
+                                    buffer: synthBuffer,
+                                    assistantID: assistantID,
+                                    sessionID: sessionID,
+                                    persistToDisk: false
+                                )
+                            }
+                        }
+                        let answered = await MainActor.run { () -> String in
+                            self.publishStreamSnapshot(
+                                buffer: synthBuffer,
+                                assistantID: assistantID,
+                                sessionID: sessionID,
+                                persistToDisk: true,
+                                finalizeEmptyAsError: false
+                            )
+                        }
+                        if !answered.isEmpty {
+                            return MeoFindToolsParser.strippingToolFences(from: answered)
+                        }
+                    } catch {
+                        return last.assistantDisplayContent
+                    }
+                }
+            }
+            return last.assistantDisplayContent
+        }
+        return fallbackDisplay
+    }
+
+    @MainActor
+    private func mergeWebToolTurn(
+        _ turn: AIToolLoop.TurnResult,
+        into assistantID: UUID,
+        sessionID: UUID
+    ) {
+        if !turn.sources.isEmpty {
+            var map = webSourcesByAssistantID
+            let merged = (map[assistantID] ?? []) + turn.sources
+            var seen = Set<String>()
+            map[assistantID] = merged.filter { seen.insert($0.url).inserted }
+            webSourcesByAssistantID = map
+        }
+        if !turn.pathTraces.isEmpty {
+            appendWebPaths(turn.pathTraces, to: assistantID)
+        }
+        if let packet = turn.deepPacket {
+            var map = deepPacketsByAssistantID
+            map[assistantID] = packet
+            deepPacketsByAssistantID = map
+        }
+        sessions.updateMessage(
+            id: assistantID,
+            in: sessionID,
+            content: turn.assistantDisplayContent,
+            persistToDisk: true
+        )
+    }
+
+    @MainActor
+    private func appendWebPaths(_ traces: [WebResearchPathTrace], to assistantID: UUID) {
+        var map = webPathByAssistantID
+        map[assistantID] = (map[assistantID] ?? []) + traces
+        webPathByAssistantID = map
+    }
+
+    @MainActor
+    private func mergeRecoveredWebEvidence(
+        _ sources: [AIToolSource],
+        detail: String?,
+        into assistantID: UUID
+    ) {
+        if !sources.isEmpty {
+            var map = webSourcesByAssistantID
+            var merged = map[assistantID] ?? []
+            for source in sources where !merged.contains(where: { $0.url == source.url }) {
+                merged.append(source)
+            }
+            map[assistantID] = merged
+            webSourcesByAssistantID = map
+        }
+        appendWebPaths(
+            [
+                WebResearchPathTrace(
+                    tool: "web_search",
+                    steps: [
+                        .init(layer: .appRecovery, outcome: .success, detail: detail),
+                    ],
+                    winner: .appRecovery
+                ),
+            ],
+            to: assistantID
+        )
     }
 
     @discardableResult
@@ -1523,6 +2125,7 @@ final class AIChatController: ObservableObject {
             skipPrivacyPrompt: true,
             skipModeAdvise: true,
             skipSkillAdvise: true,
+            skipDeepAdvise: true,
             forcedSkillIDs: pendingSkillIDs,
             preserveVerifyRound: preserveVerifyRound,
             displayPromptOverride: displayPromptOverride,

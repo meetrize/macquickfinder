@@ -1,11 +1,22 @@
 import AppKit
+import Network
 import SwiftUI
 import WebKit
 
 /// 预览面板内的 AI URL 浏览器（覆盖在文件预览之上）。
 struct AIURLPreviewPanel: View {
     @ObservedObject private var controller = AIURLPreviewController.shared
+    @ObservedObject private var webResearch = WebResearchStore.shared
     @State private var addressFieldFocused = false
+
+    private var previewProxyLabel: String? {
+        guard webResearch.runtime.shouldProxyAIPreview,
+              let host = webResearch.runtime.resolvedPreviewProxyHost,
+              let port = webResearch.runtime.resolvedPreviewProxyPort else {
+            return nil
+        }
+        return "\(host):\(port)"
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +32,19 @@ struct AIURLPreviewPanel: View {
                         onEditingChanged: { controller.setAddressBarEditing($0) }
                     )
                     .frame(maxWidth: .infinity, minHeight: 22, maxHeight: 24)
+
+                    if let proxy = previewProxyLabel {
+                        Text(L10n.AI.Actions.openPreviewProxyBadge(proxy))
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            )
+                            .help(L10n.Settings.AI.WebResearch.previewProxyEnabled)
+                    }
 
                     Button {
                         controller.reload()
@@ -57,7 +81,7 @@ struct AIURLPreviewPanel: View {
                             Text(error)
                                 .font(.system(size: 10))
                                 .foregroundStyle(.orange)
-                                .lineLimit(1)
+                                .lineLimit(2)
                         }
                     }
                 }
@@ -69,14 +93,25 @@ struct AIURLPreviewPanel: View {
             Divider()
 
             if let url = controller.activeURL {
-                AIURLWebView(url: url, generation: controller.loadGeneration)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                AIURLWebView(
+                    url: url,
+                    generation: controller.loadGeneration,
+                    proxyHost: webResearch.runtime.resolvedPreviewProxyHost,
+                    proxyPort: webResearch.runtime.resolvedPreviewProxyPort
+                )
+                .id(proxyWebViewIdentity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Color.clear
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    /// 代理变更时重建 WKWebView（proxyConfigurations 需在创建前设置）。
+    private var proxyWebViewIdentity: String {
+        "\(webResearch.runtime.resolvedPreviewProxyHost ?? "direct"):\(webResearch.runtime.resolvedPreviewProxyPort ?? 0)"
     }
 
     @ViewBuilder
@@ -210,6 +245,8 @@ private struct AIURLAddressField: NSViewRepresentable {
 private struct AIURLWebView: NSViewRepresentable {
     let url: URL
     let generation: Int
+    var proxyHost: String?
+    var proxyPort: Int?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(generation: generation)
@@ -217,6 +254,11 @@ private struct AIURLWebView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        Self.applyPreviewProxyIfNeeded(
+            to: configuration,
+            host: proxyHost,
+            port: proxyPort
+        )
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         context.coordinator.load(url, into: webView)
@@ -227,6 +269,23 @@ private struct AIURLWebView: NSViewRepresentable {
         context.coordinator.generation = generation
         if context.coordinator.lastLoadedURL != url {
             context.coordinator.load(url, into: webView)
+        }
+    }
+
+    /// macOS 14+：`WKWebsiteDataStore.proxyConfigurations` 走 HTTP CONNECT（Clash 7890 混合端口可用）。
+    private static func applyPreviewProxyIfNeeded(
+        to configuration: WKWebViewConfiguration,
+        host: String?,
+        port: Int?
+    ) {
+        guard let host, let port, (1...65_535).contains(port) else { return }
+        if #available(macOS 14.0, *) {
+            guard let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else { return }
+            let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: nwPort)
+            let proxy = ProxyConfiguration(httpCONNECTProxy: endpoint)
+            let store = WKWebsiteDataStore.nonPersistent()
+            store.proxyConfigurations = [proxy]
+            configuration.websiteDataStore = store
         }
     }
 

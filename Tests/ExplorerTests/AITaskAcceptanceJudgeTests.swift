@@ -45,7 +45,8 @@ final class AITaskAcceptanceJudgeTests: XCTestCase {
         let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
         AITaskAcceptanceEvaluator.apply(parsed: parsed, to: &plan)
         XCTAssertEqual(plan.steps.first { $0.id == "no_error_ui" }?.status, .passed)
-        XCTAssertEqual(plan.steps.first { $0.id == "has_data" }?.status, .failed)
+        // 弱信号保持 pending（不再标 failed），交 Judge；避免无限 repair。
+        XCTAssertEqual(plan.steps.first { $0.id == "has_data" }?.status, .pending)
         XCTAssertTrue(AITaskAcceptanceJudge.shouldInvoke(plan: plan, parsed: parsed))
         XCTAssertFalse(AITaskAcceptanceJudge.isHardFailure(plan: plan, parsed: parsed))
     }

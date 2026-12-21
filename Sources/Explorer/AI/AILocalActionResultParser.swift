@@ -94,7 +94,8 @@ enum AILocalActionResultParser {
         "NetworkError",
         "Load failed",
         "page_load_failed:",
-        "page_text: unavailable",
+        // 注意：不要把 `page_text: unavailable` 当硬失败——canvas/图表页常无 innerText，
+        // 会误触发 needsAttention → 无限 repair；交给 TAP/Judge/Vision 判定。
     ]
 
     static func parse(
@@ -360,6 +361,7 @@ enum AILocalActionResultParser {
         var url: String?
         var title: String?
         var openStatus: String?
+        var errorMessage: String?
         var pageStart: Int?
         for (index, line) in bodyLines.enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -371,6 +373,8 @@ enum AILocalActionResultParser {
                 title = String(trimmed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
             } else if trimmed.hasPrefix("status:") {
                 openStatus = String(trimmed.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+            } else if trimmed.hasPrefix("error:") {
+                errorMessage = String(trimmed.dropFirst(6)).trimmingCharacters(in: .whitespaces)
             } else if trimmed == "--- page ---" {
                 pageStart = index + 1
             }
@@ -393,6 +397,7 @@ enum AILocalActionResultParser {
             outcome = .ok
         case "failed", "timedout", "timed_out":
             outcome = .failed
+            attention = errorMessage
         case "skipped":
             outcome = .skipped
         default:
@@ -408,6 +413,17 @@ enum AILocalActionResultParser {
             }
         }
 
+        // 展示用状态：超时用可读文案，避免只显示 failed / timed_out
+        let displayStatus: String?
+        switch openStatus?.lowercased() {
+        case "timed_out", "timedout":
+            displayStatus = errorMessage ?? L10n.AI.Actions.openTimedOut
+        case "failed":
+            displayStatus = errorMessage ?? openStatus
+        default:
+            displayStatus = openStatus
+        }
+
         return Block(
             kind: .open,
             title: "open",
@@ -418,10 +434,10 @@ enum AILocalActionResultParser {
             exitCode: nil,
             stillRunning: false,
             jobID: nil,
-            output: pageText ?? body,
+            output: pageText ?? (outcome == .failed ? (errorMessage ?? body) : body),
             url: url,
             pageTitle: title,
-            openStatus: openStatus,
+            openStatus: displayStatus,
             pageText: pageText,
             attentionReason: attention,
             raw: raw

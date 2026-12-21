@@ -302,7 +302,227 @@ enum L10n {
                 static var conversation: String { ModuleLocalization.localized("settings.ai.section.conversation", bundle: .module) }
                 static var localActions: String { ModuleLocalization.localized("settings.ai.section.local_actions", bundle: .module) }
                 static var skills: String { ModuleLocalization.localized("settings.ai.section.skills", bundle: .module) }
+                static var webResearch: String { ModuleLocalization.localized("settings.ai.section.web_research", bundle: .module) }
                 static var usageTools: String { ModuleLocalization.localized("settings.ai.section.usage_tools", bundle: .module) }
+            }
+
+            enum WebResearch {
+                static var section: String {
+                    ModuleLocalization.localized("settings.ai.web_research.section", bundle: .module)
+                }
+                static var footer: String {
+                    ModuleLocalization.localized("settings.ai.web_research.footer", bundle: .module)
+                }
+                static var gate: String {
+                    ModuleLocalization.localized("settings.ai.web_research.gate", bundle: .module)
+                }
+                static var gateOff: String {
+                    ModuleLocalization.localized("settings.ai.web_research.gate_off", bundle: .module)
+                }
+                static var gateSuggest: String {
+                    ModuleLocalization.localized("settings.ai.web_research.gate_suggest", bundle: .module)
+                }
+                static var gateAuto: String {
+                    ModuleLocalization.localized("settings.ai.web_research.gate_auto", bundle: .module)
+                }
+                static var defaultMode: String {
+                    ModuleLocalization.localized("settings.ai.web_research.default_mode", bundle: .module)
+                }
+                static var modeOff: String {
+                    ModuleLocalization.localized("settings.ai.web_research.mode_off", bundle: .module)
+                }
+                static var modeLight: String {
+                    ModuleLocalization.localized("settings.ai.web_research.mode_light", bundle: .module)
+                }
+                static var modeDeep: String {
+                    ModuleLocalization.localized("settings.ai.web_research.mode_deep", bundle: .module)
+                }
+                static var lightBackend: String {
+                    ModuleLocalization.localized("settings.ai.web_research.light_backend", bundle: .module)
+                }
+                static var deepBackend: String {
+                    ModuleLocalization.localized("settings.ai.web_research.deep_backend", bundle: .module)
+                }
+                static var backendNone: String {
+                    ModuleLocalization.localized("settings.ai.web_research.backend_none", bundle: .module)
+                }
+                static var backendTinysearchMCP: String {
+                    ModuleLocalization.localized("settings.ai.web_research.backend_tinysearch_mcp", bundle: .module)
+                }
+                static var backendTinysearchHTTP: String {
+                    ModuleLocalization.localized("settings.ai.web_research.backend_tinysearch_http", bundle: .module)
+                }
+                static var backendDeepMCP: String {
+                    ModuleLocalization.localized("settings.ai.web_research.backend_deep_mcp", bundle: .module)
+                }
+                static var backendDeepHTTP: String {
+                    ModuleLocalization.localized("settings.ai.web_research.backend_deep_http", bundle: .module)
+                }
+                static var lightBaseURL: String {
+                    ModuleLocalization.localized("settings.ai.web_research.light_base_url", bundle: .module)
+                }
+                static var lightExecutable: String {
+                    ModuleLocalization.localized("settings.ai.web_research.light_executable", bundle: .module)
+                }
+                static var localQueryLog: String {
+                    ModuleLocalization.localized("settings.ai.web_research.local_query_log", bundle: .module)
+                }
+                static var localQueryLogFooter: String {
+                    ModuleLocalization.localized("settings.ai.web_research.local_query_log_footer", bundle: .module)
+                }
+                static var refreshDoctor: String {
+                    ModuleLocalization.localized("settings.ai.web_research.refresh_doctor", bundle: .module)
+                }
+                static var resetRuntime: String {
+                    ModuleLocalization.localized("settings.ai.web_research.reset_runtime", bundle: .module)
+                }
+                static var doctorStatus: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_status", bundle: .module)
+                }
+                static var doctorGateOff: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_gate_off", bundle: .module)
+                }
+                static var doctorGateOffDetail: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_gate_off_detail", bundle: .module)
+                }
+                static var doctorNoBackend: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_no_backend", bundle: .module)
+                }
+                static var doctorNoBackendDetail: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_no_backend_detail", bundle: .module)
+                }
+                static var doctorMissingUVX: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_missing_uvx", bundle: .module)
+                }
+                static var doctorMissingUVXDetail: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_missing_uvx_detail", bundle: .module)
+                }
+                static var doctorTimeout: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_timeout", bundle: .module)
+                }
+                static var doctorTimeoutDetail: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_timeout_detail", bundle: .module)
+                }
+                static var doctorOK: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_ok", bundle: .module)
+                }
+                static var doctorNeedsSetup: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_needs_setup", bundle: .module)
+                }
+                static var doctorNeedsSetupDetail: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_needs_setup_detail", bundle: .module)
+                }
+                static var doctorBadURL: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_bad_url", bundle: .module)
+                }
+                static var doctorHTTPOK: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_http_ok", bundle: .module)
+                }
+                static var doctorHTTPFail: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_http_fail", bundle: .module)
+                }
+                static var installHint: String {
+                    ModuleLocalization.localized("settings.ai.web_research.install_hint", bundle: .module)
+                }
+                static var deepBaseURL: String {
+                    ModuleLocalization.localized("settings.ai.web_research.deep_base_url", bundle: .module)
+                }
+                static var deepExecutable: String {
+                    ModuleLocalization.localized("settings.ai.web_research.deep_executable", bundle: .module)
+                }
+                static var deepInstallHint: String {
+                    ModuleLocalization.localized("settings.ai.web_research.deep_install_hint", bundle: .module)
+                }
+                static var resetMemory: String {
+                    ModuleLocalization.localized("settings.ai.web_research.reset_memory", bundle: .module)
+                }
+                static var resetMemoryDone: String {
+                    ModuleLocalization.localized("settings.ai.web_research.reset_memory_done", bundle: .module)
+                }
+                static var coveFooter: String {
+                    ModuleLocalization.localized("settings.ai.web_research.cove_footer", bundle: .module)
+                }
+                static var proxyEnabled: String {
+                    ModuleLocalization.localized("settings.ai.web_research.proxy_enabled", bundle: .module)
+                }
+                static var proxyHost: String {
+                    ModuleLocalization.localized("settings.ai.web_research.proxy_host", bundle: .module)
+                }
+                static var proxyPort: String {
+                    ModuleLocalization.localized("settings.ai.web_research.proxy_port", bundle: .module)
+                }
+                static func proxyPreview(_ url: String) -> String {
+                    String(
+                        format: ModuleLocalization.localizedFromTable(
+                            "settings.ai.web_research.proxy_preview %@",
+                            bundle: .module
+                        ),
+                        url
+                    )
+                }
+                static var proxyFooter: String {
+                    ModuleLocalization.localized("settings.ai.web_research.proxy_footer", bundle: .module)
+                }
+                static var previewProxyEnabled: String {
+                    ModuleLocalization.localized("settings.ai.web_research.preview_proxy_enabled", bundle: .module)
+                }
+                static var previewProxyHelp: String {
+                    ModuleLocalization.localized("settings.ai.web_research.preview_proxy_help", bundle: .module)
+                }
+                static var yuanbaoEnabled: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_enabled", bundle: .module)
+                }
+                static var yuanbaoSecretID: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_secret_id", bundle: .module)
+                }
+                static var yuanbaoSecretKey: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_secret_key", bundle: .module)
+                }
+                static var yuanbaoSave: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_save", bundle: .module)
+                }
+                static var yuanbaoTest: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_test", bundle: .module)
+                }
+                static var yuanbaoMissing: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_missing", bundle: .module)
+                }
+                static var yuanbaoSaved: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_saved", bundle: .module)
+                }
+                static var yuanbaoOpenSummary: String {
+                    ModuleLocalization.localized("settings.ai.web_research.yuanbao_open_summary", bundle: .module)
+                }
+                static var openWebSearchEnabled: String {
+                    ModuleLocalization.localized("settings.ai.web_research.open_web_search_enabled", bundle: .module)
+                }
+                static var openWebSearchEngines: String {
+                    ModuleLocalization.localized("settings.ai.web_research.open_web_search_engines", bundle: .module)
+                }
+                static var openWebSearchHelp: String {
+                    ModuleLocalization.localized("settings.ai.web_research.open_web_search_help", bundle: .module)
+                }
+                static var cascadeFooter: String {
+                    ModuleLocalization.localized("settings.ai.web_research.cascade_footer", bundle: .module)
+                }
+                static var doctorCascadeOK: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_cascade_ok", bundle: .module)
+                }
+                static var doctorYuanbaoReady: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_yuanbao_ready", bundle: .module)
+                }
+                static var doctorYuanbaoMissing: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_yuanbao_missing", bundle: .module)
+                }
+                static var doctorOpenWebReady: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_open_web_ready", bundle: .module)
+                }
+                static var doctorOpenWebMissing: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_open_web_missing", bundle: .module)
+                }
+                static var doctorTinySkipped: String {
+                    ModuleLocalization.localized("settings.ai.web_research.doctor_tiny_skipped", bundle: .module)
+                }
             }
 
             static var providersSection: String { ModuleLocalization.localized("settings.ai.providers_section", bundle: .module) }
@@ -921,6 +1141,146 @@ enum L10n {
             }
         }
 
+        enum WebResearch {
+            static var disabled: String {
+                ModuleLocalization.localized("ai.web_research.disabled", bundle: .module)
+            }
+            static var runtimeNotReady: String {
+                ModuleLocalization.localized("ai.web_research.runtime_not_ready", bundle: .module)
+            }
+            static var deepRequiresMode: String {
+                ModuleLocalization.localized("ai.web_research.deep_requires_mode", bundle: .module)
+            }
+            static var noAdapter: String {
+                ModuleLocalization.localized("ai.web_research.no_adapter", bundle: .module)
+            }
+            static var invalidURL: String {
+                ModuleLocalization.localized("ai.web_research.invalid_url", bundle: .module)
+            }
+            static var onlyHTTP: String {
+                ModuleLocalization.localized("ai.web_research.only_http", bundle: .module)
+            }
+            static var privateHostBlocked: String {
+                ModuleLocalization.localized("ai.web_research.private_host_blocked", bundle: .module)
+            }
+            static var invalidArgs: String {
+                ModuleLocalization.localized("ai.web_research.invalid_args", bundle: .module)
+            }
+            static var searching: String {
+                ModuleLocalization.localized("ai.web_research.searching", bundle: .module)
+            }
+            static var fetching: String {
+                ModuleLocalization.localized("ai.web_research.fetching", bundle: .module)
+            }
+            static var sources: String {
+                ModuleLocalization.localized("ai.web_research.sources", bundle: .module)
+            }
+            static var pathTitle: String {
+                ModuleLocalization.localized("ai.web_research.path_title", bundle: .module)
+            }
+            static var pathHit: String {
+                ModuleLocalization.localized("ai.web_research.path_hit", bundle: .module)
+            }
+            static var pathDirectURL: String {
+                ModuleLocalization.localized("ai.web_research.path_direct_url", bundle: .module)
+            }
+            /// 兼容旧键名访问（测试/外部若仍引用）。
+            static var pathFastPath: String { pathDirectURL }
+            static var pathYuanbao: String {
+                ModuleLocalization.localized("ai.web_research.path_yuanbao", bundle: .module)
+            }
+            static var pathOpenWebSearch: String {
+                ModuleLocalization.localized("ai.web_research.path_open_web_search", bundle: .module)
+            }
+            static var pathTinySearch: String {
+                ModuleLocalization.localized("ai.web_research.path_tiny_search", bundle: .module)
+            }
+            static var pathAppRecovery: String {
+                ModuleLocalization.localized("ai.web_research.path_app_recovery", bundle: .module)
+            }
+            static var pathMiss: String {
+                ModuleLocalization.localized("ai.web_research.path_miss", bundle: .module)
+            }
+            static var pathDisabled: String {
+                ModuleLocalization.localized("ai.web_research.path_disabled", bundle: .module)
+            }
+            static var pathNpxMissing: String {
+                ModuleLocalization.localized("ai.web_research.path_npx_missing", bundle: .module)
+            }
+            static var pathFetchSkipYuanbao: String {
+                ModuleLocalization.localized("ai.web_research.path_fetch_skip_yuanbao", bundle: .module)
+            }
+            static var pathToolSearch: String {
+                ModuleLocalization.localized("ai.web_research.path_tool_search", bundle: .module)
+            }
+            static var pathToolFetch: String {
+                ModuleLocalization.localized("ai.web_research.path_tool_fetch", bundle: .module)
+            }
+            static var chipOff: String {
+                ModuleLocalization.localized("ai.web_research.chip_off", bundle: .module)
+            }
+            static var chipLight: String {
+                ModuleLocalization.localized("ai.web_research.chip_light", bundle: .module)
+            }
+            static var chipDeep: String {
+                ModuleLocalization.localized("ai.web_research.chip_deep", bundle: .module)
+            }
+            static var coveDisclaimer: String {
+                ModuleLocalization.localized("ai.web_research.cove_disclaimer", bundle: .module)
+            }
+            static var deepBackendMissing: String {
+                ModuleLocalization.localized("ai.web_research.deep_backend_missing", bundle: .module)
+            }
+            static var deepBusy: String {
+                ModuleLocalization.localized("ai.web_research.deep_busy", bundle: .module)
+            }
+            static var deepRunning: String {
+                ModuleLocalization.localized("ai.web_research.deep_running", bundle: .module)
+            }
+            static var deepResultTitle: String {
+                ModuleLocalization.localized("ai.web_research.deep_result_title", bundle: .module)
+            }
+            static var deepResultEmpty: String {
+                ModuleLocalization.localized("ai.web_research.deep_result_empty", bundle: .module)
+            }
+            static var deepVerified: String {
+                ModuleLocalization.localized("ai.web_research.deep_verified", bundle: .module)
+            }
+            static var deepUnverified: String {
+                ModuleLocalization.localized("ai.web_research.deep_unverified", bundle: .module)
+            }
+            static var deepTrace: String {
+                ModuleLocalization.localized("ai.web_research.deep_trace", bundle: .module)
+            }
+            static var deepContinue: String {
+                ModuleLocalization.localized("ai.web_research.deep_continue", bundle: .module)
+            }
+            static var deepContinuePrefix: String {
+                ModuleLocalization.localized("ai.web_research.deep_continue_prefix", bundle: .module)
+            }
+            static var deepSuggestTitle: String {
+                ModuleLocalization.localized("ai.web_research.deep_suggest_title", bundle: .module)
+            }
+            static var deepSuggestAccept: String {
+                ModuleLocalization.localized("ai.web_research.deep_suggest_accept", bundle: .module)
+            }
+            static var deepSuggestDismiss: String {
+                ModuleLocalization.localized("ai.web_research.deep_suggest_dismiss", bundle: .module)
+            }
+            static var deepSuggestReasonGeneric: String {
+                ModuleLocalization.localized("ai.web_research.deep_suggest_reason_generic", bundle: .module)
+            }
+            static func deepSuggestReason(_ signals: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.web_research.deep_suggest_reason %@",
+                        bundle: .module
+                    ),
+                    signals
+                )
+            }
+        }
+
         enum Chat {
             static var newSession: String { ModuleLocalization.localized("ai.chat.new_session", bundle: .module) }
             static var deleteSession: String { ModuleLocalization.localized("ai.chat.delete_session", bundle: .module) }
@@ -967,6 +1327,51 @@ enum L10n {
                     ),
                     language
                 )
+            }
+            static var streamingToolsGenerating: String {
+                ModuleLocalization.localized("ai.chat.streaming_tools_generating", bundle: .module)
+            }
+            static var streamingToolsReady: String {
+                ModuleLocalization.localized("ai.chat.streaming_tools_ready", bundle: .module)
+            }
+            static var streamingToolsWaiting: String {
+                ModuleLocalization.localized("ai.chat.streaming_tools_waiting", bundle: .module)
+            }
+            static func streamingToolsSearch(_ query: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.chat.streaming_tools_search %@",
+                        bundle: .module
+                    ),
+                    query
+                )
+            }
+            static var streamingToolsSearchFallback: String {
+                ModuleLocalization.localized("ai.chat.streaming_tools_search_fallback", bundle: .module)
+            }
+            static func streamingToolsFetch(_ target: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.chat.streaming_tools_fetch %@",
+                        bundle: .module
+                    ),
+                    target
+                )
+            }
+            static var streamingToolsFetchFallback: String {
+                ModuleLocalization.localized("ai.chat.streaming_tools_fetch_fallback", bundle: .module)
+            }
+            static func streamingToolsDeep(_ query: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.chat.streaming_tools_deep %@",
+                        bundle: .module
+                    ),
+                    query
+                )
+            }
+            static var streamingToolsDeepFallback: String {
+                ModuleLocalization.localized("ai.chat.streaming_tools_deep_fallback", bundle: .module)
             }
             static var copyRaw: String { ModuleLocalization.localized("ai.chat.copy_raw", bundle: .module) }
             static var copiedRaw: String { ModuleLocalization.localized("ai.chat.copied_raw", bundle: .module) }
@@ -1277,6 +1682,21 @@ enum L10n {
             static var openTimedOut: String {
                 ModuleLocalization.localized("ai.actions.open_timed_out", bundle: .module)
             }
+            static var openTimedOutProxyHint: String {
+                ModuleLocalization.localized("ai.actions.open_timed_out_proxy_hint", bundle: .module)
+            }
+            static var openTimedOutProxyHintLegacy: String {
+                ModuleLocalization.localized("ai.actions.open_timed_out_proxy_hint_legacy", bundle: .module)
+            }
+            static func openPreviewProxyBadge(_ endpoint: String) -> String {
+                String(
+                    format: ModuleLocalization.localized(
+                        "ai.actions.open_preview_proxy_badge %@",
+                        bundle: .module
+                    ),
+                    endpoint
+                )
+            }
             static var openDismissed: String {
                 ModuleLocalization.localized("ai.actions.open_dismissed", bundle: .module)
             }
@@ -1330,6 +1750,10 @@ enum L10n {
             }
             static var askAISynthesizePrompt: String {
                 ModuleLocalization.localized("ai.actions.ask_ai_synthesize_prompt", bundle: .module)
+            }
+            /// TAP 已通过：只收尾，禁止再写 actions / 修历史 bug。
+            static var askAISynthesizeAcceptedPrompt: String {
+                ModuleLocalization.localized("ai.actions.ask_ai_synthesize_accepted_prompt", bundle: .module)
             }
             static var askAISynthesizeDisplay: String {
                 ModuleLocalization.localized("ai.actions.ask_ai_synthesize_display", bundle: .module)
@@ -1486,6 +1910,9 @@ enum L10n {
             }
             static var statusNeedsFix: String {
                 ModuleLocalization.localized("ai.acceptance.status_needs_fix", bundle: .module)
+            }
+            static var statusExhausted: String {
+                ModuleLocalization.localized("ai.acceptance.status_exhausted", bundle: .module)
             }
             static var detailWeakDataSignal: String {
                 ModuleLocalization.localized("ai.acceptance.detail_weak_data_signal", bundle: .module)

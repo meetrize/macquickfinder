@@ -195,6 +195,10 @@ enum AppPreferences {
         static let skillAutoConfidence = "ai.skillAutoConfidence"
         /// 永不自动推荐的 skill id 列表。
         static let skillBlacklist = "ai.skillBlacklist"
+        /// 联网检索门控：`off` / `suggest` / `auto`。
+        static let webResearchGate = "ai.webResearchGate"
+        /// 会话默认联网模式：`off` / `light` / `deep`。
+        static let webResearchDefaultMode = "ai.webResearchDefaultMode"
     }
 }
 

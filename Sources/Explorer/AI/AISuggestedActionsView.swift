@@ -60,10 +60,21 @@ struct AISuggestedActionsView: View {
                         .labelsHidden()
                         .disabled(item.status != .pending || awaitingConfirmation || isApplying)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.displaySummary)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(statusColor(item.status))
-                            .textSelection(.enabled)
+                        if let httpURL = item.clickableHTTPURL {
+                            Text(item.displayStatusLabel)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(statusColor(item.status))
+                                .textSelection(.enabled)
+                            AIClickableURLButton(
+                                urlString: httpURL,
+                                tint: item.status.isFailed ? .red : .accentColor
+                            )
+                        } else {
+                            Text(item.displaySummary)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(statusColor(item.status))
+                                .textSelection(.enabled)
+                        }
                         if item.op == .shell,
                            item.status == .pending,
                            AIShellDetachRisk.detects(item.shellCommand) {

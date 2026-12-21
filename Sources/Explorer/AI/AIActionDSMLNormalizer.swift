@@ -2,13 +2,16 @@ import Foundation
 
 /// 将 DeepSeek 等模型泄漏到 `content` 的 DSML / 伪工具调用，归一成 ` ```meofind-actions` 围栏。
 /// 网关偶发不把 tool_calls 结构化；标记有全角 `｜`、ASCII `|`、双竖线 `||`、夹空格等变体。
+/// 同时兼容模型误用的 XML 标签：`<meofind-actions>…</meofind-actions>` / `<meofind-tools>…`。
 enum AIActionDSMLNormalizer {
-    /// 若含可疑工具标记则替换为标准围栏；否则原样返回。
+    /// 归一成标准 markdown 围栏；无特殊标记时原样返回。
     static func normalize(_ raw: String) -> String {
-        guard looksLikeDSML(raw) else { return raw }
+        // 先把尖括号标签改成 ``` 围栏，避免聊天里显示源码、且解析器认不到。
+        var text = rewriteAngleBracketMeoFindTags(raw)
+        guard looksLikeDSML(text) else { return text }
 
         // 先把常见变体压成规范 ASCII 标记，再结构化改写。
-        var text = canonicalizeMarkers(raw)
+        text = canonicalizeMarkers(text)
         for marker in ["｜DSML｜", "|DSML|"] {
             text = rewriteDSML(in: text, marker: marker)
         }
@@ -18,6 +21,76 @@ enum AIActionDSMLNormalizer {
             text = salvageActionsJSON(from: text)
         }
         return text
+    }
+
+    // MARK: - XML-style <meofind-actions> / <meofind-tools>
+
+    /// `<meofind-actions>[{…}]</meofind-actions>` → ```meofind-actions … ```
+    /// 流式未闭合时也改成围栏开头，便于分段 UI 出卡片而非裸标签。
+    static func rewriteAngleBracketMeoFindTags(_ raw: String) -> String {
+        var text = raw
+        for name in ["meofind-actions", "meofind-tools"] {
+            text = rewriteOneAngleBracketTag(in: text, name: name)
+        }
+        return text
+    }
+
+    private static func rewriteOneAngleBracketTag(in text: String, name: String) -> String {
+        let openNeedle = "<\(name)"
+        let closeNeedle = "</\(name)>"
+        var result = ""
+        var cursor = text.startIndex
+
+        while cursor < text.endIndex {
+            guard let open = text.range(
+                of: openNeedle,
+                options: [.caseInsensitive],
+                range: cursor..<text.endIndex
+            ) else {
+                result += text[cursor...]
+                break
+            }
+
+            // 确认是标签：`<meofind-actions` 后接空白或 `>`，避免误伤普通英文。
+            let afterName = open.upperBound
+            guard afterName < text.endIndex else {
+                result += text[cursor...]
+                break
+            }
+            let boundary = text[afterName]
+            guard boundary == ">" || boundary.isWhitespace || boundary == "/" else {
+                result += text[cursor..<afterName]
+                cursor = afterName
+                continue
+            }
+
+            result += text[cursor..<open.lowerBound]
+
+            guard let gt = text.range(of: ">", range: afterName..<text.endIndex) else {
+                // 开口标签未写完：保留原文，等下一帧流式补全。
+                result += text[open.lowerBound...]
+                break
+            }
+            let bodyStart = gt.upperBound
+
+            if let close = text.range(
+                of: closeNeedle,
+                options: [.caseInsensitive],
+                range: bodyStart..<text.endIndex
+            ) {
+                let body = String(text[bodyStart..<close.lowerBound])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                result += "\n```\(name)\n\(body)\n```\n"
+                cursor = close.upperBound
+            } else {
+                // 流式：只有开标签 → 转成未闭合围栏，交给分段渲染出「生成中」卡片。
+                let body = String(text[bodyStart...])
+                result += "\n```\(name)\n\(body)"
+                break
+            }
+        }
+
+        return result
     }
 
     static func looksLikeDSML(_ text: String) -> Bool {

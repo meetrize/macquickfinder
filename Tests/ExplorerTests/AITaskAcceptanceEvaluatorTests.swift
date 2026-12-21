@@ -71,4 +71,54 @@ final class AITaskAcceptanceEvaluatorTests: XCTestCase {
         XCTAssertEqual(plan.steps.first { $0.id == "done" }?.status, .passed)
         XCTAssertTrue(plan.isComplete)
     }
+
+    func testHTMLPlanSoftPassesPopulationRaceSignals() {
+        var plan = AITaskAcceptanceTemplates.makePlan(
+            kind: .htmlDataViz,
+            goal: "中国省级常住人口半世纪竞速",
+            maxRounds: 8
+        )
+        let sample = """
+        [MeoFind write]
+        写入 race.html （2000 字节）
+        status: ok
+
+        [MeoFind open]
+        url: /tmp/race.html
+        status: opened_in_preview
+        /tmp/race.html
+        --- page ---
+        中国省级常住人口 · 半世纪竞速
+        1978 广东 山东 河南 江苏 四川
+        人口 万人 排名
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        AITaskAcceptanceEvaluator.apply(parsed: parsed, to: &plan)
+        XCTAssertEqual(plan.steps.first { $0.id == "open" }?.status, .passed)
+        XCTAssertEqual(plan.steps.first { $0.id == "no_error_ui" }?.status, .passed)
+        XCTAssertEqual(plan.steps.first { $0.id == "has_data" }?.status, .passed)
+        XCTAssertTrue(plan.isComplete)
+    }
+
+    func testEmptyPageTextDoesNotHardFailNoErrorUI() {
+        var plan = AITaskAcceptanceTemplates.makePlan(
+            kind: .htmlDataViz,
+            goal: "canvas chart",
+            maxRounds: 8
+        )
+        let sample = """
+        [MeoFind open]
+        url: /tmp/c.html
+        status: opened_in_preview
+        /tmp/c.html
+        --- page ---
+
+        """
+        let parsed = AILocalActionResultParser.parse(content: sample, messageStatus: .ok)
+        AITaskAcceptanceEvaluator.apply(parsed: parsed, to: &plan)
+        XCTAssertEqual(plan.steps.first { $0.id == "open" }?.status, .passed)
+        XCTAssertNotEqual(plan.steps.first { $0.id == "no_error_ui" }?.status, .failed)
+        XCTAssertFalse(AITaskAcceptanceJudge.isHardFailure(plan: plan, parsed: parsed))
+        XCTAssertTrue(AITaskAcceptanceJudge.shouldInvoke(plan: plan, parsed: parsed))
+    }
 }

@@ -37,7 +37,7 @@ enum AIScriptBlockExtractor {
             let language = langRange.map { String(markdown[$0]) } ?? "shell"
             let code = String(markdown[codeRange]).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !code.isEmpty else { return nil }
-            // 跳过 meofind-actions（另有专用 UI）
+            // 跳过 meofind-actions / meofind-tools（另有专用 UI）
             if language.lowercased().contains("meofind") { return nil }
             return AIExtractedScriptBlock(language: language.isEmpty ? "shell" : language, code: code)
         }

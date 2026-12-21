@@ -77,6 +77,9 @@ struct AIPanelView: View {
                             resetSkillSuggestionPaging(for: skillSuggestion)
                         }
                 }
+                if let deepSuggestion = chat.deepResearchSuggestion {
+                    deepResearchSuggestionBanner(deepSuggestion)
+                }
                 if let warningMessage = chat.warningMessage {
                     Text(warningMessage)
                         .font(.system(size: 11))
@@ -452,7 +455,9 @@ struct AIPanelView: View {
     private var messageList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                // 必须用 VStack：切到「预览」再回来会重建本视图；LazyVStack 对未布局行估高不准，
+                // 再 scrollTo 底部时偏移会落在真实内容之外 → 聊天区一片空白（拖动一下才恢复）。
+                VStack(alignment: .leading, spacing: 10) {
                     if chat.activeMessages.isEmpty {
                         emptyState
                             .padding(.top, 24)
@@ -478,16 +483,18 @@ struct AIPanelView: View {
                         .id(Self.scrollBottomID)
                 }
                 .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .id(chat.activeSessionID)
             .onAppear {
                 // 冷启动 / 切回 AI 标签时滚到最新对话。
-                scrollToLatest(proxy: proxy, animated: false)
+                scrollToLatest(proxy: proxy, animated: false, remount: true)
             }
             .onChange(of: scrollBottomTrigger) { _ in
-                scrollToLatest(proxy: proxy, animated: false)
+                scrollToLatest(proxy: proxy, animated: false, remount: true)
             }
             .onChange(of: chat.activeSessionID) { _ in
-                scrollToLatest(proxy: proxy, animated: false)
+                scrollToLatest(proxy: proxy, animated: false, remount: true)
             }
             .onChange(of: chat.scrollToMessageID) { targetID in
                 guard let targetID else { return }
@@ -511,9 +518,13 @@ struct AIPanelView: View {
         }
     }
 
-    private func scrollToLatest(proxy: ScrollViewProxy, animated: Bool) {
+    private func scrollToLatest(
+        proxy: ScrollViewProxy,
+        animated: Bool,
+        remount: Bool = false
+    ) {
         guard !chat.activeMessages.isEmpty else { return }
-        // 等 LazyVStack 布局完成后再滚，避免切标签 / 冷启动时滚不到底。
+        // 等布局完成后再滚；切回标签时多等一帧，避免贴底滚到空白区。
         DispatchQueue.main.async {
             let scroll = {
                 proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
@@ -523,9 +534,13 @@ struct AIPanelView: View {
             } else {
                 scroll()
             }
-            // 二次校准：Markdown 表格等高内容异步撑开后仍贴底。
             DispatchQueue.main.async {
                 proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
+            }
+            if remount {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
+                }
             }
         }
     }
@@ -619,6 +634,30 @@ struct AIPanelView: View {
                     }
                 }
 
+                if isAssistant, isStreamingAssistant, let status = chat.webResearchStatus, !status.isEmpty {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(status)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if isAssistant {
+                    let paths = chat.webPathByAssistantID[message.id] ?? []
+                    let sources = chat.webSourcesByAssistantID[message.id] ?? []
+                    if !paths.isEmpty || !sources.isEmpty {
+                        webResearchEvidenceBlock(paths: paths, sources: sources)
+                    }
+                }
+
+                if isAssistant, let packet = chat.deepPacketsByAssistantID[message.id] {
+                    AIDeepResearchResultView(packet: packet) {
+                        chat.continueWithDeepAnswer(packet, cwd: cwd, selectedPaths: selectedPaths)
+                    }
+                }
+
                 if isAssistant, !isStreamingAssistant {
                     let parsed = AIActionParser.parseSuggestions(from: message.content)
                     if !parsed.isEmpty {
@@ -682,9 +721,18 @@ struct AIPanelView: View {
                     AIStreamingWaitingView(startedAt: chat.streamStartedAt)
                 }
             } else {
-                // 流式与定稿统一走分段渲染；顺带把泄漏的 DSML 归一成 meofind-actions 卡片。
+                // 流式与定稿统一走分段渲染；actions / tools 走友好卡片，避免裸 JSON。
                 let display = AIActionDSMLNormalizer.normalize(message.content)
-                if display.contains("```meofind-actions") || isStreamingAssistant {
+                let needsStructuredCards = display.contains("```meofind-actions")
+                    || display.contains("```meofind-tools")
+                    || display.contains("\"web_search\"")
+                    || display.contains("\"web_fetch\"")
+                    || display.contains("\"deep_research\"")
+                    || display.contains("\"query\"")
+                    || display.contains("\"op\"")
+                    || !MeoFindToolsParser.extractCalls(from: display).isEmpty
+                    || !AIActionParser.parseSuggestions(from: display).isEmpty
+                if needsStructuredCards || isStreamingAssistant {
                     AIStreamingAssistantContentView(content: display)
                 } else {
                     AIMarkdownView(markdown: display)
@@ -848,6 +896,7 @@ struct AIPanelView: View {
             HStack(spacing: 6) {
                 modePickerMenu
                 modelPickerButton
+                webResearchModeMenu
                 skillIntentMatchToggle
 
                 Text(L10n.AI.Chat.inputHint)
@@ -860,6 +909,197 @@ struct AIPanelView: View {
         }
         .padding(10)
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private var webResearchModeMenu: some View {
+        Menu {
+            ForEach(WebResearchMode.allCases) { mode in
+                Button {
+                    chat.webResearchMode = mode
+                } label: {
+                    if chat.webResearchMode == mode {
+                        Label(mode.title, systemImage: "checkmark")
+                    } else {
+                        Text(mode.title)
+                    }
+                }
+            }
+        } label: {
+            composerChipLabel(
+                title: webResearchChipTitle,
+                systemImage: "globe"
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .disabled(chat.webResearch.gate == .off)
+        .help(chat.webResearch.gate == .off
+              ? L10n.Settings.AI.WebResearch.doctorGateOff
+              : webResearchChipTitle)
+    }
+
+    private var webResearchChipTitle: String {
+        switch chat.webResearch.effectiveMode(chat.webResearchMode) {
+        case .off: return L10n.AI.WebResearch.chipOff
+        case .light: return L10n.AI.WebResearch.chipLight
+        case .deep: return L10n.AI.WebResearch.chipDeep
+        }
+    }
+
+    @ViewBuilder
+    private func webResearchEvidenceBlock(
+        paths: [WebResearchPathTrace],
+        sources: [AIToolSource]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !paths.isEmpty {
+                webPathBlock(paths)
+            }
+            if !sources.isEmpty {
+                webSourcesBlock(sources)
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    @ViewBuilder
+    private func webPathBlock(_ paths: [WebResearchPathTrace]) -> some View {
+        // 无标题「检索路径」：直接显示标签流；过宽才换行；多轮用 #n 区分。
+        SnippetFlowLayout(horizontalSpacing: 6, verticalSpacing: 5) {
+            ForEach(Array(paths.enumerated()), id: \.element.id) { index, trace in
+                if index > 0 {
+                    webPathRoundSeparator
+                }
+                webPathRoundTags(
+                    trace,
+                    roundIndex: index,
+                    showRoundIndex: paths.count > 1
+                )
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.AI.WebResearch.pathTitle)
+    }
+
+    /// 一轮调用的标签组（工具序号 + 级联步骤），作为 FlowLayout 的一个单元。
+    @ViewBuilder
+    private func webPathRoundTags(
+        _ trace: WebResearchPathTrace,
+        roundIndex: Int,
+        showRoundIndex: Bool
+    ) -> some View {
+        HStack(spacing: 4) {
+            if showRoundIndex {
+                Text("#\(roundIndex + 1)")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.primary.opacity(0.07))
+                    )
+                    .help(webPathToolFullLabel(trace.tool, index: roundIndex))
+            }
+            ForEach(Array(trace.steps.enumerated()), id: \.offset) { stepIndex, step in
+                if stepIndex > 0 || showRoundIndex {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(.quaternary)
+                }
+                webPathStepChip(
+                    step,
+                    isWinner: step.layer == trace.winner && step.outcome == .success
+                )
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(trace.compactSummary)
+    }
+
+    private var webPathRoundSeparator: some View {
+        Text("·")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(.quaternary)
+            .padding(.horizontal, 1)
+            .accessibilityHidden(true)
+    }
+
+    private func webPathToolFullLabel(_ tool: String, index: Int) -> String {
+        let name: String
+        switch tool {
+        case "web_search": name = L10n.AI.WebResearch.pathToolSearch
+        case "web_fetch": name = L10n.AI.WebResearch.pathToolFetch
+        default: name = tool
+        }
+        return "\(name) #\(index + 1)"
+    }
+
+    @ViewBuilder
+    private func webPathStepChip(_ step: WebResearchPathStep, isWinner: Bool) -> some View {
+        let tint: Color = {
+            switch step.outcome {
+            case .success: return .green
+            case .failed: return .orange
+            case .skipped: return .secondary
+            }
+        }()
+        HStack(spacing: 3) {
+            Circle()
+                .fill(tint.opacity(step.outcome == .skipped ? 0.35 : 0.9))
+                .frame(width: 5, height: 5)
+            Text(step.layer.title)
+                .font(.system(size: 10, weight: isWinner ? .semibold : .regular))
+            if let detail = step.detail, !detail.isEmpty, step.outcome != .skipped {
+                Text(detail)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(
+            Capsule(style: .continuous)
+                .fill(tint.opacity(isWinner ? 0.16 : 0.07))
+        )
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(tint.opacity(isWinner ? 0.45 : 0.16), lineWidth: 0.5)
+        )
+        .help(step.detail ?? step.layer.title)
+    }
+
+    @ViewBuilder
+    private func webSourcesBlock(_ sources: [AIToolSource]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.AI.WebResearch.sources)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+            ForEach(sources.prefix(8)) { source in
+                Button {
+                    if let url = URL(string: source.url) {
+                        NSWorkspace.shared.open(url)
+                    }
+                } label: {
+                    HStack(alignment: .top, spacing: 4) {
+                        Image(systemName: "link")
+                            .font(.system(size: 9))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(source.title.isEmpty ? source.url : source.title)
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                            Text(source.url)
+                                .font(.system(size: 9))
+                                .foregroundStyle(.tertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     /// 发送 / 停止：空内容灰、可发送绿、流式中为暂停环。
@@ -1121,6 +1361,41 @@ struct AIPanelView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.accentColor.opacity(0.06))
+    }
+
+    private func deepResearchSuggestionBanner(_ suggestion: DeepResearchSuggestion) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.AI.WebResearch.deepSuggestTitle)
+                .font(.system(size: 12, weight: .semibold))
+            if !suggestion.reason.isEmpty {
+                Text(suggestion.reason)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Button(L10n.AI.WebResearch.deepSuggestAccept) {
+                    chat.acceptDeepResearchSuggestionAndSend()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+
+                Button(L10n.AI.WebResearch.deepSuggestDismiss) {
+                    chat.dismissDeepResearchSuggestionAndSend()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button(L10n.Action.cancel) {
+                    chat.clearDeepResearchSuggestion()
+                }
+                .buttonStyle(.plain)
+                .controlSize(.small)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentColor.opacity(0.08))
     }
 
     private func resetSkillSuggestionPaging(for suggestion: SkillSuggestion) {

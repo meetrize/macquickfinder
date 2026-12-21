@@ -1,0 +1,35 @@
+---
+description: AI 实时检索与 Agentic Search；实现 WS-01~WS-17 时必须遵循
+alwaysApply: false
+---
+
+# AI 联网检索 / Agentic Search — Cursor 开发计划规则
+
+当用户或任务涉及 **联网搜索**、**TinySearch**、**deep_research**、**agentic-research**、**JiroSearch**、**OmniSeek**、**web_search / web_fetch**、**WS-0x**、或 `ai-web-search-agentic` 时，按本规则执行。
+
+## 权威文档
+
+| 文档 | 用途 |
+|------|------|
+| [docs/ai-web-search-agentic-plan.md](../../docs/ai-web-search-agentic-plan.md) | 架构、Issue、验收、顺序 |
+| [docs/ai-assistant-design.md](../../docs/ai-assistant-design.md) | AI 总设计 |
+| [docs/ai-skills-intent-match-design.md](../../docs/ai-skills-intent-match-design.md) | Skills 门控同构（勿抢权） |
+
+## 自动推进
+
+1. 打开 plan，找第一个未勾选的 WS Issue，按序实现，勿跳步。  
+2. `swift build` + 相关 `swift test`。  
+3. 有 UI 文案：xcstrings → `compile_localizations.sh` → L10n → L10nTests。  
+4. 勾选 plan；用户未要求不提交。  
+5. 行为变更后执行 `./build_install.sh`。  
+6. 继续下一 Issue，直到 WS-17 或阻塞；**WS-13/14 无明确缺口不开**。
+
+## 硬约束
+
+- **主路径**：`AIToolRegistry` + Adapter + 应用内 Tool Loop；MCP 是可选传输，不是产品语义中心。  
+- **Light 默认后端**：TinySearch 的 `search` / `scrape_urls` → 稳定工具名 `web_search` / `web_fetch`。  
+- **Deep**：委托 `deep_research`（agentic-research-engine）；默认不静默升级；门控对齐 Skills（`off`/`suggest`/`auto`）。  
+- **命名空间分离**：本机变更只用 `meofind-actions`；联网工具用原生 `tool_calls` 或 `meofind-tools` 围栏，禁止混写。  
+- **安全**：`web_fetch` 仅 http(s)；拒私网 / `file://`；响应截断；用户可关联网。  
+- **运行时**：未通过 Doctor 则不注册工具；勿假装零依赖（需 Python/uv 或后续 Sidecar）。  
+- **Jiro / OmniSeek**：仅 Phase 4 按需；勿在 Light 垂直切片未完成前引入。

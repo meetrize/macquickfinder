@@ -32,18 +32,23 @@ enum AITaskAcceptanceJudge {
         plan: AITaskAcceptancePlan,
         parsed: AILocalActionResultParser.Parsed
     ) -> Bool {
+        guard !plan.blocksAutoContinue else { return false }
         guard !plan.isComplete else { return false }
         guard !isHardFailure(plan: plan, parsed: parsed) else { return false }
 
         if plan.steps.contains(where: {
-            $0.status == .failed && $0.check == AITaskAcceptanceCheckID.pageTextHasSignal.rawValue
+            ($0.status == .failed || $0.status == .pending)
+                && $0.check == AITaskAcceptanceCheckID.pageTextHasSignal.rawValue
         }) {
             return true
         }
-        // open + 无错误 UI 已过，但仍有 pending/inconclusive 步骤
+        // open 已过，no_error 已过或仍 pending（空页），计划未完成 → Judge / Vision
         if plan.kind == .htmlDataViz,
            plan.steps.contains(where: { $0.id == "open" && $0.status == .passed }),
-           plan.steps.contains(where: { $0.id == "no_error_ui" && $0.status == .passed }),
+           plan.steps.contains(where: {
+               $0.id == "no_error_ui"
+                   && ($0.status == .passed || $0.status == .pending || $0.status == .skipped)
+           }),
            !plan.isComplete {
             return true
         }
@@ -74,7 +79,7 @@ enum AITaskAcceptanceJudge {
         let hasVision = previewImage != nil
         let visionRule = hasVision
             ? """
-            6. A rendered-page screenshot is attached. Use it when page text is thin: charts with real series → complete; blank/error/spinner UI → missing (has_data or no_error_ui).
+            7. A rendered-page screenshot is attached. Use it when page text is thin: charts with real series → complete; blank/error/spinner UI → missing (has_data or no_error_ui).
             """
             : ""
         let system = """
@@ -88,6 +93,7 @@ enum AITaskAcceptanceJudge {
         3. If page has substantive numbers/labels related to the goal even without exact keywords, complete is OK.
         4. Never invent files or pretend open succeeded without evidence.
         5. missing array uses step ids from the plan; may be empty when status=complete.
+        6. Canvas/SVG visualizations often have thin or empty innerText; if open succeeded and there is no error UI (or a screenshot shows a real chart), prefer complete—do NOT keep missing just to polish earlier prompt bugs.
         \(visionRule)
         """
         let user = """

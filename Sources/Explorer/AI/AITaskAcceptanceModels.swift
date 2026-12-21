@@ -51,6 +51,30 @@ struct AITaskAcceptancePlan: Equatable, Codable, Sendable {
     var maxRounds: Int
     /// 关联的助手消息（产出 actions 的那条）。
     var relatedAssistantMessageID: UUID?
+    /// 验收已通过并做过收尾（一次 synthesize 或明确停跑），禁止再自动续跑。
+    var didFinalize: Bool
+    /// 达到 `maxRounds` 仍未完成，硬停自动续跑。
+    var isExhausted: Bool
+
+    init(
+        goal: String,
+        kind: AITaskAcceptanceKind,
+        steps: [AITaskAcceptanceStep],
+        round: Int,
+        maxRounds: Int,
+        relatedAssistantMessageID: UUID? = nil,
+        didFinalize: Bool = false,
+        isExhausted: Bool = false
+    ) {
+        self.goal = goal
+        self.kind = kind
+        self.steps = steps
+        self.round = round
+        self.maxRounds = maxRounds
+        self.relatedAssistantMessageID = relatedAssistantMessageID
+        self.didFinalize = didFinalize
+        self.isExhausted = isExhausted
+    }
 
     var isComplete: Bool {
         let actionable = steps.filter { $0.id != "done" }
@@ -59,6 +83,11 @@ struct AITaskAcceptancePlan: Equatable, Codable, Sendable {
         let doneOK = steps.first(where: { $0.id == "done" })?.status == .passed
             || steps.first(where: { $0.id == "done" }) == nil
         return coreOK && hasPass && doneOK
+    }
+
+    /// 自动多轮续跑应停止（已收尾 / 轮次耗尽）。
+    var blocksAutoContinue: Bool {
+        didFinalize || isExhausted
     }
 
     var hasFailedStep: Bool {
@@ -79,6 +108,17 @@ struct AITaskAcceptancePlan: Equatable, Codable, Sendable {
         steps[index].status = status
         if let detail {
             steps[index].detail = detail
+        }
+    }
+
+    mutating func markFinalized() {
+        didFinalize = true
+    }
+
+    mutating func markExhausted(detail: String? = nil) {
+        isExhausted = true
+        if let detail, let step = currentStep {
+            setStatus(step.status, forStepID: step.id, detail: detail)
         }
     }
 }

@@ -383,22 +383,7 @@ struct AILocalActionResultView: View {
     }
 
     private func clickableURL(_ urlString: String) -> some View {
-        Button {
-            openWebOrFileURL(urlString)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "link")
-                    .font(.system(size: 10))
-                Text(urlString)
-                    .font(.system(size: 11, design: .monospaced))
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .multilineTextAlignment(.leading)
-            }
-            .foregroundStyle(Color.accentColor)
-        }
-        .buttonStyle(.plain)
-        .help(L10n.AI.Actions.localOpenURLHelp)
+        AIClickableURLButton(urlString: urlString)
     }
 
     private func statusBadge(text: String, color: Color) -> some View {
@@ -430,21 +415,6 @@ struct AILocalActionResultView: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(resolved, forType: .string)
         }
-    }
-
-    private func openWebOrFileURL(_ raw: String) {
-        if let url = AIURLPreviewController.parseUserEnteredURL(raw),
-           let scheme = url.scheme?.lowercased(),
-           scheme == "http" || scheme == "https" {
-            Task { @MainActor in
-                _ = await AIURLPreviewController.shared.presentAndLoad(url, timeout: 15)
-            }
-            return
-        }
-        if let url = URL(string: raw), NSWorkspace.shared.open(url) {
-            return
-        }
-        openPath(raw)
     }
 
     // MARK: - Labels / colors

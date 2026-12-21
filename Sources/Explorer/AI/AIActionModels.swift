@@ -71,6 +71,11 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
         case applied
         case failed(String)
         case skipped
+
+        var isFailed: Bool {
+            if case .failed = self { return true }
+            return false
+        }
     }
 
     let id: UUID
@@ -200,6 +205,32 @@ struct AIFileActionSuggestion: Identifiable, Equatable, Sendable {
         case .failed(let message):
             return "\(L10n.AI.Actions.statusFailed(message)) \(targetDetail)"
         }
+    }
+
+    /// 状态行（不含目标 URL/路径），便于旁边单独放可点链接。
+    var displayStatusLabel: String {
+        switch status {
+        case .pending:
+            return L10n.AI.Actions.opLabel(op, done: false)
+        case .applied:
+            return L10n.AI.Actions.opLabel(op, done: true)
+        case .skipped:
+            return L10n.AI.Actions.statusSkipped
+        case .failed(let message):
+            return L10n.AI.Actions.statusFailed(message)
+        }
+    }
+
+    /// `open` 且目标为 http(s) 时返回可点 URL。
+    var clickableHTTPURL: String? {
+        guard op == .open else { return nil }
+        let raw = openTarget.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = AIURLPreviewController.parseUserEnteredURL(raw),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return nil
+        }
+        return url.absoluteString
     }
 
     /// 兼容旧调用；等同 `displaySummary`。
