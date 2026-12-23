@@ -82,6 +82,17 @@ enum MeoFindToolsParser {
         return result.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// 助手已打开工具围栏（含未闭合 / 空 JSON），但 `extractCalls` 可能仍为空。
+    /// 用于流结束后收口：避免 UI 永久停在「正在准备联网检索」。
+    static func looksLikeToolsAttempt(_ content: String) -> Bool {
+        let normalized = AIActionDSMLNormalizer.rewriteAngleBracketMeoFindTags(content)
+        if normalized.range(of: fenceHeader) != nil { return true }
+        if normalized.range(of: "<meofind-tools", options: .caseInsensitive) != nil { return true }
+        // 未标注语言的 ``` 或 ```json 内已有可解析调用时，不算「空尝试」。
+        if !extractCalls(from: normalized).isEmpty { return true }
+        return false
+    }
+
     // MARK: - Fence scan
 
     private struct FencedBody {
@@ -212,7 +223,20 @@ enum MeoFindToolsParser {
                 continue
             }
             let body = String(content[bodyStart...]).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !parseCallsPayload(body).isEmpty {
+            let shouldStrip: Bool
+            if header == fenceHeader {
+                // 权威围栏：无论 JSON 是否可解析，未闭合都必须剥离，否则 UI 永久转圈。
+                shouldStrip = true
+            } else {
+                shouldStrip = !parseCallsPayload(body).isEmpty
+                    || body.isEmpty
+                    || body.contains("\"tool\"")
+                    || body.contains("web_search")
+                    || body.contains("web_fetch")
+                    || body.contains("deep_research")
+                    || body.contains("\"query\"")
+            }
+            if shouldStrip {
                 var result = content
                 result.removeSubrange(range.lowerBound..<content.endIndex)
                 return result

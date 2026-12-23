@@ -3,6 +3,8 @@ import SwiftUI
 /// 流式助手正文：Markdown 分段渲染；`meofind-actions` / `meofind-tools` 用卡片预览，不展示转义墙。
 struct AIStreamingAssistantContentView: View {
     let content: String
+    /// 仅在本气泡仍在流式生成时显示转圈；流结束后即使围栏未闭合也不应永久 ProgressView。
+    var isStreaming: Bool = true
 
     var body: some View {
         let segments = AIStreamingContentPresenter.segments(from: content)
@@ -26,9 +28,10 @@ struct AIStreamingAssistantContentView: View {
     @ViewBuilder
     private func meofindActionsCard(body: String, isComplete: Bool) -> some View {
         let drafts = AIStreamingContentPresenter.actionDrafts(from: body)
+        let showSpinner = isStreaming && !isComplete
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                if !isComplete {
+                if showSpinner {
                     ProgressView()
                         .controlSize(.small)
                 } else {
@@ -36,7 +39,7 @@ struct AIStreamingAssistantContentView: View {
                         .foregroundStyle(.green)
                         .font(.system(size: 12))
                 }
-                Text(isComplete
+                Text((isComplete || !isStreaming)
                      ? L10n.AI.Chat.streamingActionsReady
                      : L10n.AI.Chat.streamingActionsGenerating)
                     .font(.system(size: 11, weight: .semibold))
@@ -100,9 +103,10 @@ struct AIStreamingAssistantContentView: View {
     @ViewBuilder
     private func meofindToolsCard(body: String, isComplete: Bool) -> some View {
         let drafts = AIStreamingContentPresenter.toolDrafts(from: body)
+        let showSpinner = isStreaming && !isComplete
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                if !isComplete {
+                if showSpinner {
                     ProgressView()
                         .controlSize(.small)
                 } else {
@@ -110,7 +114,7 @@ struct AIStreamingAssistantContentView: View {
                         .foregroundStyle(Color.accentColor)
                         .font(.system(size: 12, weight: .semibold))
                 }
-                Text(isComplete
+                Text((isComplete || !isStreaming)
                      ? L10n.AI.Chat.streamingToolsReady
                      : L10n.AI.Chat.streamingToolsGenerating)
                     .font(.system(size: 11, weight: .semibold))
@@ -118,9 +122,11 @@ struct AIStreamingAssistantContentView: View {
             }
 
             if drafts.isEmpty {
-                Text(L10n.AI.Chat.streamingToolsWaiting)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                if isStreaming {
+                    Text(L10n.AI.Chat.streamingToolsWaiting)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 ForEach(drafts) { draft in
                     toolDraftRow(draft)
@@ -186,7 +192,7 @@ struct AIStreamingAssistantContentView: View {
     private func codeFenceCard(language: String, body: String, isComplete: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                if !isComplete {
+                if isStreaming && !isComplete {
                     ProgressView()
                         .controlSize(.small)
                 }

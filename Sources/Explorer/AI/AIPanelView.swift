@@ -733,7 +733,10 @@ struct AIPanelView: View {
                     || !MeoFindToolsParser.extractCalls(from: display).isEmpty
                     || !AIActionParser.parseSuggestions(from: display).isEmpty
                 if needsStructuredCards || isStreamingAssistant {
-                    AIStreamingAssistantContentView(content: display)
+                    AIStreamingAssistantContentView(
+                        content: display,
+                        isStreaming: isStreamingAssistant
+                    )
                 } else {
                     AIMarkdownView(markdown: display)
                 }

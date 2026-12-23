@@ -1615,12 +1615,36 @@ final class AIChatController: ObservableObject {
         assistantContent: String,
         provider: AIProviderConfig,
         model: AIModelConfig,
-        apiKey: String?
+        apiKey: String?,
+        allowIncompleteFenceRecovery: Bool = true
     ) async -> String {
         let mode = await MainActor.run { webResearch.effectiveMode(webResearchMode) }
-        guard mode == .light || mode == .deep else { return assistantContent }
+        guard mode == .light || mode == .deep else {
+            return MeoFindToolsParser.strippingToolFences(from: assistantContent)
+        }
         guard MeoFindToolsParser.extractCalls(from: assistantContent).isEmpty == false else {
-            return assistantContent
+            // 打开了 tools 围栏却无合法调用（流截断 / 空围栏）→ 再催一轮，保证能收口。
+            if allowIncompleteFenceRecovery,
+               MeoFindToolsParser.looksLikeToolsAttempt(assistantContent) {
+                let recovered = await recoverIncompleteToolsFence(
+                    assistantID: assistantID,
+                    sessionID: sessionID,
+                    assistantContent: assistantContent,
+                    provider: provider,
+                    model: model,
+                    apiKey: apiKey
+                )
+                return await continueAfterWebToolsIfNeeded(
+                    assistantID: assistantID,
+                    sessionID: sessionID,
+                    assistantContent: recovered,
+                    provider: provider,
+                    model: model,
+                    apiKey: apiKey,
+                    allowIncompleteFenceRecovery: false
+                )
+            }
+            return MeoFindToolsParser.strippingToolFences(from: assistantContent)
         }
 
         let maxRounds = await MainActor.run { max(1, webResearch.runtime.maxToolRounds) }
@@ -1909,6 +1933,78 @@ final class AIChatController: ObservableObject {
             return last.assistantDisplayContent
         }
         return fallbackDisplay
+    }
+
+    /// 未闭合 / 空 `meofind-tools` 围栏收口：剥离残缺围栏，再催模型补全调用或直接作答。
+    private func recoverIncompleteToolsFence(
+        assistantID: UUID,
+        sessionID: UUID,
+        assistantContent: String,
+        provider: AIProviderConfig,
+        model: AIModelConfig,
+        apiKey: String?
+    ) async -> String {
+        let cleaned = MeoFindToolsParser.strippingToolFences(from: assistantContent)
+        await MainActor.run {
+            sessions.updateMessage(
+                id: assistantID,
+                in: sessionID,
+                content: cleaned,
+                persistToDisk: true
+            )
+            streamingAssistantID = assistantID
+            webResearchStatus = L10n.AI.WebResearch.searching
+        }
+
+        let followUp = AIChatMessage(
+            role: .user,
+            content: WebResearchRecovery.incompleteToolsFenceFollowUpInstruction(),
+            displayPrompt: L10n.AI.WebResearch.searching,
+            hiddenFromUI: true
+        )
+        await MainActor.run {
+            sessions.appendMessage(followUp, to: sessionID)
+        }
+
+        let history = await MainActor.run {
+            (sessions.session(id: sessionID)?.messages ?? []).map { $0.asRequestMessage() }
+        }
+        let buffer = AIStreamTextBuffer()
+        let coalescer = AIStreamPublishCoalescer()
+        do {
+            try await AIChatService.streamCompletion(
+                provider: provider,
+                model: model,
+                apiKey: apiKey,
+                messages: history
+            ) { [weak self] delta in
+                buffer.append(delta)
+                coalescer.schedule {
+                    guard let self else { return }
+                    self.publishStreamSnapshot(
+                        buffer: buffer,
+                        assistantID: assistantID,
+                        sessionID: sessionID,
+                        persistToDisk: false
+                    )
+                }
+            }
+            let answered = await MainActor.run { () -> String in
+                self.publishStreamSnapshot(
+                    buffer: buffer,
+                    assistantID: assistantID,
+                    sessionID: sessionID,
+                    persistToDisk: true,
+                    finalizeEmptyAsError: false
+                )
+            }
+            if answered.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return cleaned.isEmpty ? L10n.AI.Chat.errorEmptyResponse : cleaned
+            }
+            return answered
+        } catch {
+            return cleaned.isEmpty ? L10n.AI.Chat.errorEmptyResponse : cleaned
+        }
     }
 
     @MainActor

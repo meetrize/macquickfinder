@@ -371,6 +371,36 @@ final class WebResearchToolTests: XCTestCase {
         XCTAssertEqual(actions.count, 1)
         XCTAssertEqual(actions[0].op, .open)
     }
+
+    func testIncompleteMeofindToolsFenceIsStrippedAndDetected() {
+        // 复现：前言 + 未闭合围栏 → 以前剥离失败，UI 永久「正在准备联网检索」。
+        let content = """
+        我会按规则只在
+
+        ```meofind-tools
+        """
+        XCTAssertTrue(MeoFindToolsParser.looksLikeToolsAttempt(content))
+        XCTAssertTrue(MeoFindToolsParser.extractCalls(from: content).isEmpty)
+        let stripped = MeoFindToolsParser.strippingToolFences(from: content)
+        XCTAssertFalse(stripped.contains("meofind-tools"))
+        XCTAssertTrue(stripped.contains("我会按规则只在"))
+        XCTAssertFalse(
+            WebResearchRecovery.incompleteToolsFenceFollowUpInstruction().isEmpty
+        )
+    }
+
+    func testUnclosedToolsFenceWithPartialJSONStillExtracts() {
+        let content = """
+        ```meofind-tools
+        {"tool":"web_search","args":{"query":"测试一下"}}
+        """
+        let calls = MeoFindToolsParser.extractCalls(from: content)
+        XCTAssertEqual(calls.count, 1)
+        XCTAssertEqual(calls[0].tool, .webSearch)
+        let stripped = MeoFindToolsParser.strippingToolFences(from: content)
+        XCTAssertFalse(stripped.contains("meofind-tools"))
+        XCTAssertTrue(stripped.isEmpty)
+    }
 }
 
 private extension Result {

@@ -192,4 +192,15 @@ enum WebResearchRecovery {
         Otherwise answer now.
         """
     }
+
+    /// 模型打开了 `meofind-tools` 围栏但未给出可解析调用（流截断 / 空围栏 / 前言后卡住）。
+    static func incompleteToolsFenceFollowUpInstruction() -> String {
+        """
+        Your previous assistant reply opened a ```meofind-tools fence but did NOT finish a valid JSON tool call.
+        Do one of the following NOW (pick exactly one):
+        1) If the user needs current/external info: emit ONE complete ```meofind-tools fence with a valid web_search (or web_fetch) JSON object, then stop. No Chinese/English preamble before the fence.
+        2) If no web lookup is needed: answer the user directly in natural language. Do NOT open another empty tools fence.
+        Never leave an unclosed fence.
+        """
+    }
 }

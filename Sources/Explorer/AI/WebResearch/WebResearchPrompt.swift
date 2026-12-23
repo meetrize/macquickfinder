@@ -24,6 +24,8 @@ enum WebResearchPrompt {
             "- Emit tool calls ONLY inside a ```meofind-tools fence (not ```json). One object or a JSON array of objects.",
             "- Example: ```meofind-tools\\n{\"tool\":\"web_search\",\"args\":{\"query\":\"特斯拉 股价\"}}\\n```",
             "- `web_search` args: `query` or `items:[{query}]`. `web_fetch` args: `url` or `items:[{url,query?}]`.",
+            "- If you call tools: open the fence immediately — no preamble like「我会按规则…」. Close the fence in the same reply with valid JSON.",
+            "- If no web lookup is needed: answer directly. Never open an empty or incomplete meofind-tools fence.",
             "- Keep file changes in ```meofind-actions only; never mix search into actions.",
             "## Cross-source (local + web)",
             "- When the user attached local files/folders AND needs web guidance: gather web evidence first, cite it, then propose ```meofind-actions` for local changes.",
