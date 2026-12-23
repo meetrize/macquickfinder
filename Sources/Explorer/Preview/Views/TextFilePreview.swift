@@ -53,6 +53,8 @@ struct TextFilePreview: NSViewRepresentable {
         textView.isRichText = true
         textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         textView.textContainer?.lineFragmentPadding = 0
+        // EWP-02：大文档按需排版，避免 invalidateLayout 时一次性排到 EOF。
+        textView.layoutManager?.allowsNonContiguousLayout = true
         Self.applyTextContainerInset(to: textView, showLineNumbers: showLineNumbers, edgeInset: textContentInset)
         textView.textStorage?.setAttributedString(
             TextSyntaxHighlighter.makePlainText(text: text, fontSize: fontSize)

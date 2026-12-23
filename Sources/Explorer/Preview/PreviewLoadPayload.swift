@@ -49,8 +49,17 @@ struct PreviewLoadPayload {
         PreviewLoadPayload(officeURL: officeURL, textContent: content)
     }
 
+    /// EWP-05：默认 text 模式只带截断纯文本，不持有 `officeRichText`。
+    static func wordDocumentText(_ content: String) -> PreviewLoadPayload {
+        PreviewLoadPayload(textContent: TextFilePreviewReader.truncateForPreview(content))
+    }
+
+    /// 格式化模式 / RTF 默认：截断纯文本 + 富文本（可同时保留 text 以便切回）。
     static func wordDocument(text content: String, richText: NSAttributedString) -> PreviewLoadPayload {
-        PreviewLoadPayload(officeRichText: richText, textContent: content)
+        PreviewLoadPayload(
+            officeRichText: richText,
+            textContent: TextFilePreviewReader.truncateForPreview(content)
+        )
     }
 
     static func epub(_ package: EpubPreviewPackage) -> PreviewLoadPayload {

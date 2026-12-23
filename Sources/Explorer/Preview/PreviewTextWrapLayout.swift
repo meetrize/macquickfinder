@@ -2,6 +2,26 @@ import AppKit
 
 /// 文本预览自动换行的布局与段落样式统一配置。
 enum PreviewTextWrapLayout {
+    /// 超过此字符数不再 `ensureLayout(for: textContainer)` 排到 EOF（EWP-02）。
+    /// 大文档只预排首段预算，其余交给非连续 layout 在滚动时补齐。
+    static let eagerEnsureLayoutCharacterLimit = 20_000
+
+    enum EnsureLayoutStrategy: Equatable {
+        /// 小文档：排满 textContainer（与旧行为一致）。
+        case entireContainer
+        /// 大文档：仅 ensure 该字符范围。
+        case characterPrefix(length: Int)
+    }
+
+    /// 纯逻辑：按文档长度选择 ensure 策略（供实现与单元测试共用）。
+    static func ensureLayoutStrategy(documentLength: Int) -> EnsureLayoutStrategy {
+        guard documentLength > 0 else { return .characterPrefix(length: 0) }
+        if documentLength <= eagerEnsureLayoutCharacterLimit {
+            return .entireContainer
+        }
+        return .characterPrefix(length: eagerEnsureLayoutCharacterLimit)
+    }
+
     static func effectiveContentWidth(for scrollView: NSScrollView) -> CGFloat {
         scrollView.layoutSubtreeIfNeeded()
         scrollView.tile()
@@ -80,11 +100,24 @@ enum PreviewTextWrapLayout {
     }
 
     static func invalidateLayout(textView: NSTextView) {
-        if let textContainer = textView.textContainer {
-            textView.layoutManager?.ensureLayout(for: textContainer)
-        }
         textView.needsLayout = true
         textView.needsDisplay = true
+
+        guard let layoutManager = textView.layoutManager else { return }
+        // 非连续 layout：滚动时再补排，避免一次排到文档末尾卡死主线程。
+        layoutManager.allowsNonContiguousLayout = true
+
+        let length = textView.textStorage?.length ?? (textView.string as NSString).length
+        switch ensureLayoutStrategy(documentLength: length) {
+        case .entireContainer:
+            if let textContainer = textView.textContainer {
+                layoutManager.ensureLayout(for: textContainer)
+            }
+        case .characterPrefix(let prefixLength):
+            guard prefixLength > 0, length > 0 else { return }
+            let range = NSRange(location: 0, length: min(prefixLength, length))
+            layoutManager.ensureLayout(forCharacterRange: range)
+        }
     }
 
     static func installContentWidthTracking(

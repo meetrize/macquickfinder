@@ -246,6 +246,9 @@ struct FileContentView: View {
                         if abs(session.office.zoomScale - zoomScale) > 0.001 {
                             session.office.zoomScale = zoomScale
                         }
+                    },
+                    onPreviewSettled: {
+                        session.finishWordDocumentModeSwitch()
                     }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -379,8 +382,15 @@ struct FileContentView: View {
         .onChange(of: session.office.spreadsheetMode) { _ in
             previewTextSelectionActive = false
         }
-        .onChange(of: session.office.wordDocumentMode) { _ in
+        .onChange(of: session.office.wordDocumentMode) { newMode in
             previewTextSelectionActive = false
+            guard PreviewTypeClassifier.isWordDocumentFile(fileExtension) else { return }
+            switch newMode {
+            case .formatted:
+                session.loadWordDocumentFormattedContentIfNeeded()
+            case .text:
+                session.releaseWordDocumentRichTextKeepingText()
+            }
         }
         .onChange(of: session.text.htmlMode) { newMode in
             guard PreviewTypeClassifier.isHtmlFile(item.url.pathExtension) else { return }

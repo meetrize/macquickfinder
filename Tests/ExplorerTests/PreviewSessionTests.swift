@@ -131,7 +131,8 @@ final class PreviewSessionTests: XCTestCase {
             )
         )
         session.content.textContent = "Hello"
-        session.content.officeRichText = NSAttributedString(string: "Hello")
+        // EWP-05：text 模式不要求已加载 officeRichText 也可切换。
+        session.content.officeRichText = nil
         session.office.wordDocumentMode = WordDocumentDisplayMode.text
         let items = session.previewToolbarItems(for: session.file)
         let ids = Set(items.map(\.id))

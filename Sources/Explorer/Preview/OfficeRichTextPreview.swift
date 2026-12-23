@@ -35,6 +35,7 @@ struct OfficeRichTextPreview: NSViewRepresentable {
         textView.isRichText = true
         textView.usesAdaptiveColorMappingForDarkAppearance = true
         textView.textContainer?.lineFragmentPadding = 0
+        textView.layoutManager?.allowsNonContiguousLayout = true
         applyTextContainerInset(textContentInset, to: textView)
         configureLayout(textView: textView, scrollView: scrollView, wrapLines: wrapLines)
         textView.textStorage?.setAttributedString(attributedText)

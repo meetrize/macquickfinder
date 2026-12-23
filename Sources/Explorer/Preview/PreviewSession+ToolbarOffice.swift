@@ -13,19 +13,48 @@ extension PreviewSession {
     func previewWordDocumentToolbarItems(for item: FileItem) -> [PreviewToolbarOverflowModel] {
         var items: [PreviewToolbarOverflowModel] = []
 
-        if !content.textContent.isEmpty, content.officeRichText != nil {
-            items.append(
-                previewToolbarIconItem(
-                    id: "word-document-toggle-mode",
-                    title: office.wordDocumentMode == .text
-                        ? L10n.Preview.Toolbar.wordDocumentToFormatted
-                        : L10n.Preview.Toolbar.wordDocumentToText,
-                    systemImage: office.wordDocumentMode == .text ? "doc.richtext" : "doc.plaintext",
-                    action: { [self] in
-                        office.wordDocumentMode = office.wordDocumentMode == .text ? .formatted : .text
-                    }
+        // EWP-05：有纯文本即可切换；格式化内容按需加载，不要求已有 officeRichText。
+        if !content.textContent.isEmpty {
+            let toggleTitle = office.wordDocumentMode == .text
+                ? L10n.Preview.Toolbar.wordDocumentToFormatted
+                : L10n.Preview.Toolbar.wordDocumentToText
+            let toggleImage = office.wordDocumentMode == .text ? "doc.richtext" : "doc.plaintext"
+            if office.isWordDocumentModeSwitching {
+                items.append(
+                    PreviewToolbarOverflowModel(
+                        id: "word-document-toggle-mode",
+                        menuTitle: toggleTitle,
+                        menuSystemImage: "progress.indicator",
+                        isDisabled: true,
+                        estimatedWidth: 20,
+                        menuAction: {},
+                        content: AnyView(
+                            ProgressView()
+                                .progressViewStyle(.circular)
+                                .controlSize(.small)
+                                .frame(width: 18, height: 18)
+                                .instantHoverTooltip(toggleTitle)
+                        )
+                    )
                 )
-            )
+            } else {
+                items.append(
+                    previewToolbarIconItem(
+                        id: "word-document-toggle-mode",
+                        title: toggleTitle,
+                        systemImage: toggleImage,
+                        action: { [self] in
+                            let next: WordDocumentDisplayMode =
+                                office.wordDocumentMode == .text ? .formatted : .text
+                            // 仅切到格式化（QL）需要等待；切回纯文本立即可用，不闪转圈。
+                            if next == .formatted {
+                                office.isWordDocumentModeSwitching = true
+                            }
+                            office.wordDocumentMode = next
+                        }
+                    )
+                )
+            }
         }
 
         if office.wordDocumentMode == .formatted {

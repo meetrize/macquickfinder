@@ -1,0 +1,44 @@
+---
+description: 外部打开 + Word 预览卡顿改造；实现 EWP-01~EWP-12 时必须遵循
+alwaysApply: false
+---
+
+# 外部打开 + Word 预览响应 — Cursor 开发计划规则
+
+当用户或任务涉及**微信/外部打开后预览 Word 变慢**、**docx 卡顿**、**EWP-0x**、或 `performance-external-word-preview` 文档时，必须按本规则执行。
+
+## 权威文档
+
+| 文档 | 用途 |
+|------|------|
+| [docs/performance-external-word-preview-design.md](../../docs/performance-external-word-preview-design.md) | 假设验证、根因、方案红线 |
+| [docs/performance-external-word-preview-plan.md](../../docs/performance-external-word-preview-plan.md) | Issue 拆分、验收清单 |
+
+**设计冲突时**：以 design 为准；plan 仅负责排期与 checkbox。
+
+## 范围（必须遵守）
+
+### 必须做
+
+- P0 优先：Word 纯文本字符上限 + 禁止对未截断全文 `ensureLayout(for: textContainer)` 排到 EOF
+- 默认 text 模式最终不长期持有巨型 `officeRichText`（见 EWP-05）
+- 超预算 / 超时降级 Quick Look 或友好失败
+- 外部独立预览同级列举不得长期堵在 MainActor
+- 新 UI 文案：`Localizable.xcstrings` + `L10n` + `compile_localizations.sh` + `L10nTests`
+- 回归用 `Scripts/perf_docx_preview_bench/` 与 plan §EWP-12
+
+### 禁止做
+
+- 为「更快」引入完整第三方 Office 引擎（本轮非目标）
+- 在单个 PR 混合无关多标签大重构（多窗策略仅 EWP-09）
+- 恢复主线程同步全文 OOXML / `textutil` 无超时
+- 只改普通 `TextFilePreviewReader` 上限却让 Word 路径继续绕过截断
+
+## 实现顺序
+
+按 [performance-external-word-preview-plan.md](../../docs/performance-external-word-preview-plan.md)：P0（EWP-01~04）→ P1（EWP-05~08）→ P2（EWP-09~12）。  
+完成一 Issue 后在 plan 中勾选，再进入下一 Issue。
+
+## 完成后
+
+勾选对应 checkbox；若行为与 design 有意偏差，先改 design 再改代码。行为改动完成后执行 `./build_install.sh`。

@@ -14,6 +14,19 @@ enum PreviewContentLoader {
         }.value
     }
 
+    /// EWP-05：默认 Word 预览只取纯文本，避免 RTF 往返与会话常驻 attributed。
+    static func loadDOCXPlainText(from url: URL) async -> String? {
+        try? await Task.detached(priority: .userInitiated) {
+            try OfficeDocumentPreviewLoader.loadDOCXPlainText(from: url)
+        }.value
+    }
+
+    static func loadDOCPlainText(from url: URL) async -> String? {
+        try? await Task.detached(priority: .userInitiated) {
+            try OfficeDocumentPreviewLoader.loadDOCPlainText(from: url)
+        }.value
+    }
+
     static func loadDOCXRichText(from url: URL) async -> NSAttributedString? {
         await loadOfficeRichText {
             try OfficeDocumentPreviewLoader.loadDOCXRTFData(from: url)

@@ -120,8 +120,9 @@ extension PreviewSession {
 
     private func loadDOCXPreview(url: URL, itemID: String) async {
         guard !Task.isCancelled else { return }
-        if let richText = await PreviewContentLoader.loadDOCXRichText(from: url) {
-            await applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
+        // EWP-05：默认纯文本路径不导出 RTF、不常驻 officeRichText。
+        if let plain = await PreviewContentLoader.loadDOCXPlainText(from: url) {
+            await applyLoadPayload(.wordDocumentText(plain), expectedItemID: itemID)
             office.wordDocumentMode = .text
         } else {
             await applyLoadPayload(.office(url: url), expectedItemID: itemID)
@@ -131,8 +132,8 @@ extension PreviewSession {
 
     private func loadDOCPreview(url: URL, itemID: String) async {
         guard !Task.isCancelled else { return }
-        if let richText = await PreviewContentLoader.loadDOCRichText(from: url) {
-            await applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
+        if let plain = await PreviewContentLoader.loadDOCPlainText(from: url) {
+            await applyLoadPayload(.wordDocumentText(plain), expectedItemID: itemID)
             office.wordDocumentMode = .text
         } else {
             await applyLoadPayload(.office(url: url), expectedItemID: itemID)
@@ -142,6 +143,7 @@ extension PreviewSession {
 
     private func loadRTFPreview(url: URL, itemID: String) async {
         guard !Task.isCancelled else { return }
+        // RTF 默认格式化预览，仍一次加载 richText（无 OOXML→RTF 往返成本）。
         if let richText = await PreviewContentLoader.loadRTFRichText(from: url) {
             await applyLoadPayload(.wordDocument(text: richText.string, richText: richText), expectedItemID: itemID)
             office.wordDocumentMode = .formatted

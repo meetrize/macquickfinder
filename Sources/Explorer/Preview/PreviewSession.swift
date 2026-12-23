@@ -41,6 +41,8 @@ final class PreviewSession: ObservableObject, Identifiable {
 
     var loadTask: Task<Void, Never>?
     var imageResolutionUpgradeTask: Task<Void, Never>?
+    /// Word 格式化懒加载（EWP-05）；与主 `loadTask` 分离，便于切回 text 时单独取消。
+    var wordFormattedLoadTask: Task<Void, Never>?
     /// 当前 `content` 所对应的文件 ID；用于避免同一文件重复整页重载。
     @Published var contentLoadedItemID: String?
     /// 已同步落过「无法预览」的文件 ID，避免 FileContentView 再跑一遍加载任务。
@@ -145,11 +147,13 @@ final class PreviewSession: ObservableObject, Identifiable {
     }
 
     func cancelLoad() {
-        let hadActiveTask = loadTask != nil
+        let hadActiveTask = loadTask != nil || wordFormattedLoadTask != nil
         loadTask?.cancel()
         loadTask = nil
         imageResolutionUpgradeTask?.cancel()
         imageResolutionUpgradeTask = nil
+        wordFormattedLoadTask?.cancel()
+        wordFormattedLoadTask = nil
         content.mediaPlayer?.pause()
         if hadActiveTask, case .loading = content.loadPhase {
             content.loadPhase = .idle

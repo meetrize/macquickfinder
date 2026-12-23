@@ -19,7 +19,20 @@ enum OfficeDocumentPreviewLoader {
         }
     }
 
-    /// 后台线程加载 docx 并导出 RTF `Data`，便于跨并发边界传递。
+    /// 仅取纯文本（EWP-05 默认预览路径）：不做 RTF 导出，调用方截断后即可丢弃 attributed。
+    static func loadDOCXPlainText(from url: URL) throws -> String {
+        let plain = try loadDOCX(from: url).string
+        guard !plain.isEmpty else { throw LoaderError.emptyDocument }
+        return plain
+    }
+
+    static func loadDOCPlainText(from url: URL) throws -> String {
+        let plain = try loadDOC(from: url).string
+        guard !plain.isEmpty else { throw LoaderError.emptyDocument }
+        return plain
+    }
+
+    /// 后台线程加载 docx 并导出 RTF `Data`，便于跨并发边界传递（格式化懒加载）。
     static func loadDOCXRTFData(from url: URL) throws -> Data {
         try exportRTFData(from: try loadDOCX(from: url))
     }

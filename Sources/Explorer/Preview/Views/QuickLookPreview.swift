@@ -8,18 +8,21 @@ struct QuickLookPreview: NSViewRepresentable {
     let navigateRevision: UInt
     let navigateAction: OfficePreviewNavigateAction?
     let onStateChanged: (_ currentPage: Int, _ pageCount: Int, _ zoomScale: CGFloat) -> Void
+    var onPreviewSettled: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> OfficePreviewHostView {
         let host = OfficePreviewHostView()
         guard let qlView = QLPreviewView(frame: .zero, style: .normal) else {
+            onPreviewSettled?()
             return host
         }
         qlView.previewItem = url as NSURL
         host.onStateChanged = { currentPage, pageCount, zoomPercent in
             onStateChanged(currentPage, pageCount, CGFloat(zoomPercent) / 100.0)
         }
+        host.onPreviewSettled = onPreviewSettled
         host.embed(qlView)
         context.coordinator.hostView = host
         context.coordinator.lastReloadToken = reloadToken
@@ -32,6 +35,7 @@ struct QuickLookPreview: NSViewRepresentable {
         host.onStateChanged = { currentPage, pageCount, zoomPercent in
             onStateChanged(currentPage, pageCount, CGFloat(zoomPercent) / 100.0)
         }
+        host.onPreviewSettled = onPreviewSettled
 
         if context.coordinator.lastReloadToken != reloadToken {
             guard let qlView = host.qlPreviewView ?? makePreviewView() else { return }

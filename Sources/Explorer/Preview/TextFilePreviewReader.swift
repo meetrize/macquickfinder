@@ -4,6 +4,12 @@ enum TextFilePreviewReader {
     static let maxCharacters = 60_000
     static let truncationMarker = "\n\n[Content truncated...]"
 
+    /// 将预览纯文本截断到 `maxCharacters`，并附加 truncation marker（Word / 普通文本共用）。
+    static func truncateForPreview(_ content: String) -> String {
+        guard content.count > maxCharacters else { return content }
+        return String(content.prefix(maxCharacters)) + truncationMarker
+    }
+
     static func readPreview(from url: URL) throws -> String {
         let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let handle = try FileHandle(forReadingFrom: url)
@@ -20,7 +26,7 @@ enum TextFilePreviewReader {
         }
 
         if content.count > maxCharacters {
-            content = String(content.prefix(maxCharacters)) + truncationMarker
+            content = truncateForPreview(content)
         } else if fileSize > data.count {
             content += truncationMarker
         }

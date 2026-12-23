@@ -311,6 +311,8 @@ final class PreviewSessionOfficeState: ObservableObject {
     @Published var panMode = false
     @Published var spreadsheetMode: SpreadsheetDisplayMode = .text
     @Published var wordDocumentMode: WordDocumentDisplayMode = .text
+    /// Word 纯文本 ↔ 格式化切换进行中：工具栏切换钮显示转圈，就绪后清除。
+    @Published var isWordDocumentModeSwitching = false
 
     func resetToolbar() {
         reloadToken = 0
@@ -322,6 +324,7 @@ final class PreviewSessionOfficeState: ObservableObject {
         panMode = false
         spreadsheetMode = .text
         wordDocumentMode = .text
+        isWordDocumentModeSwitching = false
     }
 
     func sendNavigate(_ action: OfficePreviewNavigateAction) {

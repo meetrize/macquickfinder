@@ -22,8 +22,11 @@ final class OfficePreviewHostView: NSView {
     private var lastPublishedPage = -1
     private var lastPublishedPageCount = -1
     private var lastPublishedZoomPercent = -1
+    private var didNotifyPreviewSettled = false
 
     var onStateChanged: ((_ currentPage: Int, _ pageCount: Int, _ zoomPercent: Int) -> Void)?
+    /// Quick Look 内容出现或超时兜底时回调一次（Word 模式切换转圈结束用）。
+    var onPreviewSettled: (() -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -49,6 +52,7 @@ final class OfficePreviewHostView: NSView {
         qlPreviewView = qlView
         zoomBackend = nil
         appliedZoomScale = 1.0
+        didNotifyPreviewSettled = false
 
         configureQLView(qlView)
         addSubview(qlView)
@@ -66,6 +70,7 @@ final class OfficePreviewHostView: NSView {
         qlPreviewView?.previewItem = url as NSURL
         zoomBackend = nil
         appliedZoomScale = 1.0
+        didNotifyPreviewSettled = false
         configureQLView(qlPreviewView)
         scheduleContentDiscovery()
     }
@@ -128,7 +133,27 @@ final class OfficePreviewHostView: NSView {
                 self.enableQuickLookTextSelection(in: qlView)
                 self.applyCurrentZoom()
                 self.publishStateIfNeeded(force: false)
+                // 首轮有内容即 settled；2s 兜底一定结束（避免工具栏转圈挂死）。
+                self.notifyPreviewSettledIfNeeded(force: delay >= 2.0)
             }
+        }
+    }
+
+    private func notifyPreviewSettledIfNeeded(force: Bool) {
+        guard !didNotifyPreviewSettled else { return }
+        guard force || hasRenderablePreviewContent() else { return }
+        didNotifyPreviewSettled = true
+        onPreviewSettled?()
+    }
+
+    private func hasRenderablePreviewContent() -> Bool {
+        guard let qlView = qlPreviewView else { return false }
+        if qlPageCount(in: qlView) > 0 { return true }
+        if findWKWebView(in: qlView) != nil { return true }
+        if findPDFContainer(in: qlView) != nil { return true }
+        if findLayerBasedContainer(in: qlView) != nil { return true }
+        return qlView.subviews.contains { sub in
+            sub.bounds.width > 1 && sub.bounds.height > 1 && !sub.subviews.isEmpty
         }
     }
 

@@ -190,3 +190,13 @@ flowchart TD
 - 不要关掉 FSEvents 自动刷新（除非做成可选设置）
 - 不要把缩略图改成「全目录一次性生成」
 - 不要为省内存去掉预览、脚本、目录大小等已交付功能
+
+---
+
+## 相关专题（后续）
+
+| 专题 | 文档 |
+|------|------|
+| 多标签响应 | [`performance-multitab.md`](./performance-multitab.md) |
+| Mermaid / 粘贴 | [`performance-responsiveness-mermaid-paste.md`](./performance-responsiveness-mermaid-paste.md) |
+| **外部打开 + Word 预览卡顿** | [`performance-external-word-preview-design.md`](./performance-external-word-preview-design.md) · [`performance-external-word-preview-plan.md`](./performance-external-word-preview-plan.md) |
