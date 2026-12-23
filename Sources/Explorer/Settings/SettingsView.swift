@@ -22,6 +22,12 @@ struct SettingsView: View {
                 }
                 .tag(SettingsTab.snippets)
 
+            ContextMenuActionsSettingsTab()
+                .tabItem {
+                    Label(L10n.Settings.Tab.contextMenu, systemImage: "contextualmenu.and.cursorarrow")
+                }
+                .tag(SettingsTab.contextMenu)
+
             PreviewSettingsTab(
                 prefillExtension: $previewPrefillExtension,
                 showEditor: $showPreviewRuleEditor

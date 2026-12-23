@@ -30,6 +30,45 @@ enum L10n {
         static var downloads: String { ModuleLocalization.localized("folder.downloads", bundle: .module) }
     }
 
+    enum ContextMenu {
+        static var confirmTitle: String {
+            ModuleLocalization.localized("context_menu.confirm_title", bundle: .module)
+        }
+        static func confirmMessage(_ title: String) -> String {
+            String(
+                format: ModuleLocalization.localizedFromTable(
+                    "context_menu.confirm_message %@",
+                    bundle: .module
+                ),
+                title
+            )
+        }
+        static var errorTitle: String {
+            ModuleLocalization.localized("context_menu.error_title", bundle: .module)
+        }
+        static var errorNoApp: String {
+            ModuleLocalization.localized("context_menu.error_no_app", bundle: .module)
+        }
+        static var errorNeedsSelection: String {
+            ModuleLocalization.localized("context_menu.error_needs_selection", bundle: .module)
+        }
+        static var errorNoShell: String {
+            ModuleLocalization.localized("context_menu.error_no_shell", bundle: .module)
+        }
+        static var errorNoSnippet: String {
+            ModuleLocalization.localized("context_menu.error_no_snippet", bundle: .module)
+        }
+        static var errorSnippetMissing: String {
+            ModuleLocalization.localized("context_menu.error_snippet_missing", bundle: .module)
+        }
+        static var errorNoDestination: String {
+            ModuleLocalization.localized("context_menu.error_no_destination", bundle: .module)
+        }
+        static var chooseDestination: String {
+            ModuleLocalization.localized("context_menu.choose_destination", bundle: .module)
+        }
+    }
+
     enum Action {
         static var open: String { ModuleLocalization.localized("action.open", bundle: .module) }
         static var openInNewWindow: String { ModuleLocalization.localized("action.open_in_new_window", bundle: .module) }
@@ -290,9 +329,210 @@ enum L10n {
         enum Tab {
             static var general: String { ModuleLocalization.localized("settings.tab.general", bundle: .module) }
             static var snippets: String { ModuleLocalization.localized("settings.tab.snippets", bundle: .module) }
+            static var contextMenu: String {
+                ModuleLocalization.localized("settings.tab.context_menu", bundle: .module)
+            }
             static var preview: String { ModuleLocalization.localized("settings.tab.preview", bundle: .module) }
             static var shortcuts: String { ModuleLocalization.localized("settings.tab.shortcuts", bundle: .module) }
             static var ai: String { ModuleLocalization.localized("settings.tab.ai", bundle: .module) }
+        }
+
+        enum ContextMenu {
+            static var listHeader: String {
+                ModuleLocalization.localized("settings.context_menu.list_header", bundle: .module)
+            }
+            static var add: String {
+                ModuleLocalization.localized("settings.context_menu.add", bundle: .module)
+            }
+            static var delete: String {
+                ModuleLocalization.localized("settings.context_menu.delete", bundle: .module)
+            }
+            static var templates: String {
+                ModuleLocalization.localized("settings.context_menu.templates", bundle: .module)
+            }
+            static var untitled: String {
+                ModuleLocalization.localized("settings.context_menu.untitled", bundle: .module)
+            }
+            static var enabled: String {
+                ModuleLocalization.localized("settings.context_menu.enabled", bundle: .module)
+            }
+            static var title: String {
+                ModuleLocalization.localized("settings.context_menu.title", bundle: .module)
+            }
+            static var iconSFSymbol: String {
+                ModuleLocalization.localized("settings.context_menu.icon_sf_symbol", bundle: .module)
+            }
+            static var sectionBasics: String {
+                ModuleLocalization.localized("settings.context_menu.section_basics", bundle: .module)
+            }
+            static var sectionVisibility: String {
+                ModuleLocalization.localized("settings.context_menu.section_visibility", bundle: .module)
+            }
+            static var sectionAction: String {
+                ModuleLocalization.localized("settings.context_menu.section_action", bundle: .module)
+            }
+            static var targets: String {
+                ModuleLocalization.localized("settings.context_menu.targets", bundle: .module)
+            }
+            static var targetFile: String {
+                ModuleLocalization.localized("settings.context_menu.target_file", bundle: .module)
+            }
+            static var targetFolder: String {
+                ModuleLocalization.localized("settings.context_menu.target_folder", bundle: .module)
+            }
+            static var targetBlank: String {
+                ModuleLocalization.localized("settings.context_menu.target_blank", bundle: .module)
+            }
+            static var placement: String {
+                ModuleLocalization.localized("settings.context_menu.placement", bundle: .module)
+            }
+            static var placementTop: String {
+                ModuleLocalization.localized("settings.context_menu.placement_top", bundle: .module)
+            }
+            static var placementAfterOpen: String {
+                ModuleLocalization.localized("settings.context_menu.placement_after_open", bundle: .module)
+            }
+            static var placementBeforeSnippets: String {
+                ModuleLocalization.localized("settings.context_menu.placement_before_snippets", bundle: .module)
+            }
+            static var placementBeforeServices: String {
+                ModuleLocalization.localized("settings.context_menu.placement_before_services", bundle: .module)
+            }
+            static var placementBottom: String {
+                ModuleLocalization.localized("settings.context_menu.placement_bottom", bundle: .module)
+            }
+            static var selectionCount: String {
+                ModuleLocalization.localized("settings.context_menu.selection_count", bundle: .module)
+            }
+            static var selectionOneOrMore: String {
+                ModuleLocalization.localized("settings.context_menu.selection_one_or_more", bundle: .module)
+            }
+            static var selectionExactlyOne: String {
+                ModuleLocalization.localized("settings.context_menu.selection_exactly_one", bundle: .module)
+            }
+            static var selectionTwoOrMore: String {
+                ModuleLocalization.localized("settings.context_menu.selection_two_or_more", bundle: .module)
+            }
+            static var extensions: String {
+                ModuleLocalization.localized("settings.context_menu.extensions", bundle: .module)
+            }
+            static var extensionsFooter: String {
+                ModuleLocalization.localized("settings.context_menu.extensions_footer", bundle: .module)
+            }
+            static var actionKind: String {
+                ModuleLocalization.localized("settings.context_menu.action_kind", bundle: .module)
+            }
+            static var confirm: String {
+                ModuleLocalization.localized("settings.context_menu.confirm", bundle: .module)
+            }
+            static var confirmNever: String {
+                ModuleLocalization.localized("settings.context_menu.confirm_never", bundle: .module)
+            }
+            static var confirmDestructive: String {
+                ModuleLocalization.localized("settings.context_menu.confirm_destructive", bundle: .module)
+            }
+            static var confirmAlways: String {
+                ModuleLocalization.localized("settings.context_menu.confirm_always", bundle: .module)
+            }
+            static var kindSeparator: String {
+                ModuleLocalization.localized("settings.context_menu.kind_separator", bundle: .module)
+            }
+            static var kindOpenWithApp: String {
+                ModuleLocalization.localized("settings.context_menu.kind_open_with_app", bundle: .module)
+            }
+            static var kindRunShell: String {
+                ModuleLocalization.localized("settings.context_menu.kind_run_shell", bundle: .module)
+            }
+            static var kindRunSnippet: String {
+                ModuleLocalization.localized("settings.context_menu.kind_run_snippet", bundle: .module)
+            }
+            static var kindReveal: String {
+                ModuleLocalization.localized("settings.context_menu.kind_reveal", bundle: .module)
+            }
+            static var kindCopyToPath: String {
+                ModuleLocalization.localized("settings.context_menu.kind_copy_to_path", bundle: .module)
+            }
+            static var kindMoveToPath: String {
+                ModuleLocalization.localized("settings.context_menu.kind_move_to_path", bundle: .module)
+            }
+            static var separatorHint: String {
+                ModuleLocalization.localized("settings.context_menu.separator_hint", bundle: .module)
+            }
+            static var appPath: String {
+                ModuleLocalization.localized("settings.context_menu.app_path", bundle: .module)
+            }
+            static var chooseApp: String {
+                ModuleLocalization.localized("settings.context_menu.choose_app", bundle: .module)
+            }
+            static var openAppMode: String {
+                ModuleLocalization.localized("settings.context_menu.open_app_mode", bundle: .module)
+            }
+            static var openAppOpenSelection: String {
+                ModuleLocalization.localized("settings.context_menu.open_app_open_selection", bundle: .module)
+            }
+            static var openAppLaunchOnly: String {
+                ModuleLocalization.localized("settings.context_menu.open_app_launch_only", bundle: .module)
+            }
+            static var openAppOpenCwd: String {
+                ModuleLocalization.localized("settings.context_menu.open_app_open_cwd", bundle: .module)
+            }
+            static var shellCommand: String {
+                ModuleLocalization.localized("settings.context_menu.shell_command", bundle: .module)
+            }
+            static var shellWorkingDirectory: String {
+                ModuleLocalization.localized("settings.context_menu.shell_working_directory", bundle: .module)
+            }
+            static var shellCwd: String {
+                ModuleLocalization.localized("settings.context_menu.shell_cwd", bundle: .module)
+            }
+            static var shellSelectionParent: String {
+                ModuleLocalization.localized("settings.context_menu.shell_selection_parent", bundle: .module)
+            }
+            static var shellFixed: String {
+                ModuleLocalization.localized("settings.context_menu.shell_fixed", bundle: .module)
+            }
+            static var shellFixedPath: String {
+                ModuleLocalization.localized("settings.context_menu.shell_fixed_path", bundle: .module)
+            }
+            static var shellVariablesHint: String {
+                ModuleLocalization.localized("settings.context_menu.shell_variables_hint", bundle: .module)
+            }
+            static var snippet: String {
+                ModuleLocalization.localized("settings.context_menu.snippet", bundle: .module)
+            }
+            static var snippetNone: String {
+                ModuleLocalization.localized("settings.context_menu.snippet_none", bundle: .module)
+            }
+            static var revealHint: String {
+                ModuleLocalization.localized("settings.context_menu.reveal_hint", bundle: .module)
+            }
+            static var pickDestination: String {
+                ModuleLocalization.localized("settings.context_menu.pick_destination", bundle: .module)
+            }
+            static var destinationPath: String {
+                ModuleLocalization.localized("settings.context_menu.destination_path", bundle: .module)
+            }
+            static var emptyTitle: String {
+                ModuleLocalization.localized("settings.context_menu.empty_title", bundle: .module)
+            }
+            static var emptySubtitle: String {
+                ModuleLocalization.localized("settings.context_menu.empty_subtitle", bundle: .module)
+            }
+            static var newItemTitle: String {
+                ModuleLocalization.localized("settings.context_menu.new_item_title", bundle: .module)
+            }
+            static var templateVSCode: String {
+                ModuleLocalization.localized("settings.context_menu.template_vscode", bundle: .module)
+            }
+            static var templateEchoPath: String {
+                ModuleLocalization.localized("settings.context_menu.template_echo_path", bundle: .module)
+            }
+            static var templateReveal: String {
+                ModuleLocalization.localized("settings.context_menu.template_reveal", bundle: .module)
+            }
+            static var templateSeparator: String {
+                ModuleLocalization.localized("settings.context_menu.template_separator", bundle: .module)
+            }
         }
 
         enum AI {

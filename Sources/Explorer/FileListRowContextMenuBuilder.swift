@@ -61,7 +61,13 @@ enum FileListRowContextMenuBuilder {
         guard !fileSelection.isEmpty else { return nil }
         
         appendRefreshIfNeeded(to: menu, actions: actions)
-        
+        CustomContextMenuBuilder.appendForRow(
+            to: menu,
+            placement: .top,
+            selectedItems: fileSelection,
+            cwd: currentDirectoryPath
+        )
+
         let destination = FileOperations.pasteDestination(
             selectedItems: fileSelection,
             currentDirectoryPath: currentDirectoryPath
@@ -107,6 +113,13 @@ enum FileListRowContextMenuBuilder {
             })
             menu.addItem(.separator())
         }
+
+        CustomContextMenuBuilder.appendForRow(
+            to: menu,
+            placement: .afterBuiltinOpen,
+            selectedItems: fileSelection,
+            cwd: currentDirectoryPath
+        )
         
         menu.addItem(menuItem(title: L10n.Action.cut) { actions.cut(fileSelection) })
         menu.addItem(menuItem(title: L10n.Action.copy) { actions.copy(fileSelection) })
@@ -157,11 +170,25 @@ enum FileListRowContextMenuBuilder {
             })
         }
 
+        CustomContextMenuBuilder.appendForRow(
+            to: menu,
+            placement: .beforeSnippets,
+            selectedItems: fileSelection,
+            cwd: currentDirectoryPath
+        )
+
         SnippetsContextMenuBuilder.appendSnippetsMenu(
             to: menu,
             cwd: currentDirectoryPath,
             selectedItems: selectedItems,
             showHiddenFiles: showHiddenFiles
+        )
+
+        CustomContextMenuBuilder.appendForRow(
+            to: menu,
+            placement: .beforeServices,
+            selectedItems: fileSelection,
+            cwd: currentDirectoryPath
         )
 
         let fileURLs = fileSelection.map(\.url)
@@ -182,6 +209,13 @@ enum FileListRowContextMenuBuilder {
         ) {
             actions.showFinderInfo(fileSelection)
         })
+
+        CustomContextMenuBuilder.appendForRow(
+            to: menu,
+            placement: .bottom,
+            selectedItems: fileSelection,
+            cwd: currentDirectoryPath
+        )
         return menu
     }
 

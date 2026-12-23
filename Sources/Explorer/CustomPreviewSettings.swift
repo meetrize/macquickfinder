@@ -9,6 +9,7 @@ extension Notification.Name {
 enum SettingsTab: Hashable {
     case general
     case snippets
+    case contextMenu
     case preview
     case shortcuts
     case ai

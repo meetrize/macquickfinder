@@ -3381,13 +3381,43 @@ struct ContentView: View {
                 organize.representedObject = path
                 organize.target = BlankMenuAITarget.shared
                 menu.addItem(organize)
+                CustomContextMenuBuilder.appendForBlank(
+                    to: menu,
+                    placement: .top,
+                    cwd: path,
+                    selectedItems: selectedItems
+                )
+                CustomContextMenuBuilder.appendForBlank(
+                    to: menu,
+                    placement: .afterBuiltinOpen,
+                    cwd: path,
+                    selectedItems: selectedItems
+                )
+                CustomContextMenuBuilder.appendForBlank(
+                    to: menu,
+                    placement: .beforeSnippets,
+                    cwd: path,
+                    selectedItems: selectedItems
+                )
                 SnippetsContextMenuBuilder.appendSnippetsMenu(
                     to: menu,
                     cwd: path,
                     selectedItems: selectedItems,
                     showHiddenFiles: showHiddenFiles
                 )
+                CustomContextMenuBuilder.appendForBlank(
+                    to: menu,
+                    placement: .beforeServices,
+                    cwd: path,
+                    selectedItems: selectedItems
+                )
                 FileServicesMenuSupport.appendToMenu(menu, fileURLs: serviceFileURLs())
+                CustomContextMenuBuilder.appendForBlank(
+                    to: menu,
+                    placement: .bottom,
+                    cwd: path,
+                    selectedItems: selectedItems
+                )
             },
             serviceFileURLs: serviceFileURLs,
             popUpContextMenu: { menu, event, view, fileURLs in
