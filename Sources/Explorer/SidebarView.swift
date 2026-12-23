@@ -201,27 +201,13 @@ struct SidebarView: View {
                 }
                 
                 sidebarSection(L10n.Sidebar.locations) {
-                    SidebarRow(
-                        title: TrashLoader.displayName,
-                        icon: "trash",
+                    TrashSidebarRow(
                         isSelected: isSelected(trashPath),
-                        dropDestinationPath: trashPath,
+                        showsTitle: true,
+                        onSelect: selectTrash,
                         onDropURLs: handleSidebarDrop,
-                        onSelect: {
-                            if TrashLoader.isTrashPath(path) {
-                                onReload()
-                            } else {
-                                path = trashPath
-                            }
-                        }
+                        onEmptyTrash: { FileOperations.emptyTrash(completion: onItemsChanged) }
                     )
-                    .contextMenu {
-                        Button {
-                            SidebarSystemActions.showInfo(forPath: trashPath)
-                        } label: {
-                            Label(L10n.Action.showFinderInfo, systemImage: "info.circle")
-                        }
-                    }
                 }
             }
             .padding(.horizontal, 8)
@@ -232,6 +218,14 @@ struct SidebarView: View {
             DispatchQueue.main.async {
                 devicesStore.start()
             }
+        }
+    }
+
+    private func selectTrash() {
+        if TrashLoader.isTrashPath(path) {
+            onReload()
+        } else {
+            path = trashPath
         }
     }
     
@@ -404,28 +398,13 @@ struct SidebarRailView: View {
                 Divider()
                     .padding(.horizontal, 4)
                 
-                SidebarRow(
-                    title: TrashLoader.displayName,
-                    icon: "trash",
+                TrashSidebarRow(
                     isSelected: isSelected(trashPath),
-                    dropDestinationPath: trashPath,
+                    showsTitle: false,
+                    onSelect: selectTrash,
                     onDropURLs: handleSidebarDrop,
-                    onSelect: {
-                        if TrashLoader.isTrashPath(path) {
-                            onReload()
-                        } else {
-                            path = trashPath
-                        }
-                    },
-                    showsTitle: false
+                    onEmptyTrash: { FileOperations.emptyTrash(completion: onItemsChanged) }
                 )
-                .contextMenu {
-                    Button {
-                        SidebarSystemActions.showInfo(forPath: trashPath)
-                    } label: {
-                        Label(L10n.Action.showFinderInfo, systemImage: "info.circle")
-                    }
-                }
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 10)
@@ -435,6 +414,14 @@ struct SidebarRailView: View {
             DispatchQueue.main.async {
                 devicesStore.start()
             }
+        }
+    }
+
+    private func selectTrash() {
+        if TrashLoader.isTrashPath(path) {
+            onReload()
+        } else {
+            path = trashPath
         }
     }
     
@@ -486,6 +473,44 @@ struct SidebarRailView: View {
                 object: nil,
                 userInfo: ["message": L10n.Sidebar.ejectFailed(device.name)]
             )
+        }
+    }
+}
+
+/// 侧栏「废纸篓」行：右键含显示简介 / 清倒废纸篓。
+private struct TrashSidebarRow: View {
+    let isSelected: Bool
+    let showsTitle: Bool
+    let onSelect: () -> Void
+    let onDropURLs: ([URL], String, Bool) -> Void
+    let onEmptyTrash: () -> Void
+
+    private var trashPath: String { TrashLoader.userTrashPath }
+
+    var body: some View {
+        SidebarRow(
+            title: TrashLoader.displayName,
+            icon: "trash",
+            isSelected: isSelected,
+            dropDestinationPath: trashPath,
+            onDropURLs: onDropURLs,
+            onSelect: onSelect,
+            showsTitle: showsTitle
+        )
+        .background {
+            SidebarRowRightClickSelection(onRightClick: onSelect)
+        }
+        .contextMenu {
+            Button {
+                SidebarSystemActions.showInfo(forPath: trashPath)
+            } label: {
+                Label(L10n.Action.showFinderInfo, systemImage: "info.circle")
+            }
+            Divider()
+            Button(role: .destructive, action: onEmptyTrash) {
+                Label(L10n.Action.emptyTrash, systemImage: "trash")
+            }
+            .disabled(!TrashLoader.hasContents())
         }
     }
 }
