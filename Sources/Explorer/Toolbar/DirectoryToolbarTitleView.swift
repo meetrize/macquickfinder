@@ -41,14 +41,18 @@ struct DirectoryToolbarTitleView: View {
                 onCopiedPath?(fullPath)
             }
         )
-        // 按内容固有宽度占位，避免 NSToolbar 把标题项拉宽后右侧留白。
+        // 按内容固有宽度占位；高度与工具栏控件对齐并垂直居中。
         .frame(maxWidth: 360, alignment: .leading)
+        .frame(height: Self.toolbarTitleHeight)
         .fixedSize(horizontal: true, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tooltipText)
         .accessibilityHint(L10n.Toolbar.DirectoryTitle.accessibilityHint)
         .accessibilityAddTraits(.isButton)
     }
+
+    /// 与搜索控件同高，便于在 unifiedCompact 工具栏里视觉居中。
+    private static let toolbarTitleHeight: CGFloat = DirectoryContentSearchToolbarMetrics.controlHeight + 2
 }
 
 private struct DirectoryToolbarTitleHost: NSViewRepresentable {
@@ -106,6 +110,7 @@ private final class DirectoryToolbarTitleNSView: NSView {
         label.isBezeled = false
         label.maximumNumberOfLines = 1
         label.cell?.truncatesLastVisibleLine = true
+        label.cell?.usesSingleLineMode = true
         label.refusesFirstResponder = true
         addSubview(label)
     }
@@ -134,11 +139,25 @@ private final class DirectoryToolbarTitleNSView: NSView {
         setAccessibilityLabel(tooltipText)
         setAccessibilityHelp(accessibilityHint)
         refreshDisplayedText()
+        needsLayout = true
     }
 
     override func layout() {
         super.layout()
-        label.frame = bounds
+        // 在工具栏槽位内垂直居中文字（NSTextField 默认偏上）。
+        let fitting = label.sizeThatFits(
+            NSSize(width: max(bounds.width, 1), height: CGFloat.greatestFiniteMagnitude)
+        )
+        let labelHeight = max(ceil(fitting.height), ceil(titleFont.boundingRectForFont.height))
+        let clampedHeight = min(labelHeight, bounds.height)
+        // 光学微调：系统字重视觉重心略偏上，下移 0.5pt。
+        let y = ((bounds.height - clampedHeight) * 0.5 - 0.5).rounded(.toNearestOrAwayFromZero)
+        label.frame = NSRect(
+            x: 0,
+            y: max(0, y),
+            width: bounds.width,
+            height: clampedHeight
+        )
         refreshDisplayedText()
     }
 
@@ -154,7 +173,8 @@ private final class DirectoryToolbarTitleNSView: NSView {
             preferredText = basename
         }
         let width = PathDisplayAbbreviation.textWidth(preferredText, attributes: attributes)
-        return NSSize(width: min(max(width, 48), 360), height: 22)
+        let height = DirectoryContentSearchToolbarMetrics.controlHeight + 2
+        return NSSize(width: min(max(width, 48), 360), height: height)
     }
 
     override func mouseDown(with event: NSEvent) {
