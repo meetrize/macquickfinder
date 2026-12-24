@@ -5,9 +5,20 @@ import SwiftUI
 final class AIChatScrollPinModel {
     /// 为 true 时流式输出 / 新消息才自动滚到底；用户上滚后为 false。
     var pinToBottom = true
+    /// 思考面板等异步增高时合并多次贴底，避免每个 token 都排队。
+    private var settleScrollWork: DispatchWorkItem?
 
     func resetForSessionChange() {
         pinToBottom = true
+        settleScrollWork?.cancel()
+        settleScrollWork = nil
+    }
+
+    func scheduleSettleScroll(_ body: @escaping () -> Void) {
+        settleScrollWork?.cancel()
+        let work = DispatchWorkItem(block: body)
+        settleScrollWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: work)
     }
 }
 

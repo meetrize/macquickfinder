@@ -553,17 +553,26 @@ struct AIPanelView: View {
                     scrollPin.pinToBottom = true
                 }
                 guard scrollPin.pinToBottom else { return }
-                scrollToLatest(proxy: proxy, animated: true)
+                scrollToLatest(proxy: proxy, animated: true, settleLayout: true)
             }
             .onChange(of: chat.activeMessages.last?.content) { _ in
                 // 流式输出时仅在贴底时跟随，避免抢用户上滚。
                 guard scrollPin.pinToBottom else { return }
-                scrollToLatest(proxy: proxy, animated: true)
+                scrollToLatest(proxy: proxy, animated: !chat.isStreaming, settleLayout: chat.isStreaming)
+            }
+            .onChange(of: chat.streamingReasoningPreview) { _ in
+                // 思考过程面板增高不改 message.content，需单独跟随。
+                guard scrollPin.pinToBottom else { return }
+                scrollToLatest(proxy: proxy, animated: false, settleLayout: true)
+            }
+            .onChange(of: chat.streamingAssistantID) { _ in
+                guard scrollPin.pinToBottom else { return }
+                scrollToLatest(proxy: proxy, animated: false, settleLayout: true)
             }
             .onChange(of: chat.isStreaming) { streaming in
-                if !streaming, scrollPin.pinToBottom {
-                    scrollToLatest(proxy: proxy, animated: true)
-                }
+                guard scrollPin.pinToBottom else { return }
+                // 开始/结束流式都会改底部高度（等待态、思考态、建议卡片）。
+                scrollToLatest(proxy: proxy, animated: !streaming, settleLayout: true)
             }
         }
     }
@@ -572,7 +581,8 @@ struct AIPanelView: View {
         proxy: ScrollViewProxy,
         animated: Bool,
         remount: Bool = false,
-        force: Bool = false
+        force: Bool = false,
+        settleLayout: Bool = false
     ) {
         guard !chat.activeMessages.isEmpty else { return }
         if force {
@@ -597,6 +607,13 @@ struct AIPanelView: View {
             }
             if remount {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    guard force || pin.pinToBottom else { return }
+                    proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
+                }
+            }
+            if settleLayout {
+                // 思考 DisclosureGroup / 流式卡片异步增高后再贴一次。
+                pin.scheduleSettleScroll {
                     guard force || pin.pinToBottom else { return }
                     proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
                 }
