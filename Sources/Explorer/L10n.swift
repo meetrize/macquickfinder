@@ -904,6 +904,21 @@ enum L10n {
                     bundle: .module
                 )
             }
+            static var workflowDefaultAdvanceMode: String {
+                ModuleLocalization.localized("settings.ai.workflow_default_advance_mode", bundle: .module)
+            }
+            static var workflowDefaultAdvanceModeFooter: String {
+                ModuleLocalization.localized(
+                    "settings.ai.workflow_default_advance_mode_footer",
+                    bundle: .module
+                )
+            }
+            static var workflowAdvanceAutomatic: String {
+                ModuleLocalization.localized("settings.ai.workflow_advance_automatic", bundle: .module)
+            }
+            static var workflowAdvanceManual: String {
+                ModuleLocalization.localized("settings.ai.workflow_advance_manual", bundle: .module)
+            }
             static var workflowPreferRuleLibrary: String {
                 ModuleLocalization.localized("settings.ai.workflow_prefer_rule_library", bundle: .module)
             }
@@ -2521,6 +2536,66 @@ enum L10n {
             }
             static var pausedBanner: String {
                 ModuleLocalization.localized("ai.workflow.paused_banner", bundle: .module)
+            }
+            static var advanceModeAutomatic: String {
+                ModuleLocalization.localized("ai.workflow.advance_mode_automatic", bundle: .module)
+            }
+            static var advanceModeManual: String {
+                ModuleLocalization.localized("ai.workflow.advance_mode_manual", bundle: .module)
+            }
+            static var awaitingAdvanceTitle: String {
+                ModuleLocalization.localized("ai.workflow.awaiting_advance_title", bundle: .module)
+            }
+            static var amendmentLabel: String {
+                ModuleLocalization.localized("ai.workflow.amendment_label", bundle: .module)
+            }
+            static var advanceNext: String {
+                ModuleLocalization.localized("ai.workflow.advance_next", bundle: .module)
+            }
+            static var deliverablePickerLabel: String {
+                ModuleLocalization.localized("ai.workflow.deliverable_picker_label", bundle: .module)
+            }
+            static var deliverableContentLabel: String {
+                ModuleLocalization.localized("ai.workflow.deliverable_content_label", bundle: .module)
+            }
+            static var deliverableOutcomeText: String {
+                ModuleLocalization.localized("ai.workflow.deliverable_outcome_text", bundle: .module)
+            }
+            static var saveDeliverable: String {
+                ModuleLocalization.localized("ai.workflow.save_deliverable", bundle: .module)
+            }
+            static var deliverableUnsaved: String {
+                ModuleLocalization.localized("ai.workflow.deliverable_unsaved", bundle: .module)
+            }
+            static var deliverableNotEditable: String {
+                ModuleLocalization.localized("ai.workflow.deliverable_not_editable", bundle: .module)
+            }
+            static var deliverableSaveFailed: String {
+                ModuleLocalization.localized("ai.workflow.deliverable_save_failed", bundle: .module)
+            }
+            static var deliverableBinaryHint: String {
+                ModuleLocalization.localized("ai.workflow.deliverable_binary_hint", bundle: .module)
+            }
+            static var openDeliverables: String {
+                ModuleLocalization.localized("ai.workflow.open_deliverables", bundle: .module)
+            }
+            static var refreshEvidence: String {
+                ModuleLocalization.localized("ai.workflow.refresh_evidence", bundle: .module)
+            }
+            static var refreshEvidenceHint: String {
+                ModuleLocalization.localized("ai.workflow.refresh_evidence_hint", bundle: .module)
+            }
+            static var noDeliverables: String {
+                ModuleLocalization.localized("ai.workflow.no_deliverables", bundle: .module)
+            }
+            static func nextNodeHint(_ title: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.workflow.next_node_hint",
+                        bundle: .module
+                    ),
+                    title
+                )
             }
 
             static func verifyTypeLabel(_ type: AIWorkflowVerifyType) -> String {

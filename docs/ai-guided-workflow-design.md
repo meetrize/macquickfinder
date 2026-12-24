@@ -1,10 +1,10 @@
 # 引导式流程（Guided Workflow）— 设计方案
 
-> 状态：v1 已实施（GWP-01~14，2026-12-23）；**Phase 2 已实施**（GWP-15~19，2026-12-24）— 见 [ai-guided-workflow-observability-design.md](./ai-guided-workflow-observability-design.md)  
-> 日期：2026-12-23（v1）；2026-12-24（Phase 2 文档）  
+> 状态：v1 已实施（GWP-01~14，2026-12-23）；**Phase 2 已实施**（GWP-15~19，2026-12-24）— 见 [ai-guided-workflow-observability-design.md](./ai-guided-workflow-observability-design.md)；**Phase 3 已实施**（GWP-20~24，2026-12-24）— 见 [ai-guided-workflow-manual-advance-design.md](./ai-guided-workflow-manual-advance-design.md)  
+> 日期：2026-12-23（v1）；2026-12-24（Phase 2 / Phase 3 文档）  
 > **检索说明（v1）**：规则库用 `TaskFingerprint`（taskFamily + 关键词 Jaccard），**不做**嵌入向量；v2 可接语义索引而不改 Schema。  
 > 关联：现有 [任务验收 TAP](./ai-task-acceptance-plan.md)、[助手设计 §7](./ai-assistant-design.md)、[本机执行结果](./ai-local-action-results-plan.md)、[合成续跑](./ai-local-action-synthesize-plan.md)  
-> 实施计划：[ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md)（GWP-01~14）· [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md)（GWP-15+）
+> 实施计划：[ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md)（GWP-01~14）· [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md)（GWP-15~19）· [ai-guided-workflow-manual-advance-plan.md](./ai-guided-workflow-manual-advance-plan.md)（GWP-20+）
 
 ---
 
@@ -441,7 +441,9 @@ AIWorkflowRule
 | 本文 | v1 设计权威（模式 / Schema / 规则库） |
 | [ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md) | GWP-01~14（已完成） |
 | [ai-guided-workflow-observability-design.md](./ai-guided-workflow-observability-design.md) | Phase 2 设计（验收对齐 / Trace / 详情面板） |
-| [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md) | GWP-15+ Issue |
+| [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md) | GWP-15~19（已完成） |
+| [ai-guided-workflow-manual-advance-design.md](./ai-guided-workflow-manual-advance-design.md) | Phase 3 设计（自动/手动流转 / 补注 / 推进门禁） |
+| [ai-guided-workflow-manual-advance-plan.md](./ai-guided-workflow-manual-advance-plan.md) | GWP-20+ Issue |
 | [ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md) | TAP 验收引擎（复用） |
 | `.cursor/rules/ai-guided-workflow-plan.mdc` | 实现 GWP 时 Agent 约束 |
 
@@ -453,3 +455,12 @@ AIWorkflowRule
 2. **`AIWorkflowNodeTrace`**：门禁快照、wire 提示、证据、Judge 结论。  
 3. **节点详情面板**：说明 / 状态 / 结果；悬停摘要 + 点击钉住。  
 4. **控件**：失败原因条、强制通过、暂停自动续跑、重跑失败节点。
+
+## 14. Phase 3 摘要（手动流转与节点成果干预）
+
+详见 [ai-guided-workflow-manual-advance-design.md](./ai-guided-workflow-manual-advance-design.md)：
+
+1. **`advanceMode`**：automatic | manual；设置默认 + 侧栏 Run 覆盖。  
+2. **advance gate**：节点通过后手动模式进入 `awaiting_advance`，可写 `userAmendment` 再「推进下一步」。  
+3. **随时中断**：自动→手动取消待发 continue；流式中可请求停流。  
+4. **失败 repair 仍可自动**；仅「通过 → 下一节点」遵守推进模式。

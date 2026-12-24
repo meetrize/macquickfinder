@@ -667,6 +667,16 @@ struct AISettingsTab: View {
                     set: { chat.workflowAutoStartAfterPlan = $0 }
                 )
             )
+            Picker(
+                L10n.Settings.AI.workflowDefaultAdvanceMode,
+                selection: Binding(
+                    get: { chat.workflowDefaultAdvanceMode },
+                    set: { chat.workflowDefaultAdvanceMode = $0 }
+                )
+            ) {
+                Text(L10n.Settings.AI.workflowAdvanceAutomatic).tag(AIWorkflowAdvanceMode.automatic)
+                Text(L10n.Settings.AI.workflowAdvanceManual).tag(AIWorkflowAdvanceMode.manual)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(L10n.Settings.AI.workflowRuleMatchThreshold)
@@ -687,8 +697,12 @@ struct AISettingsTab: View {
         } header: {
             Text(L10n.Settings.AI.workflowRulesPrefsHeader)
         } footer: {
-            Text(L10n.Settings.AI.workflowRulesPrefsFooter)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Settings.AI.workflowRulesPrefsFooter)
+                Text(L10n.Settings.AI.workflowDefaultAdvanceModeFooter)
+                Text(L10n.Settings.AI.workflowAutoStartAfterPlanFooter)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

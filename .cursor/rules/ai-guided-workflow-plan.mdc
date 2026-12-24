@@ -5,7 +5,7 @@ alwaysApply: false
 
 # 引导式流程（GWP）— Cursor 开发计划规则
 
-当用户或任务涉及 **流程模式**、**Guided Workflow**、**GWP-0x**、**流程规则库**、**节点图验收**、**节点 Trace / 详情面板**、或 `ai-guided-workflow` 时，按本规则执行。
+当用户或任务涉及 **流程模式**、**Guided Workflow**、**GWP-0x**、**流程规则库**、**节点图验收**、**节点 Trace / 详情面板**、**自动/手动流转**、**节点补注 / 推进下一步**、或 `ai-guided-workflow` 时，按本规则执行。
 
 ## 权威文档
 
@@ -14,7 +14,9 @@ alwaysApply: false
 | [docs/ai-guided-workflow-design.md](../../docs/ai-guided-workflow-design.md) | v1 设计权威（命名、Schema、状态机、规则库） |
 | [docs/ai-guided-workflow-plan.md](../../docs/ai-guided-workflow-plan.md) | GWP-01~14（已完成） |
 | [docs/ai-guided-workflow-observability-design.md](../../docs/ai-guided-workflow-observability-design.md) | **Phase 2** 设计（验收对齐 / Trace / 详情面板 / 控件） |
-| [docs/ai-guided-workflow-observability-plan.md](../../docs/ai-guided-workflow-observability-plan.md) | **GWP-15+** Issue 与顺序 |
+| [docs/ai-guided-workflow-observability-plan.md](../../docs/ai-guided-workflow-observability-plan.md) | GWP-15~19（已完成） |
+| [docs/ai-guided-workflow-manual-advance-design.md](../../docs/ai-guided-workflow-manual-advance-design.md) | **Phase 3** 设计（自动/手动流转 / 补注 / 推进门禁） |
+| [docs/ai-guided-workflow-manual-advance-plan.md](../../docs/ai-guided-workflow-manual-advance-plan.md) | **GWP-20+** Issue 与顺序 |
 | [docs/ai-task-acceptance-plan.md](../../docs/ai-task-acceptance-plan.md) | TAP 验收引擎（复用，不另造判定） |
 | [docs/ai-assistant-plan.md](../../docs/ai-assistant-plan.md) | 总计划索引 |
 
@@ -24,11 +26,12 @@ alwaysApply: false
 - 功能：Guided Workflow / GWP
 - 规则库：Workflow Rule Library / 流程规则库
 - Phase 2：节点 Trace / 节点详情 / 强制通过 / 暂停续跑
+- Phase 3：`advanceMode` automatic|manual / `awaiting_advance` / `userAmendment` / **推进下一步**
 - Issue 前缀：`GWP-`
 
 ## 自动推进
 
-1. **GWP-01~19 已完成**（含 Phase 2 可观测性）。新工作以设计/计划文档为准另开 Issue；勿重复实现已勾选项。  
+1. **GWP-01~24 已完成**（含 Phase 2 可观测性、Phase 3 手动流转）。新工作以设计/计划文档为准另开 Issue；勿重复实现已勾选项。  
 2. 相关 `swift test` + 涉及 UI 文案时 `compile_localizations.sh`。  
 3. 勾选 plan；用户未要求不提交。  
 4. 行为改动收尾执行 `./build_install.sh`。
@@ -41,7 +44,9 @@ alwaysApply: false
 - **v1 串行调度**节点；规则库成功才默认可固化；相似检索用指纹，不做向量库。  
 - **Phase 2**：节点 `verify.rubric` 必须注入续跑提示与 Judge；静态多页验收优先确定性 check，避免套用图表型 has_data 偏见。  
 - **Phase 2**：详情面板以 Trace 为数据源；强制通过须记 `forcePassed`，保存规则时警示。  
+- **Phase 3**：推进策略用 `advanceMode`，不要叠第二套 pause UI；手动模式下 **节点通过后**进 advance gate；失败→repair 仍可自动续跑（与设计一致）。补注框遵守 KeyEquivalent。  
 - **不要**做成左侧独立「会话类型树」；模式挂在现有 `AIChatMode` 芯片。  
 - **不要**把 `AIProcessManager`（OS 进程）与流程节点状态混在一个模型里。  
+- **Phase 3 交付物编辑**：等待推进卡支持本步文本成果 + 可编辑文本文件的全文编辑并写回；非文本文件仍走「打开交付物」。不要做成通用 IDE / 任意工程浏览器。  
 - 新 UI 文案走 i18n 规则（xcstrings → compile → L10n → L10nTests）。  
 - 可编辑输入框遵守 KeyEquivalent 规则。

@@ -33460,260 +33460,1004 @@
     "ai.workflow.detail_tab_about": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "About" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "说明" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明"
+          }
+        }
       }
     },
     "ai.workflow.detail_tab_status": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Status" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "状态" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态"
+          }
+        }
       }
     },
     "ai.workflow.detail_tab_result": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Result" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "结果" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果"
+          }
+        }
       }
     },
     "ai.workflow.detail_verify_type": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Verification" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "验收方式" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verification"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验收方式"
+          }
+        }
       }
     },
     "ai.workflow.detail_rubric": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Rubric" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "验收标准" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rubric"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验收标准"
+          }
+        }
       }
     },
     "ai.workflow.detail_check_ids": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Checks" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检查项" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查项"
+          }
+        }
       }
     },
     "ai.workflow.detail_actions_hint": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Suggested actions" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "建议动作" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议动作"
+          }
+        }
       }
     },
     "ai.workflow.detail_depends_on": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Depends on" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "依赖" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depends on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依赖"
+          }
+        }
       }
     },
     "ai.workflow.detail_wire_prompt": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Prompt sent to model" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "发给模型的提示" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prompt sent to model"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发给模型的提示"
+          }
+        }
       }
     },
     "ai.workflow.detail_assistant_reply": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Assistant reply" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "助手回复" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant reply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "助手回复"
+          }
+        }
       }
     },
     "ai.workflow.detail_evidence": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Evidence excerpt" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "证据摘录" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence excerpt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "证据摘录"
+          }
+        }
       }
     },
     "ai.workflow.detail_judge": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Judge verdict" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Judge 结论" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Judge verdict"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Judge 结论"
+          }
+        }
       }
     },
     "ai.workflow.detail_checks": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Check results" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检查结果" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查结果"
+          }
+        }
       }
     },
     "ai.workflow.detail_copy_evidence": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Copy evidence" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制证据" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy evidence"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制证据"
+          }
+        }
       }
     },
     "ai.workflow.detail_none": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "(none)" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "（无）" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(none)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（无）"
+          }
+        }
       }
     },
     "ai.workflow.verify_type_none": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "No gate (soft advance)" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无门禁（软通过）" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No gate (soft advance)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无门禁（软通过）"
+          }
+        }
       }
     },
     "ai.workflow.verify_type_check": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Deterministic checks" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "确定性检查" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deterministic checks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定性检查"
+          }
+        }
       }
     },
     "ai.workflow.verify_type_judge": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "AI short judge" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "AI 短轮判定" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI short judge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 短轮判定"
+          }
+        }
       }
     },
     "ai.workflow.verify_type_judge_vision": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "AI judge (vision optional)" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "AI 判定（可选视觉）" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI judge (vision optional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 判定（可选视觉）"
+          }
+        }
       }
     },
     "ai.workflow.verify_type_human": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Human confirmation" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "需人工确认" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Human confirmation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需人工确认"
+          }
+        }
       }
     },
     "ai.workflow.force_pass": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Force pass" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "强制通过" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Force pass"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "强制通过"
+          }
+        }
       }
     },
     "ai.workflow.pause_auto": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Pause auto-continue" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂停自动续跑" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause auto-continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停自动续跑"
+          }
+        }
       }
     },
     "ai.workflow.resume_auto": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Resume" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "继续" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
       }
     },
     "ai.workflow.rerun_node": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Rerun node" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重跑本步" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rerun node"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重跑本步"
+          }
+        }
       }
     },
     "ai.workflow.failure_banner": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Failed: %@" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "失败：%@" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败：%@"
+          }
+        }
       }
     },
     "ai.workflow.save_rule_force_pass_warning": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "This run includes force-passed nodes; review before saving as a rule." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本次流程含强制通过的节点，保存为规则前请确认。" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This run includes force-passed nodes; review before saving as a rule."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次流程含强制通过的节点，保存为规则前请确认。"
+          }
+        }
       }
     },
     "ai.workflow.node_kind_label": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Kind" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "类型" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kind"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "类型"
+          }
+        }
       }
     },
     "ai.workflow.phase_label": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Run phase" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "流程阶段" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run phase"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流程阶段"
+          }
+        }
       }
     },
     "ai.workflow.paused_banner": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Auto-continue paused" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已暂停自动续跑" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-continue paused"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停自动续跑"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.collapse": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Collapse guidance sidebar" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "折叠引导侧栏" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse guidance sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折叠引导侧栏"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.expand": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Expand guidance sidebar" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "展开引导侧栏" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand guidance sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开引导侧栏"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.resize_help": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Drag to resize; double-click to collapse or expand" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "拖动调整宽度；双击折叠或展开" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag to resize; double-click to collapse or expand"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖动调整宽度；双击折叠或展开"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.toolbar_toggle": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Guidance sidebar" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "引导侧栏" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guidance sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导侧栏"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.toolbar_toggle_show": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Show guidance sidebar" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "显示引导侧栏" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show guidance sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示引导侧栏"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.toolbar_toggle_hide": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Hide guidance sidebar" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "隐藏引导侧栏" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide guidance sidebar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏引导侧栏"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.empty_title": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "No guided run yet" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无引导流程" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No guided run yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无引导流程"
+          }
+        }
       }
     },
     "ai.guidance_sidebar.empty_body": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Switch to Workflow mode and send a delivery task, or reopen a session that already has a guided run / acceptance plan. Progress is saved with each chat session." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "可切换到「流程」模式发送交付任务，或打开已有流程/验收记录的历史会话。进度会随会话保存，切换历史后可恢复。" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Workflow mode and send a delivery task, or reopen a session that already has a guided run / acceptance plan. Progress is saved with each chat session."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可切换到「流程」模式发送交付任务，或打开已有流程/验收记录的历史会话。进度会随会话保存，切换历史后可恢复。"
+          }
+        }
+      }
+    },
+    "ai.workflow.advance_mode_automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic advance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动流转"
+          }
+        }
+      }
+    },
+    "ai.workflow.advance_mode_manual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual advance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动流转"
+          }
+        }
+      }
+    },
+    "ai.workflow.awaiting_advance_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting to advance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待推进"
+          }
+        }
+      }
+    },
+    "ai.workflow.amendment_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amendment for next step"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本步补注"
+          }
+        }
+      }
+    },
+    "ai.workflow.advance_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advance to next"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推进下一步"
+          }
+        }
+      }
+    },
+    "ai.workflow.open_deliverables": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal deliverables"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开交付物"
+          }
+        }
+      }
+    },
+    "ai.workflow.refresh_evidence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh evidence"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新证据"
+          }
+        }
+      }
+    },
+    "ai.workflow.refresh_evidence_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files in Finder/Preview, then advance. Re-run a local action to refresh check evidence."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 Finder/预览中改好文件，再推进。若要刷新 Check 证据，请先再跑一轮本机动作。"
+          }
+        }
+      }
+    },
+    "ai.workflow.no_deliverables": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No deliverable paths found in this step’s evidence."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本步证据中未找到可打开的交付物路径。"
+          }
+        }
+      }
+    },
+    "ai.workflow.next_node_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步：%@"
+          }
+        }
+      }
+    },
+    "settings.ai.workflow_default_advance_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default node advance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认节点推进方式"
+          }
+        }
+      }
+    },
+    "settings.ai.workflow_default_advance_mode_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controls whether Workflow mode auto-continues after each node passes. Separate from “Auto-start after workflow plan”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制「流程」模式在每个节点通过后是否自动进入下一步。与「流程规划后自动开始」相互独立。"
+          }
+        }
+      }
+    },
+    "settings.ai.workflow_advance_automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动流转"
+          }
+        }
+      }
+    },
+    "settings.ai.workflow_advance_manual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动流转"
+          }
+        }
+      }
+    },
+    "ai.workflow.deliverable_picker_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deliverable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交付物"
+          }
+        }
+      }
+    },
+    "ai.workflow.deliverable_content_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deliverable content (editable)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交付物内容（可编辑）"
+          }
+        }
+      }
+    },
+    "ai.workflow.deliverable_outcome_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step result text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本步文本成果"
+          }
+        }
+      }
+    },
+    "ai.workflow.save_deliverable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save edits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存修改"
+          }
+        }
+      }
+    },
+    "ai.workflow.deliverable_unsaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsaved edits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有未保存的修改"
+          }
+        }
+      }
+    },
+    "ai.workflow.deliverable_not_editable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file type can’t be edited here. Open it in Finder/Preview instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此类型无法在侧栏编辑，请在 Finder/预览中打开。"
+          }
+        }
+      }
+    },
+    "ai.workflow.deliverable_save_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save deliverable."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存交付物失败。"
+          }
+        }
+      }
+    },
+    "ai.workflow.deliverable_binary_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Binary or unsupported file — use Reveal deliverables to open externally."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "二进制或不支持的文件类型 — 请用「打开交付物」在外部打开。"
+          }
+        }
       }
     }
   },

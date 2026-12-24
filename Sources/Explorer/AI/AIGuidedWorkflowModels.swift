@@ -223,6 +223,17 @@ struct AIWorkflowDefinition: Codable, Sendable, Equatable {
 
 // MARK: - Run state machine
 
+/// 节点通过后是否自动调度下一节点（GWP-20；与「规划后自动开始」正交）。
+enum AIWorkflowAdvanceMode: String, Codable, Sendable, Equatable, CaseIterable {
+    case automatic
+    case manual
+
+    /// 兼容旧布尔偏好 / pauseAutoContinue。
+    static func fromPauseFlag(_ paused: Bool) -> AIWorkflowAdvanceMode {
+        paused ? .manual : .automatic
+    }
+}
+
 /// 引导式流程 Run 阶段（见设计 §6.1）。
 enum AIGuidedWorkflowRunPhase: String, Codable, Sendable, Equatable {
     case idle
@@ -231,6 +242,8 @@ enum AIGuidedWorkflowRunPhase: String, Codable, Sendable, Equatable {
     case running
     case verifying
     case repairLoop = "repair_loop"
+    /// 当前节点已通过，等待用户补注后手动推进（GWP-20）。
+    case awaitingAdvance = "awaiting_advance"
     case completed
     case exhausted
     case cancelled
@@ -240,7 +253,7 @@ enum AIGuidedWorkflowRunPhase: String, Codable, Sendable, Equatable {
         switch self {
         case .idle, .cancelled:
             return false
-        case .planning, .awaitingUserConfirm, .running, .verifying, .repairLoop, .completed, .exhausted:
+        case .planning, .awaitingUserConfirm, .running, .verifying, .repairLoop, .awaitingAdvance, .completed, .exhausted:
             return true
         }
     }
@@ -263,6 +276,24 @@ struct AIWorkflowNodeTrace: Equatable, Codable, Sendable {
     var lastJudgeReason: String?
     var lastJudgeRawJSON: String?
     var forcePassed: Bool
+    /// 用户对本步成果的补注（注入下一节点 wire；GWP-20）。
+    var userAmendment: String?
+    /// 本步已通过且卡在推进门禁。
+    var awaitingAdvance: Bool
+    var amendedAt: Date?
+    /// 本步写出/打开过的文件路径（可编辑交付物列表）。
+    var deliverablePaths: [String]
+    /// 用户编辑后的完整文本成果（分析/方案类；可大于 excerpt）。
+    var editedOutcomeText: String?
+
+    enum CodingKeys: String, CodingKey {
+        case nodeId, updatedAt, verifyType, rubric, checkIds, actionsHint
+        case lastWirePrompt, lastAssistantExcerpt, relatedMessageIDs
+        case lastCheckResults, lastEvidenceExcerpt
+        case lastJudgeStatus, lastJudgeReason, lastJudgeRawJSON, forcePassed
+        case userAmendment, awaitingAdvance, amendedAt
+        case deliverablePaths, editedOutcomeText
+    }
 
     init(
         nodeId: String,
@@ -279,7 +310,12 @@ struct AIWorkflowNodeTrace: Equatable, Codable, Sendable {
         lastJudgeStatus: String? = nil,
         lastJudgeReason: String? = nil,
         lastJudgeRawJSON: String? = nil,
-        forcePassed: Bool = false
+        forcePassed: Bool = false,
+        userAmendment: String? = nil,
+        awaitingAdvance: Bool = false,
+        amendedAt: Date? = nil,
+        deliverablePaths: [String] = [],
+        editedOutcomeText: String? = nil
     ) {
         self.nodeId = nodeId
         self.updatedAt = updatedAt
@@ -296,11 +332,78 @@ struct AIWorkflowNodeTrace: Equatable, Codable, Sendable {
         self.lastJudgeReason = lastJudgeReason
         self.lastJudgeRawJSON = lastJudgeRawJSON
         self.forcePassed = forcePassed
+        self.userAmendment = userAmendment
+        self.awaitingAdvance = awaitingAdvance
+        self.amendedAt = amendedAt
+        self.deliverablePaths = deliverablePaths
+        self.editedOutcomeText = editedOutcomeText
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        nodeId = try c.decode(String.self, forKey: .nodeId)
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+        verifyType = try c.decodeIfPresent(String.self, forKey: .verifyType) ?? "none"
+        rubric = try c.decodeIfPresent(String.self, forKey: .rubric)
+        checkIds = try c.decodeIfPresent([String].self, forKey: .checkIds) ?? []
+        actionsHint = try c.decodeIfPresent([String].self, forKey: .actionsHint) ?? []
+        lastWirePrompt = try c.decodeIfPresent(String.self, forKey: .lastWirePrompt)
+        lastAssistantExcerpt = try c.decodeIfPresent(String.self, forKey: .lastAssistantExcerpt)
+        relatedMessageIDs = try c.decodeIfPresent([UUID].self, forKey: .relatedMessageIDs) ?? []
+        lastCheckResults = try c.decodeIfPresent([AIWorkflowCheckTrace].self, forKey: .lastCheckResults) ?? []
+        lastEvidenceExcerpt = try c.decodeIfPresent(String.self, forKey: .lastEvidenceExcerpt)
+        lastJudgeStatus = try c.decodeIfPresent(String.self, forKey: .lastJudgeStatus)
+        lastJudgeReason = try c.decodeIfPresent(String.self, forKey: .lastJudgeReason)
+        lastJudgeRawJSON = try c.decodeIfPresent(String.self, forKey: .lastJudgeRawJSON)
+        forcePassed = try c.decodeIfPresent(Bool.self, forKey: .forcePassed) ?? false
+        userAmendment = try c.decodeIfPresent(String.self, forKey: .userAmendment)
+        awaitingAdvance = try c.decodeIfPresent(Bool.self, forKey: .awaitingAdvance) ?? false
+        amendedAt = try c.decodeIfPresent(Date.self, forKey: .amendedAt)
+        deliverablePaths = try c.decodeIfPresent([String].self, forKey: .deliverablePaths) ?? []
+        editedOutcomeText = try c.decodeIfPresent(String.self, forKey: .editedOutcomeText)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(nodeId, forKey: .nodeId)
+        try c.encode(updatedAt, forKey: .updatedAt)
+        try c.encode(verifyType, forKey: .verifyType)
+        try c.encodeIfPresent(rubric, forKey: .rubric)
+        try c.encode(checkIds, forKey: .checkIds)
+        try c.encode(actionsHint, forKey: .actionsHint)
+        try c.encodeIfPresent(lastWirePrompt, forKey: .lastWirePrompt)
+        try c.encodeIfPresent(lastAssistantExcerpt, forKey: .lastAssistantExcerpt)
+        try c.encode(relatedMessageIDs, forKey: .relatedMessageIDs)
+        try c.encode(lastCheckResults, forKey: .lastCheckResults)
+        try c.encodeIfPresent(lastEvidenceExcerpt, forKey: .lastEvidenceExcerpt)
+        try c.encodeIfPresent(lastJudgeStatus, forKey: .lastJudgeStatus)
+        try c.encodeIfPresent(lastJudgeReason, forKey: .lastJudgeReason)
+        try c.encodeIfPresent(lastJudgeRawJSON, forKey: .lastJudgeRawJSON)
+        try c.encode(forcePassed, forKey: .forcePassed)
+        try c.encodeIfPresent(userAmendment, forKey: .userAmendment)
+        try c.encode(awaitingAdvance, forKey: .awaitingAdvance)
+        try c.encodeIfPresent(amendedAt, forKey: .amendedAt)
+        try c.encode(deliverablePaths, forKey: .deliverablePaths)
+        try c.encodeIfPresent(editedOutcomeText, forKey: .editedOutcomeText)
     }
 
     static let maxPromptChars = 4000
     static let maxExcerptChars = 2000
     static let maxJudgeRawChars = 1500
+    static let maxAmendmentChars = 2000
+    /// 用户可编辑的文本交付物上限（分析稿 / 小文件）。
+    static let maxEditableDeliverableChars = 200_000
+    static let editableDeliverableExtensions: Set<String> = [
+        "html", "htm", "css", "js", "mjs", "ts", "tsx", "jsx",
+        "json", "md", "txt", "swift", "py", "sh", "zsh", "bash",
+        "xml", "svg", "csv", "yml", "yaml", "toml", "ini", "conf",
+        "vue", "scss", "less", "sql", "rb", "go", "rs", "java", "kt",
+    ]
+
+    static func isEditableDeliverable(path: String) -> Bool {
+        let ext = (path as NSString).pathExtension.lowercased()
+        return editableDeliverableExtensions.contains(ext)
+    }
 
     static func truncate(_ text: String?, limit: Int) -> String? {
         guard let text else { return nil }
@@ -347,8 +450,20 @@ struct AIGuidedWorkflowRun: Equatable, Codable, Sendable, Identifiable {
     var updatedAt: Date
     /// 规划来源标签（规则库 id / online / builtin）。
     var planSource: String?
-    /// 暂停自动续跑（GWP-18；此处预留字段避免二次改模型）。
+    /// 节点通过后的推进策略（GWP-20；侧栏可覆盖本 Run）。
+    var advanceMode: AIWorkflowAdvanceMode
+    /// 卡在推进门禁的已通过节点（补注挂在此节点 Trace）。
+    var awaitingAdvanceNodeID: String?
+    /// 最近一次标为 passed 的节点（供进入 gate 时定位）。
+    var lastPassedNodeID: String?
+    /// 兼容 GWP-18：与 `advanceMode == .manual` 同步；旧会话仅有此字段时反推 advanceMode。
     var pauseAutoContinue: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, phase, goalHint, definition, nodeStatuses, traces
+        case currentNodeID, startedAt, updatedAt, planSource
+        case advanceMode, awaitingAdvanceNodeID, lastPassedNodeID, pauseAutoContinue
+    }
 
     init(
         id: UUID = UUID(),
@@ -361,7 +476,10 @@ struct AIGuidedWorkflowRun: Equatable, Codable, Sendable, Identifiable {
         startedAt: Date = Date(),
         updatedAt: Date = Date(),
         planSource: String? = nil,
-        pauseAutoContinue: Bool = false
+        advanceMode: AIWorkflowAdvanceMode = .automatic,
+        awaitingAdvanceNodeID: String? = nil,
+        lastPassedNodeID: String? = nil,
+        pauseAutoContinue: Bool? = nil
     ) {
         self.id = id
         self.phase = phase
@@ -373,7 +491,84 @@ struct AIGuidedWorkflowRun: Equatable, Codable, Sendable, Identifiable {
         self.startedAt = startedAt
         self.updatedAt = updatedAt
         self.planSource = planSource
-        self.pauseAutoContinue = pauseAutoContinue
+        self.advanceMode = advanceMode
+        self.awaitingAdvanceNodeID = awaitingAdvanceNodeID
+        self.lastPassedNodeID = lastPassedNodeID
+        // 迁移：显式 pause 与 manual 对齐。
+        self.pauseAutoContinue = pauseAutoContinue ?? (advanceMode == .manual)
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        phase = try c.decode(AIGuidedWorkflowRunPhase.self, forKey: .phase)
+        goalHint = try c.decodeIfPresent(String.self, forKey: .goalHint)
+        definition = try c.decodeIfPresent(AIWorkflowDefinition.self, forKey: .definition)
+        nodeStatuses = try c.decodeIfPresent([String: AIWorkflowNodeStatus].self, forKey: .nodeStatuses) ?? [:]
+        traces = try c.decodeIfPresent([String: AIWorkflowNodeTrace].self, forKey: .traces) ?? [:]
+        currentNodeID = try c.decodeIfPresent(String.self, forKey: .currentNodeID)
+        startedAt = try c.decodeIfPresent(Date.self, forKey: .startedAt) ?? Date()
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+        planSource = try c.decodeIfPresent(String.self, forKey: .planSource)
+        awaitingAdvanceNodeID = try c.decodeIfPresent(String.self, forKey: .awaitingAdvanceNodeID)
+        lastPassedNodeID = try c.decodeIfPresent(String.self, forKey: .lastPassedNodeID)
+        let paused = try c.decodeIfPresent(Bool.self, forKey: .pauseAutoContinue) ?? false
+        if let mode = try c.decodeIfPresent(AIWorkflowAdvanceMode.self, forKey: .advanceMode) {
+            advanceMode = mode
+            pauseAutoContinue = paused || mode == .manual
+        } else {
+            // 旧会话：仅有 pauseAutoContinue → 映射为 manual。
+            advanceMode = .fromPauseFlag(paused)
+            pauseAutoContinue = paused
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(phase, forKey: .phase)
+        try c.encodeIfPresent(goalHint, forKey: .goalHint)
+        try c.encodeIfPresent(definition, forKey: .definition)
+        try c.encode(nodeStatuses, forKey: .nodeStatuses)
+        try c.encode(traces, forKey: .traces)
+        try c.encodeIfPresent(currentNodeID, forKey: .currentNodeID)
+        try c.encode(startedAt, forKey: .startedAt)
+        try c.encode(updatedAt, forKey: .updatedAt)
+        try c.encodeIfPresent(planSource, forKey: .planSource)
+        try c.encode(advanceMode, forKey: .advanceMode)
+        try c.encodeIfPresent(awaitingAdvanceNodeID, forKey: .awaitingAdvanceNodeID)
+        try c.encodeIfPresent(lastPassedNodeID, forKey: .lastPassedNodeID)
+        try c.encode(advanceMode == .manual || pauseAutoContinue, forKey: .pauseAutoContinue)
+    }
+
+    /// 节点通过后是否应立刻调度下一节点（失败 repair 不走此门禁）。
+    var shouldAutoAdvanceAfterPass: Bool {
+        advanceMode == .automatic && phase != .awaitingAdvance
+    }
+
+    mutating func setAdvanceMode(_ mode: AIWorkflowAdvanceMode) {
+        advanceMode = mode
+        pauseAutoContinue = (mode == .manual)
+        updatedAt = Date()
+    }
+
+    /// 进入「等待推进」门禁；`passedNodeID` 默认可取 `lastPassedNodeID`。
+    mutating func enterAwaitingAdvance(passedNodeID: String? = nil) {
+        let gateID = passedNodeID ?? lastPassedNodeID ?? currentNodeID
+        phase = .awaitingAdvance
+        awaitingAdvanceNodeID = gateID
+        if let gateID {
+            upsertTrace(nodeId: gateID) { trace in
+                trace.awaitingAdvance = true
+            }
+        }
+        updatedAt = Date()
+    }
+
+    /// 记下刚通过的节点（供门禁与补注）。
+    mutating func notePassed(nodeID: String) {
+        lastPassedNodeID = nodeID
+        updatedAt = Date()
     }
 
     mutating func applyDefinition(_ definition: AIWorkflowDefinition, source: String?) {
@@ -388,7 +583,10 @@ struct AIGuidedWorkflowRun: Equatable, Codable, Sendable, Identifiable {
         self.nodeStatuses = statuses
         self.traces = nextTraces
         self.currentNodeID = nil
-        self.pauseAutoContinue = false
+        self.awaitingAdvanceNodeID = nil
+        self.lastPassedNodeID = nil
+        // 保留 advanceMode（本 Run 侧栏选择）；仅清临时 pause 语义时与 mode 对齐。
+        self.pauseAutoContinue = (advanceMode == .manual)
         self.updatedAt = Date()
         unlockReadyNodes()
     }
@@ -441,6 +639,82 @@ struct AIGuidedWorkflowRun: Equatable, Codable, Sendable, Identifiable {
             trace.lastJudgeStatus = "force_passed"
             trace.lastJudgeReason = "user_force_pass"
         }
+        notePassed(nodeID: nodeId)
+    }
+
+    /// 写入本步用户补注（截断）；用于推进下一步前。
+    mutating func recordUserAmendment(nodeId: String, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        upsertTrace(nodeId: nodeId) { trace in
+            trace.userAmendment = AIWorkflowNodeTrace.truncate(
+                trimmed.isEmpty ? nil : trimmed,
+                limit: AIWorkflowNodeTrace.maxAmendmentChars
+            )
+            trace.amendedAt = trimmed.isEmpty ? nil : Date()
+            trace.awaitingAdvance = false
+        }
+    }
+
+    /// 合并本步交付物路径（写/开过的文件）。
+    mutating func mergeDeliverablePaths(nodeId: String, paths: [String]) {
+        guard !paths.isEmpty else { return }
+        upsertTrace(nodeId: nodeId) { trace in
+            var seen = Set(trace.deliverablePaths)
+            for path in paths {
+                let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+                trace.deliverablePaths.append(trimmed)
+            }
+        }
+    }
+
+    /// 保存用户编辑后的完整文本成果。
+    mutating func recordEditedOutcomeText(nodeId: String, text: String) {
+        let truncated = AIWorkflowNodeTrace.truncate(
+            text,
+            limit: AIWorkflowNodeTrace.maxEditableDeliverableChars
+        )
+        upsertTrace(nodeId: nodeId) { trace in
+            trace.editedOutcomeText = truncated
+            if let truncated, !truncated.isEmpty {
+                trace.lastAssistantExcerpt = AIWorkflowNodeTrace.truncate(
+                    truncated,
+                    limit: AIWorkflowNodeTrace.maxExcerptChars
+                )
+            }
+            trace.amendedAt = Date()
+        }
+    }
+
+    /// 解析当前门禁节点可用的交付物路径（Trace 记录 + 证据/摘要扫路径）。
+    func resolvedDeliverablePaths(for nodeId: String) -> [String] {
+        let trace = traces[nodeId]
+        var seen = Set<String>()
+        var result: [String] = []
+        func append(_ path: String) {
+            let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { return }
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: trimmed, isDirectory: &isDir),
+                  !isDir.boolValue
+            else { return }
+            result.append(trimmed)
+        }
+        for path in trace?.deliverablePaths ?? [] {
+            append(path)
+        }
+        let blob = [
+            trace?.lastEvidenceExcerpt,
+            trace?.lastAssistantExcerpt,
+            trace?.editedOutcomeText,
+            trace?.lastJudgeReason,
+        ]
+        .compactMap { $0 }
+        .joined(separator: "\n")
+        for url in AIGuidedWorkflowDeliverableIO.extractFileURLs(from: blob) {
+            append(url.path)
+        }
+        return result
     }
 
     /// 按 dependsOn 将可执行节点标为 ready（v1 调度仍串行取第一个 ready）。
@@ -624,6 +898,109 @@ enum AIWorkflowDefinitionParser {
             if body.hasPrefix("{") { return body }
         }
         return nil
+    }
+}
+
+// MARK: - Deliverable IO（等待推进卡编辑）
+
+/// 引导式流程交付物读写（文本成果 / 落盘文件）。
+enum AIGuidedWorkflowDeliverableIO {
+    enum Item: Hashable, Identifiable {
+        case outcomeText
+        case file(String)
+
+        var id: String {
+            switch self {
+            case .outcomeText: return "outcome://text"
+            case .file(let path): return "file://\(path)"
+            }
+        }
+
+        var path: String? {
+            if case .file(let path) = self { return path }
+            return nil
+        }
+    }
+
+    static func extractFileURLs(from text: String) -> [URL] {
+        var found: [URL] = []
+        var seen = Set<String>()
+        let pattern = #"(?:file://)?(/[^\s"'<>\]]+?\.(?:html?|css|js|mjs|ts|tsx|jsx|json|md|txt|swift|py|sh|zsh|bash|xml|svg|csv|ya?ml|toml|ini|conf|vue|scss|less|sql|rb|go|rs|java|kt|png|jpe?g|gif|webp|pdf))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else {
+            return []
+        }
+        let ns = text as NSString
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        for match in matches {
+            guard match.numberOfRanges >= 2,
+                  let range = Range(match.range(at: 1), in: text)
+            else { continue }
+            let path = String(text[range])
+            guard seen.insert(path).inserted else { continue }
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), !isDir.boolValue else {
+                continue
+            }
+            found.append(URL(fileURLWithPath: path))
+        }
+        return found
+    }
+
+    static func paths(from parsed: AILocalActionResultParser.Parsed) -> [String] {
+        var result: [String] = []
+        var seen = Set<String>()
+        func append(_ raw: String?) {
+            guard let raw else { return }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+            let path: String = {
+                if trimmed.hasPrefix("file://"), let url = URL(string: trimmed) {
+                    return url.path
+                }
+                return trimmed
+            }()
+            guard seen.insert(path).inserted else { return }
+            result.append(path)
+        }
+        for block in parsed.blocks {
+            if block.kind == .write || block.kind == .other {
+                append(block.path)
+            }
+            if block.kind == .open {
+                append(block.path)
+                if let url = block.url {
+                    if url.hasPrefix("/") { append(url) }
+                    else if url.hasPrefix("file://"), let fileURL = URL(string: url) {
+                        append(fileURL.path)
+                    }
+                }
+            }
+            for url in extractFileURLs(from: block.raw) {
+                append(url.path)
+            }
+            if !block.output.isEmpty {
+                for url in extractFileURLs(from: block.output) {
+                    append(url.path)
+                }
+            }
+        }
+        return result
+    }
+
+    static func loadText(at path: String) -> String? {
+        guard AIWorkflowNodeTrace.isEditableDeliverable(path: path) else { return nil }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+              data.count <= AIWorkflowNodeTrace.maxEditableDeliverableChars * 4
+        else { return nil }
+        if let utf8 = String(data: data, encoding: .utf8) { return utf8 }
+        return String(data: data, encoding: .isoLatin1)
+    }
+
+    static func saveText(_ text: String, to path: String) throws {
+        let truncated = text.count > AIWorkflowNodeTrace.maxEditableDeliverableChars
+            ? String(text.prefix(AIWorkflowNodeTrace.maxEditableDeliverableChars))
+            : text
+        try truncated.write(toFile: path, atomically: true, encoding: .utf8)
     }
 }
 

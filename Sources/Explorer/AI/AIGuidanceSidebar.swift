@@ -246,8 +246,9 @@ enum AIGuidanceSidebarContentKind: Equatable {
 
 enum AIGuidanceSidebarMetrics {
     static let minWidth: CGFloat = 220
-    static let maxWidth: CGFloat = 420
-    static let defaultWidth: Double = 280
+    /// 交付物全文编辑需要更宽；仍保留上限以免完全挤死对话区。
+    static let maxWidth: CGFloat = 900
+    static let defaultWidth: Double = 320
     static let collapsedWidth: CGFloat = 28
     static let handleHitWidth: CGFloat = 6
 }

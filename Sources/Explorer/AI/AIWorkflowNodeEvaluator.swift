@@ -37,11 +37,17 @@ enum AIWorkflowNodeEvaluator {
             return true
         }
 
+        let writtenPaths = AIGuidedWorkflowDeliverableIO.paths(from: parsed)
+        if !writtenPaths.isEmpty {
+            run.mergeDeliverablePaths(nodeId: focusID, paths: writtenPaths)
+        }
+
         switch node.verify.type {
         case .none:
             // 分析/计划类：有本机成功动作或仅对话推进时，先标 passed（后续可由 Judge 收紧）。
             if parsed.blocks.contains(where: { $0.outcome == .ok }) || parsed.blocks.isEmpty {
                 run.nodeStatuses[focusID] = .passed
+                run.notePassed(nodeID: focusID)
                 changed = true
             }
         case .human:
@@ -53,6 +59,7 @@ enum AIWorkflowNodeEvaluator {
             if parsed.blocks.isEmpty,
                node.kind == .analyze || node.kind == .design || node.kind == .plan {
                 run.nodeStatuses[focusID] = .passed
+                run.notePassed(nodeID: focusID)
                 changed = true
             } else {
                 run.nodeStatuses[focusID] = .verifying
@@ -77,6 +84,7 @@ enum AIWorkflowNodeEvaluator {
             switch aggregate {
             case .passed:
                 run.nodeStatuses[focusID] = .passed
+                run.notePassed(nodeID: focusID)
                 run.phase = .running
                 changed = true
             case .failed:
@@ -91,6 +99,7 @@ enum AIWorkflowNodeEvaluator {
                         && evidence.lastOpen.map { $0.outcome == .ok || $0.outcome == .needsAttention } == true
                         && !parsed.needsAIIntervention) {
                     run.nodeStatuses[focusID] = .passed
+                    run.notePassed(nodeID: focusID)
                     run.phase = .running
                     run.upsertTrace(nodeId: focusID) { trace in
                         trace.lastJudgeStatus = "soft_pass"
@@ -149,6 +158,7 @@ enum AIWorkflowNodeEvaluator {
         guard st == .ready || st == .running || st == .verifying else { return false }
 
         run.nodeStatuses[focusID] = .passed
+        run.notePassed(nodeID: focusID)
         run.phase = .running
         run.unlockReadyNodes()
         if run.allRequiredSatisfied {
@@ -167,6 +177,7 @@ enum AIWorkflowNodeEvaluator {
               node.kind == .humanGate || node.verify.type == .human
         else { return }
         run.nodeStatuses[nodeID] = .passed
+        run.notePassed(nodeID: nodeID)
         run.phase = .running
         run.unlockReadyNodes()
         run.updatedAt = Date()
@@ -185,6 +196,7 @@ enum AIWorkflowNodeEvaluator {
             ?? run.nodeStatuses.first(where: { $0.value == .verifying })?.key
         guard let id else { return }
         run.nodeStatuses[id] = .passed
+        run.notePassed(nodeID: id)
         run.recordJudge(nodeId: id, status: "complete", reason: reason, rawJSON: rawJSON)
         run.phase = .running
         run.unlockReadyNodes()
@@ -259,6 +271,22 @@ enum AIWorkflowNodeEvaluator {
         parsed: AILocalActionResultParser.Parsed
     ) -> CheckAggregate {
         evaluateChecksDetailed(checkIds, evidence: evidence, actionsHint: actionsHint, parsed: parsed).0
+    }
+
+    /// 供侧栏「刷新证据」复用（不改节点状态）。
+    static func refreshCheckTraces(
+        checkIds: [String],
+        evidence: AITaskAcceptanceEvidence,
+        actionsHint: [String],
+        parsed: AILocalActionResultParser.Parsed
+    ) -> (checkTraces: [AIWorkflowCheckTrace], evidenceExcerpt: String) {
+        let traces = evaluateChecksDetailed(
+            checkIds,
+            evidence: evidence,
+            actionsHint: actionsHint,
+            parsed: parsed
+        ).1
+        return (traces, evidenceExcerpt(from: evidence))
     }
 
     private static func evaluateChecksDetailed(

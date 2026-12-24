@@ -212,6 +212,10 @@ Run 快照（GWP-13）可选附带 traces 摘要，便于「从历史导入」�
 
 偏好（可选）：`workflowPauseAutoContinue` 默认 false。
 
+### 8.1 Phase 3 升级（产品化暂停 → 推进模式）
+
+Phase 2 的「暂停自动续跑」在 Phase 3 升级为显式 **`advanceMode: automatic | manual`**，并增加节点通过后的 **advance gate**、用户补注与设置默认。权威见 [ai-guided-workflow-manual-advance-design.md](./ai-guided-workflow-manual-advance-design.md)；Issue **GWP-20+**。
+
 ---
 
 ## 9. 与 v1 文档的关系
@@ -242,7 +246,9 @@ Run 快照（GWP-13）可选附带 traces 摘要，便于「从历史导入」�
 | 文档 | 用途 |
 |------|------|
 | 本文 | Phase 2 设计权威 |
-| [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md) | GWP-15+ Issue |
+| [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md) | GWP-15~19（已完成） |
+| [ai-guided-workflow-manual-advance-design.md](./ai-guided-workflow-manual-advance-design.md) | Phase 3（手动流转 / 补注） |
+| [ai-guided-workflow-manual-advance-plan.md](./ai-guided-workflow-manual-advance-plan.md) | GWP-20+ Issue |
 | [ai-guided-workflow-design.md](./ai-guided-workflow-design.md) | v1 设计（模式/Schema/规则库） |
 | [ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md) | GWP-01~14（已完成） |
 | [ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md) | TAP Check/Judge |

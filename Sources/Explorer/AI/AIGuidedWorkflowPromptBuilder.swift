@@ -41,6 +41,7 @@ enum AIGuidedWorkflowPromptBuilder {
         let title = node?.title ?? nodeID
         let kind = node?.kind.rawValue ?? ""
         let goal = definition?.goal ?? run.goalHint ?? ""
+        let previousBlock = previousNodeUserEditsBlock(run: run, nextNodeID: nodeID)
         return """
         \(preamble)
 
@@ -53,12 +54,49 @@ enum AIGuidedWorkflowPromptBuilder {
         ## Current node
         \(nodeID) [\(kind)] \(title)
         \(node.map { nodeDetailBlock($0) } ?? "actionsHint: (none)\nverify: (none)")
-
+        \(previousBlock)
         ## Rules
         1. Do only this node.
         2. If this node needs files/preview/shell checks, output ```meofind-actions` now (write/open/shell as needed).
         3. Satisfy verify.rubric and listed checkIds; for multipage HTML prefer writing all pages then proving href links (shell or open).
         4. Do not re-do completed upstream analysis at length.
+        5. Honor user-edited deliverable text and the latest on-disk files; do not overwrite user edits unless asked.
+        """
+    }
+
+    /// 上一节点用户编辑过的成果 / 补注 / 交付物路径，注入续跑 wire。
+    static func previousNodeUserEditsBlock(run: AIGuidedWorkflowRun, nextNodeID: String) -> String {
+        let previousID = run.lastPassedNodeID
+            ?? run.awaitingAdvanceNodeID
+            ?? run.definition?.nodes.last(where: {
+                $0.id != nextNodeID && (run.nodeStatuses[$0.id] ?? .pending) == .passed
+            })?.id
+        let trace = previousID.flatMap { run.traces[$0] }
+        let amendment = trace?.userAmendment?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let outcome = (trace?.editedOutcomeText ?? trace?.lastAssistantExcerpt)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let paths = previousID.map { run.resolvedDeliverablePaths(for: $0) } ?? []
+        let pathLines = paths.isEmpty
+            ? "(none)"
+            : paths.map { "- \($0)" }.joined(separator: "\n")
+        let outcomeText: String = {
+            guard let outcome, !outcome.isEmpty else { return "(none)" }
+            if outcome.count > 6000 {
+                return String(outcome.prefix(6000)) + "…"
+            }
+            return outcome
+        }()
+        let amendmentText = (amendment?.isEmpty == false) ? amendment! : "(none)"
+        return """
+
+        ## User-edited deliverable from previous node
+        \(outcomeText)
+
+        ## User amendment from previous node
+        \(amendmentText)
+
+        ## Deliverable files (prefer latest on disk)
+        \(pathLines)
         """
     }
 

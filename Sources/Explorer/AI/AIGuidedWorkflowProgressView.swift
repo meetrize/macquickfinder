@@ -9,6 +9,12 @@ struct AIGuidedWorkflowProgressView: View {
 
     @State private var selectedNodeID: String?
     @State private var detailTab: DetailTab = .about
+    @State private var amendmentDraft: String = ""
+    @State private var selectedDeliverable: AIGuidedWorkflowDeliverableIO.Item = .outcomeText
+    @State private var deliverableDraft: String = ""
+    @State private var deliverableDirty = false
+    @State private var deliverableEditable = true
+    @State private var suppressDeliverableDirty = false
 
     private enum DetailTab: String, CaseIterable, Identifiable {
         case about, status, result
@@ -35,6 +41,9 @@ struct AIGuidedWorkflowProgressView: View {
                     controlBar(run: run)
                     nodeTrack(definition: definition, run: run)
                     failureBanner(run: run)
+                    if run.phase == .awaitingAdvance {
+                        awaitingAdvanceCard(run: run, definition: definition)
+                    }
                     if let nodeID = selectedNodeID,
                        let node = definition.node(id: nodeID) {
                         nodeDetailCard(
@@ -69,6 +78,13 @@ struct AIGuidedWorkflowProgressView: View {
             )
             .onChange(of: run.id) { _ in
                 selectedNodeID = nil
+                amendmentDraft = ""
+                resetDeliverableEditor(for: run)
+            }
+            .onChange(of: run.phase) { phase in
+                if phase == .awaitingAdvance {
+                    resetDeliverableEditor(for: run)
+                }
             }
             .onAppear {
                 if selectedNodeID == nil,
@@ -76,8 +92,52 @@ struct AIGuidedWorkflowProgressView: View {
                     selectedNodeID = failed
                     detailTab = .result
                 }
+                if run.phase == .awaitingAdvance {
+                    resetDeliverableEditor(for: run)
+                }
             }
         }
+    }
+
+    private func resetDeliverableEditor(for run: AIGuidedWorkflowRun) {
+        let nodeID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID
+        amendmentDraft = nodeID.flatMap { run.traces[$0]?.userAmendment } ?? ""
+        let items = chat.guidedWorkflowDeliverableItems()
+        let preferred = items.first(where: {
+            if case .file = $0 { return true }
+            return false
+        }) ?? .outcomeText
+        selectedDeliverable = preferred
+        loadSelectedDeliverable()
+    }
+
+    private func loadSelectedDeliverable() {
+        suppressDeliverableDirty = true
+        defer { suppressDeliverableDirty = false }
+        deliverableDirty = false
+        switch selectedDeliverable {
+        case .outcomeText:
+            deliverableEditable = true
+            deliverableDraft = chat.loadGuidedWorkflowDeliverable(.outcomeText) ?? ""
+        case .file(let path):
+            if AIWorkflowNodeTrace.isEditableDeliverable(path: path) {
+                deliverableEditable = true
+                deliverableDraft = chat.loadGuidedWorkflowDeliverable(.file(path)) ?? ""
+            } else {
+                deliverableEditable = false
+                deliverableDraft = L10n.AI.Workflow.deliverableBinaryHint
+            }
+        }
+    }
+
+    @discardableResult
+    private func saveSelectedDeliverableIfNeeded() -> Bool {
+        guard deliverableDirty, deliverableEditable else { return true }
+        if chat.saveGuidedWorkflowDeliverable(selectedDeliverable, content: deliverableDraft) {
+            deliverableDirty = false
+            return true
+        }
+        return false
     }
 
     private func definitionFailedNodeID(run: AIGuidedWorkflowRun) -> String? {
@@ -119,16 +179,36 @@ struct AIGuidedWorkflowProgressView: View {
 
     private func controlBar(run: AIGuidedWorkflowRun) -> some View {
         HStack(spacing: 8) {
-            if run.pauseAutoContinue {
+            Picker("", selection: Binding(
+                get: { run.advanceMode },
+                set: { chat.setGuidedWorkflowAdvanceMode($0) }
+            )) {
+                Text(L10n.AI.Workflow.advanceModeAutomatic).tag(AIWorkflowAdvanceMode.automatic)
+                Text(L10n.AI.Workflow.advanceModeManual).tag(AIWorkflowAdvanceMode.manual)
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.mini)
+            .frame(maxWidth: 200)
+            .disabled(chat.isStreaming)
+
+            if run.advanceMode == .manual || run.phase == .awaitingAdvance {
                 Text(L10n.AI.Workflow.pausedBanner)
                     .font(.system(size: 10))
                     .foregroundStyle(.orange)
+                    .lineLimit(1)
+            }
+
+            if run.advanceMode == .manual,
+               run.phase == .running || run.phase == .verifying || run.phase == .repairLoop
+                || run.phase == .awaitingAdvance {
                 Button(L10n.AI.Workflow.resumeAuto) {
                     chat.resumeGuidedWorkflowAutoContinue(cwd: cwd, selectedPaths: selectedPaths)
                 }
                 .controlSize(.mini)
-                .buttonStyle(.borderedProminent)
-            } else if run.phase == .running || run.phase == .verifying || run.phase == .repairLoop {
+                .buttonStyle(.bordered)
+                .disabled(chat.isStreaming)
+            } else if run.advanceMode == .automatic,
+                      run.phase == .running || run.phase == .verifying || run.phase == .repairLoop {
                 Button(L10n.AI.Workflow.pauseAuto) {
                     chat.pauseGuidedWorkflowAutoContinue()
                 }
@@ -136,6 +216,154 @@ struct AIGuidedWorkflowProgressView: View {
                 .buttonStyle(.bordered)
             }
             Spacer(minLength: 0)
+        }
+    }
+
+    private func awaitingAdvanceCard(run: AIGuidedWorkflowRun, definition: AIWorkflowDefinition) -> some View {
+        let gateID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID
+        let node = gateID.flatMap { definition.node(id: $0) }
+        let nextID = run.currentNodeID ?? run.firstReadyNodeID
+        let nextTitle = nextID.flatMap { definition.node(id: $0)?.title } ?? nextID
+        let items = chat.guidedWorkflowDeliverableItems()
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "hand.raised.fill")
+                    .foregroundStyle(.orange)
+                    .font(.system(size: 11))
+                Text(L10n.AI.Workflow.awaitingAdvanceTitle)
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+                if let title = node?.title {
+                    Text(title)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Text(L10n.AI.Workflow.deliverablePickerLabel)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Picker("", selection: Binding(
+                get: { selectedDeliverable },
+                set: { newValue in
+                    if deliverableDirty, deliverableEditable {
+                        _ = saveSelectedDeliverableIfNeeded()
+                    }
+                    selectedDeliverable = newValue
+                    loadSelectedDeliverable()
+                }
+            )) {
+                ForEach(items) { item in
+                    Text(deliverableTitle(item)).tag(item)
+                }
+            }
+            .labelsHidden()
+            .disabled(chat.isStreaming)
+
+            Text(L10n.AI.Workflow.deliverableContentLabel)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $deliverableDraft)
+                    .font(.system(size: 11, design: .monospaced))
+                    .frame(minHeight: 140, maxHeight: 280)
+                    .disabled(chat.isStreaming || !deliverableEditable)
+                    .onChange(of: deliverableDraft) { _ in
+                        if !suppressDeliverableDirty {
+                            deliverableDirty = true
+                        }
+                    }
+                FieldEditorTextEditingKeyMonitor()
+                    .frame(width: 0, height: 0)
+            }
+            .padding(4)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
+
+            if deliverableDirty {
+                Text(L10n.AI.Workflow.deliverableUnsaved)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+            }
+
+            Text(L10n.AI.Workflow.amendmentLabel)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $amendmentDraft)
+                    .font(.system(size: 11))
+                    .frame(minHeight: 40, maxHeight: 72)
+                    .disabled(chat.isStreaming)
+                    .onChange(of: amendmentDraft) { value in
+                        chat.updateGuidedWorkflowAmendment(value)
+                    }
+                FieldEditorTextEditingKeyMonitor()
+                    .frame(width: 0, height: 0)
+            }
+            .padding(4)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
+
+            if let nextTitle {
+                Text(L10n.AI.Workflow.nextNodeHint(nextTitle))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 8) {
+                Button(L10n.AI.Workflow.saveDeliverable) {
+                    _ = saveSelectedDeliverableIfNeeded()
+                }
+                .controlSize(.mini)
+                .buttonStyle(.bordered)
+                .disabled(chat.isStreaming || !deliverableDirty || !deliverableEditable)
+                Button(L10n.AI.Workflow.openDeliverables) {
+                    chat.revealGuidedWorkflowDeliverables()
+                }
+                .controlSize(.mini)
+                .buttonStyle(.bordered)
+                Button(L10n.AI.Workflow.refreshEvidence) {
+                    chat.refreshGuidedWorkflowEvidence()
+                }
+                .controlSize(.mini)
+                .buttonStyle(.bordered)
+                Spacer(minLength: 0)
+                Button(L10n.AI.Workflow.advanceNext) {
+                    chat.advanceGuidedWorkflowToNextNode(
+                        amendment: amendmentDraft,
+                        pendingDeliverable: selectedDeliverable,
+                        pendingContent: deliverableEditable ? deliverableDraft : nil,
+                        cwd: cwd,
+                        selectedPaths: selectedPaths
+                    )
+                    deliverableDirty = false
+                }
+                .controlSize(.mini)
+                .buttonStyle(.borderedProminent)
+                .disabled(chat.isStreaming)
+            }
+        }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.orange.opacity(0.08))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
+        )
+    }
+
+    private func deliverableTitle(_ item: AIGuidedWorkflowDeliverableIO.Item) -> String {
+        switch item {
+        case .outcomeText:
+            return L10n.AI.Workflow.deliverableOutcomeText
+        case .file(let path):
+            return (path as NSString).lastPathComponent
         }
     }
 
@@ -295,7 +523,11 @@ struct AIGuidedWorkflowProgressView: View {
             if node.kind == .humanGate || node.verify.type == .human,
                status == .verifying || status == .ready {
                 Button(L10n.AI.Workflow.confirmHumanGate) {
-                    chat.confirmGuidedWorkflowHumanGate(nodeID: node.id)
+                    chat.confirmGuidedWorkflowHumanGate(
+                        nodeID: node.id,
+                        cwd: cwd,
+                        selectedPaths: selectedPaths
+                    )
                 }
                 .controlSize(.mini)
             }
@@ -309,8 +541,11 @@ struct AIGuidedWorkflowProgressView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(
-                    selected ? Color.accentColor : statusBorder(status),
-                    lineWidth: selected || run.currentNodeID == node.id ? 1.5 : 0.5
+                    chipBorderColor(nodeID: node.id, status: status, selected: selected, run: run),
+                    lineWidth: selected
+                        || run.currentNodeID == node.id
+                        || run.awaitingAdvanceNodeID == node.id
+                        ? 1.5 : 0.5
                 )
         )
         .contentShape(Rectangle())
@@ -618,6 +853,19 @@ struct AIGuidedWorkflowProgressView: View {
 
     private func statusBorder(_ status: AIWorkflowNodeStatus) -> Color {
         statusColor(status).opacity(0.45)
+    }
+
+    private func chipBorderColor(
+        nodeID: String,
+        status: AIWorkflowNodeStatus,
+        selected: Bool,
+        run: AIGuidedWorkflowRun
+    ) -> Color {
+        if selected { return Color.accentColor }
+        if run.awaitingAdvanceNodeID == nodeID || (run.phase == .awaitingAdvance && run.lastPassedNodeID == nodeID) {
+            return Color.orange
+        }
+        return statusBorder(status)
     }
 
     private func saveRulePrompt(run: AIGuidedWorkflowRun) -> some View {

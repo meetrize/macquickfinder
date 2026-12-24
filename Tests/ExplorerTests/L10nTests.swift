@@ -205,6 +205,17 @@ final class ExplorerL10nTests: XCTestCase {
             "settings.ai.workflow_auto_start_after_plan"
         )
         XCTAssertNotEqual(
+            L10n.Settings.AI.workflowDefaultAdvanceMode,
+            "settings.ai.workflow_default_advance_mode"
+        )
+        XCTAssertNotEqual(L10n.AI.Workflow.advanceModeAutomatic, "ai.workflow.advance_mode_automatic")
+        XCTAssertNotEqual(L10n.AI.Workflow.advanceModeManual, "ai.workflow.advance_mode_manual")
+        XCTAssertNotEqual(L10n.AI.Workflow.awaitingAdvanceTitle, "ai.workflow.awaiting_advance_title")
+        XCTAssertNotEqual(L10n.AI.Workflow.advanceNext, "ai.workflow.advance_next")
+        XCTAssertFalse(L10n.AI.Workflow.nextNodeHint("x").contains("ai.workflow.next_node_hint"))
+        XCTAssertNotEqual(L10n.AI.Workflow.deliverableOutcomeText, "ai.workflow.deliverable_outcome_text")
+        XCTAssertNotEqual(L10n.AI.Workflow.saveDeliverable, "ai.workflow.save_deliverable")
+        XCTAssertNotEqual(
             L10n.Settings.AI.Section.workflowRules,
             "settings.ai.section.workflow_rules"
         )

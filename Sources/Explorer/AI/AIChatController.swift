@@ -126,6 +126,17 @@ final class AIChatController: ObservableObject {
             ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
+    /// 新流程 Run 默认推进方式（自动连跑 / 每步手动；与「规划后自动开始」正交）。
+    @Published var workflowDefaultAdvanceMode: AIWorkflowAdvanceMode {
+        didSet {
+            UserDefaults.standard.set(
+                workflowDefaultAdvanceMode.rawValue,
+                forKey: AppPreferences.AI.workflowDefaultAdvanceMode
+            )
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
     /// 规划时优先规则库命中（默认 true；未写入时视为 true）。
     @Published var workflowPreferRuleLibrary: Bool {
         didSet {
@@ -195,6 +206,8 @@ final class AIChatController: ObservableObject {
     /// 流程自动续步用的工作区上下文（确认执行后仍保留）。
     private var lastWorkflowCwd: String = ""
     private var lastWorkflowSelectedPaths: [String] = []
+    /// 取消待发 `continueGuidedWorkflow`（切手动 / 暂停时递增）。
+    private var workflowContinueGeneration: UInt = 0
 
     /// 全局验收开启，或流程模式 / 未结束的流程 Run 时强制验收。
     var isTaskAcceptanceEffectivelyEnabled: Bool {
@@ -303,6 +316,12 @@ final class AIChatController: ObservableObject {
         self.workflowAutoStartAfterPlan = UserDefaults.standard.bool(
             forKey: AppPreferences.AI.workflowAutoStartAfterPlan
         )
+        if let raw = UserDefaults.standard.string(forKey: AppPreferences.AI.workflowDefaultAdvanceMode),
+           let mode = AIWorkflowAdvanceMode(rawValue: raw) {
+            self.workflowDefaultAdvanceMode = mode
+        } else {
+            self.workflowDefaultAdvanceMode = .automatic
+        }
         if UserDefaults.standard.object(forKey: AppPreferences.AI.workflowPreferRuleLibrary) == nil {
             self.workflowPreferRuleLibrary = true
         } else {
@@ -372,6 +391,13 @@ final class AIChatController: ObservableObject {
         let nextWorkflowAuto = UserDefaults.standard.bool(
             forKey: AppPreferences.AI.workflowAutoStartAfterPlan
         )
+        let nextAdvanceMode: AIWorkflowAdvanceMode = {
+            if let raw = UserDefaults.standard.string(forKey: AppPreferences.AI.workflowDefaultAdvanceMode),
+               let mode = AIWorkflowAdvanceMode(rawValue: raw) {
+                return mode
+            }
+            return .automatic
+        }()
         let nextPreferRules: Bool = {
             if UserDefaults.standard.object(forKey: AppPreferences.AI.workflowPreferRuleLibrary) == nil {
                 return true
@@ -407,6 +433,9 @@ final class AIChatController: ObservableObject {
         }
         if workflowAutoStartAfterPlan != nextWorkflowAuto {
             workflowAutoStartAfterPlan = nextWorkflowAuto
+        }
+        if workflowDefaultAdvanceMode != nextAdvanceMode {
+            workflowDefaultAdvanceMode = nextAdvanceMode
         }
         if workflowPreferRuleLibrary != nextPreferRules {
             workflowPreferRuleLibrary = nextPreferRules
@@ -492,7 +521,11 @@ final class AIChatController: ObservableObject {
             }
             return
         }
-        activeGuidedWorkflowRun = AIGuidedWorkflowRun(phase: .planning, goalHint: goal)
+        activeGuidedWorkflowRun = AIGuidedWorkflowRun(
+            phase: .planning,
+            goalHint: goal,
+            advanceMode: workflowDefaultAdvanceMode
+        )
     }
 
     /// 用本机结果刷新 / 创建 TAP，并可能改写续跑策略。
@@ -1010,9 +1043,19 @@ final class AIChatController: ObservableObject {
     ) {
         guard message.role == .localAction else { return }
         guard !isStreaming else { return }
-        // 引导式流程暂停自动续跑时，拦截自动 repair/advance/synthesize。
-        if isAutomatic, activeGuidedWorkflowRun?.pauseAutoContinue == true {
-            return
+        // 引导式流程：失败→repair 在手动模式下仍允许；通过后的 advance/synthesize 尊重 advanceMode。
+        if isAutomatic, let run = activeGuidedWorkflowRun, run.definition != nil {
+            if kind != .repair, run.advanceMode == .manual || run.phase == .awaitingAdvance {
+                if run.phase != .awaitingAdvance,
+                   run.lastPassedNodeID != nil,
+                   !run.allRequiredSatisfied {
+                    var gated = run
+                    gated.enterAwaitingAdvance()
+                    activeGuidedWorkflowRun = gated
+                    projectWorkflowRunToAcceptancePlan()
+                }
+                return
+            }
         }
         // 手动点「继续 / 解读」：开启新的自动额度。
         if !isAutomatic {
@@ -2567,14 +2610,19 @@ final class AIChatController: ObservableObject {
         startGuidedWorkflowPlanning(goal: goal, forceOnline: true)
     }
 
-    func confirmGuidedWorkflowHumanGate(nodeID: String) {
+    func confirmGuidedWorkflowHumanGate(nodeID: String, cwd: String = "", selectedPaths: [String] = []) {
         guard var run = activeGuidedWorkflowRun else { return }
         AIWorkflowNodeEvaluator.confirmHumanGate(nodeID: nodeID, on: &run)
+        if run.phase != .completed, let next = run.firstReadyNodeID {
+            run.currentNodeID = next
+        }
         activeGuidedWorkflowRun = run
         projectWorkflowRunToAcceptancePlan()
         if run.phase == .completed {
             handleGuidedWorkflowCompleted(run)
+            return
         }
+        scheduleGuidedWorkflowContinueOrGate(cwd: cwd, selectedPaths: selectedPaths)
     }
 
     /// 强制通过当前/指定节点（人工收口；记 forcePassed）。
@@ -2596,21 +2644,35 @@ final class AIChatController: ObservableObject {
             handleGuidedWorkflowCompleted(run)
             return
         }
-        guard !run.pauseAutoContinue,
-              let next = run.currentNodeID ?? run.firstReadyNodeID
-        else { return }
-        continueGuidedWorkflow(at: next, cwd: cwd, selectedPaths: selectedPaths)
+        scheduleGuidedWorkflowContinueOrGate(cwd: cwd, selectedPaths: selectedPaths)
     }
 
-    func pauseGuidedWorkflowAutoContinue() {
+    /// 侧栏切换本 Run 推进模式（自动→手动取消待发 continue；手动→自动不偷跑当前 gate）。
+    func setGuidedWorkflowAdvanceMode(_ mode: AIWorkflowAdvanceMode) {
         guard var run = activeGuidedWorkflowRun else { return }
-        run.pauseAutoContinue = true
+        let previous = run.advanceMode
+        run.setAdvanceMode(mode)
+        if previous == .automatic, mode == .manual {
+            workflowContinueGeneration &+= 1
+        }
         activeGuidedWorkflowRun = run
     }
 
+    /// 暂停自动连跑：等价切入手动流转（GWP-20 起与 pause 合并）。
+    func pauseGuidedWorkflowAutoContinue() {
+        setGuidedWorkflowAdvanceMode(.manual)
+    }
+
+    /// 恢复自动连跑并尝试推进当前就绪节点（用户显式点「继续」）。
     func resumeGuidedWorkflowAutoContinue(cwd: String = "", selectedPaths: [String] = []) {
         guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
-        run.pauseAutoContinue = false
+        run.setAdvanceMode(.automatic)
+        if run.phase == .awaitingAdvance {
+            let amendment = run.awaitingAdvanceNodeID.flatMap { run.traces[$0]?.userAmendment } ?? ""
+            activeGuidedWorkflowRun = run
+            advanceGuidedWorkflowToNextNode(amendment: amendment, cwd: cwd, selectedPaths: selectedPaths)
+            return
+        }
         activeGuidedWorkflowRun = run
         guard run.phase == .running || run.phase == .verifying || run.phase == .repairLoop else { return }
         guard let next = run.currentNodeID ?? run.firstReadyNodeID else { return }
@@ -2621,6 +2683,169 @@ final class AIChatController: ObservableObject {
             return
         }
         continueGuidedWorkflow(at: next, cwd: cwd, selectedPaths: selectedPaths)
+    }
+
+    /// 写入等待推进卡上的补注（随会话持久化）。
+    func updateGuidedWorkflowAmendment(_ text: String) {
+        guard var run = activeGuidedWorkflowRun,
+              let nodeID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID
+        else { return }
+        let truncated = AIWorkflowNodeTrace.truncate(text, limit: AIWorkflowNodeTrace.maxAmendmentChars) ?? text
+        run.upsertTrace(nodeId: nodeID) { trace in
+            trace.userAmendment = truncated.isEmpty ? nil : truncated
+        }
+        activeGuidedWorkflowRun = run
+    }
+
+    /// 当前门禁节点的可编辑交付物列表（文本成果 + 文件）。
+    func guidedWorkflowDeliverableItems() -> [AIGuidedWorkflowDeliverableIO.Item] {
+        guard let run = activeGuidedWorkflowRun else { return [.outcomeText] }
+        let nodeID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID ?? run.currentNodeID
+        var items: [AIGuidedWorkflowDeliverableIO.Item] = [.outcomeText]
+        if let nodeID {
+            for path in run.resolvedDeliverablePaths(for: nodeID) {
+                items.append(.file(path))
+            }
+        }
+        return items
+    }
+
+    /// 读取交付物全文（文本成果来自 Trace；文件读磁盘）。
+    func loadGuidedWorkflowDeliverable(_ item: AIGuidedWorkflowDeliverableIO.Item) -> String? {
+        guard let run = activeGuidedWorkflowRun else { return nil }
+        let nodeID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID
+        switch item {
+        case .outcomeText:
+            guard let nodeID, let trace = run.traces[nodeID] else { return nil }
+            if let edited = trace.editedOutcomeText, !edited.isEmpty { return edited }
+            return trace.lastAssistantExcerpt
+        case .file(let path):
+            return AIGuidedWorkflowDeliverableIO.loadText(at: path)
+        }
+    }
+
+    /// 保存交付物：文本成果写 Trace；文件写磁盘。
+    @discardableResult
+    func saveGuidedWorkflowDeliverable(
+        _ item: AIGuidedWorkflowDeliverableIO.Item,
+        content: String
+    ) -> Bool {
+        guard var run = activeGuidedWorkflowRun else { return false }
+        let nodeID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID
+        switch item {
+        case .outcomeText:
+            guard let nodeID else { return false }
+            run.recordEditedOutcomeText(nodeId: nodeID, text: content)
+            activeGuidedWorkflowRun = run
+            return true
+        case .file(let path):
+            guard AIWorkflowNodeTrace.isEditableDeliverable(path: path) else {
+                showToast(L10n.AI.Workflow.deliverableNotEditable)
+                return false
+            }
+            do {
+                try AIGuidedWorkflowDeliverableIO.saveText(content, to: path)
+                if let nodeID {
+                    run.mergeDeliverablePaths(nodeId: nodeID, paths: [path])
+                    run.upsertTrace(nodeId: nodeID) { $0.amendedAt = Date() }
+                    activeGuidedWorkflowRun = run
+                }
+                return true
+            } catch {
+                showToast(L10n.AI.Workflow.deliverableSaveFailed)
+                return false
+            }
+        }
+    }
+
+    /// 手动推进下一步：先保存当前交付物编辑 → 补注 → 发下一节点。
+    func advanceGuidedWorkflowToNextNode(
+        amendment: String? = nil,
+        pendingDeliverable: AIGuidedWorkflowDeliverableIO.Item? = nil,
+        pendingContent: String? = nil,
+        cwd: String = "",
+        selectedPaths: [String] = []
+    ) {
+        guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
+        guard !isStreaming else { return }
+        if let pendingDeliverable, let pendingContent {
+            _ = saveGuidedWorkflowDeliverable(pendingDeliverable, content: pendingContent)
+            run = activeGuidedWorkflowRun ?? run
+        }
+        let gateID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID
+        if let gateID, let amendment {
+            run.recordUserAmendment(nodeId: gateID, text: amendment)
+        } else if let gateID {
+            run.upsertTrace(nodeId: gateID) { $0.awaitingAdvance = false }
+        }
+        run.awaitingAdvanceNodeID = nil
+        run.phase = .running
+        run.unlockReadyNodes()
+        if run.allRequiredSatisfied {
+            run.phase = .completed
+            run.currentNodeID = nil
+            activeGuidedWorkflowRun = run
+            projectWorkflowRunToAcceptancePlan()
+            handleGuidedWorkflowCompleted(run)
+            return
+        }
+        let next = run.currentNodeID ?? run.firstReadyNodeID
+        guard let next else {
+            activeGuidedWorkflowRun = run
+            return
+        }
+        run.currentNodeID = next
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+        continueGuidedWorkflow(at: next, cwd: cwd, selectedPaths: selectedPaths)
+    }
+
+    /// 在 Finder 中显示本步相关交付物路径。
+    func revealGuidedWorkflowDeliverables() {
+        guard let run = activeGuidedWorkflowRun else { return }
+        let nodeID = run.awaitingAdvanceNodeID ?? run.lastPassedNodeID ?? run.currentNodeID
+        let paths = nodeID.map { run.resolvedDeliverablePaths(for: $0) } ?? []
+        let urls = paths.map { URL(fileURLWithPath: $0) }
+        guard !urls.isEmpty else {
+            showToast(L10n.AI.Workflow.noDeliverables)
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting(urls)
+    }
+
+    /// 刷新当前节点 Check 证据摘要写入 Trace（不重跑模型）。
+    func refreshGuidedWorkflowEvidence(from parsed: AILocalActionResultParser.Parsed? = nil) {
+        guard var run = activeGuidedWorkflowRun,
+              let definition = run.definition
+        else { return }
+        let nodeID = run.awaitingAdvanceNodeID
+            ?? run.currentNodeID
+            ?? run.lastPassedNodeID
+            ?? run.firstReadyNodeID
+        guard let nodeID, let node = definition.node(id: nodeID) else { return }
+        if let parsed {
+            let evidence = AITaskAcceptanceEvidence(parsed: parsed)
+            let refreshed = AIWorkflowNodeEvaluator.refreshCheckTraces(
+                checkIds: node.verify.checkIds,
+                evidence: evidence,
+                actionsHint: node.actionsHint,
+                parsed: parsed
+            )
+            run.mergeDeliverablePaths(
+                nodeId: nodeID,
+                paths: AIGuidedWorkflowDeliverableIO.paths(from: parsed)
+            )
+            run.upsertTrace(nodeId: nodeID) { trace in
+                trace.lastCheckResults = refreshed.checkTraces
+                trace.lastEvidenceExcerpt = AIWorkflowNodeTrace.truncate(
+                    refreshed.evidenceExcerpt,
+                    limit: AIWorkflowNodeTrace.maxExcerptChars
+                )
+            }
+            activeGuidedWorkflowRun = run
+        } else {
+            showToast(L10n.AI.Workflow.refreshEvidenceHint)
+        }
     }
 
     /// 重跑失败节点：本节点与下游重置，上游保持。
@@ -2638,11 +2863,12 @@ final class AIChatController: ObservableObject {
         run.nodeStatuses[nodeID] = .ready
         run.currentNodeID = nodeID
         run.phase = .running
-        run.pauseAutoContinue = false
+        run.awaitingAdvanceNodeID = nil
         activeGuidedWorkflowRun = run
         projectWorkflowRunToAcceptancePlan()
         continueGuidedWorkflow(at: nodeID, cwd: cwd, selectedPaths: selectedPaths)
     }
+
 
     private static func downstreamNodeIDs(of root: String, in definition: AIWorkflowDefinition) -> Set<String> {
         var result: Set<String> = []
@@ -2657,6 +2883,25 @@ final class AIChatController: ObservableObject {
         return result
     }
 
+    /// 节点通过后：自动模式发 continue；手动模式进入 awaiting_advance。
+    private func scheduleGuidedWorkflowContinueOrGate(cwd: String, selectedPaths: [String]) {
+        guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
+        guard run.phase != .completed, run.phase != .exhausted, run.phase != .cancelled else { return }
+        guard let next = run.currentNodeID ?? run.firstReadyNodeID else { return }
+        let nextStatus = run.nodeStatuses[next] ?? .pending
+        guard nextStatus == .ready || nextStatus == .running else { return }
+
+        if run.shouldAutoAdvanceAfterPass {
+            activeGuidedWorkflowRun = run
+            continueGuidedWorkflow(at: next, cwd: cwd, selectedPaths: selectedPaths)
+            return
+        }
+        // 手动：失败 repair 不经此路径；此处仅「通过 → 下一节点」。
+        run.enterAwaitingAdvance(passedNodeID: run.lastPassedNodeID)
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+    }
+
     private func continueGuidedWorkflow(at nodeID: String, cwd: String, selectedPaths: [String]) {
         guard var run = activeGuidedWorkflowRun else { return }
         let resolvedCwd = cwd.isEmpty ? lastWorkflowCwd : cwd
@@ -2666,9 +2911,16 @@ final class AIChatController: ObservableObject {
         let prompt = guidedWorkflowContinuePrompt(run: run, nodeID: nodeID)
         run.recordWirePrompt(nodeId: nodeID, prompt: prompt)
         activeGuidedWorkflowRun = run
+        let generation = workflowContinueGeneration
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 80_000_000)
             guard let self, !self.isStreaming else { return }
+            guard self.workflowContinueGeneration == generation else { return }
+            guard self.activeGuidedWorkflowRun?.advanceMode == .automatic
+                || self.activeGuidedWorkflowRun?.phase == .running
+                || self.activeGuidedWorkflowRun?.phase == .verifying
+                || self.activeGuidedWorkflowRun?.phase == .repairLoop
+            else { return }
             self.sendDraft(
                 cwd: resolvedCwd,
                 selectedPaths: resolvedSelected,
@@ -2724,7 +2976,11 @@ final class AIChatController: ObservableObject {
             run.goalHint = goal
             activeGuidedWorkflowRun = run
         } else {
-            activeGuidedWorkflowRun = AIGuidedWorkflowRun(phase: .planning, goalHint: goal)
+            activeGuidedWorkflowRun = AIGuidedWorkflowRun(
+                phase: .planning,
+                goalHint: goal,
+                advanceMode: workflowDefaultAdvanceMode
+            )
         }
         isPlanningGuidedWorkflow = true
 
@@ -2782,7 +3038,10 @@ final class AIChatController: ObservableObject {
         matchedRuleID: UUID? = nil
     ) {
         isPlanningGuidedWorkflow = false
-        var run = activeGuidedWorkflowRun ?? AIGuidedWorkflowRun(goalHint: outcome.definition.goal)
+        var run = activeGuidedWorkflowRun ?? AIGuidedWorkflowRun(
+            goalHint: outcome.definition.goal,
+            advanceMode: workflowDefaultAdvanceMode
+        )
         run.applyDefinition(outcome.definition, source: outcome.source)
         run.phase = .awaitingUserConfirm
         activeGuidedWorkflowRun = run
@@ -2886,11 +3145,7 @@ final class AIChatController: ObservableObject {
             return
         }
 
-        guard !run.pauseAutoContinue else { return }
-        guard let nextID = run.currentNodeID ?? run.firstReadyNodeID else { return }
-        let nextStatus = run.nodeStatuses[nextID] ?? .pending
-        guard nextStatus == .ready || nextStatus == .running else { return }
-        continueGuidedWorkflow(at: nextID, cwd: cwd, selectedPaths: selectedPaths)
+        scheduleGuidedWorkflowContinueOrGate(cwd: cwd, selectedPaths: selectedPaths)
     }
 
     private func guidedWorkflowStartPrompt(run: AIGuidedWorkflowRun) -> String {

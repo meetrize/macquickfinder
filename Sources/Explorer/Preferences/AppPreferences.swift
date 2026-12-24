@@ -189,6 +189,8 @@ enum AppPreferences {
         static let taskAcceptanceVisionEnabled = "ai.taskAcceptanceVisionEnabled"
         /// 流程模式：规划完成后是否自动开始执行（默认 false，先确认草案）。
         static let workflowAutoStartAfterPlan = "ai.workflowAutoStartAfterPlan"
+        /// 流程节点通过后默认推进方式：`automatic` / `manual`（默认 automatic）。
+        static let workflowDefaultAdvanceMode = "ai.workflowDefaultAdvanceMode"
         /// 流程规划优先命中规则库（默认 true）。
         static let workflowPreferRuleLibrary = "ai.workflowPreferRuleLibrary"
         /// 流程成功后自动写入规则库（默认 false）。

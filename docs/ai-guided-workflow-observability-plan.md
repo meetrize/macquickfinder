@@ -4,7 +4,8 @@
 > v1（已完成）：[ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md) GWP-01~14  
 > TAP：[ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md)  
 > Issue 前缀：`GWP-`（自 **GWP-15**）  
-> 状态：已完成 GWP-15~19（2026-12-24）
+> 状态：已完成 GWP-15~19（2026-12-24）  
+> **后续**：Phase 3（手动流转）→ [ai-guided-workflow-manual-advance-design.md](./ai-guided-workflow-manual-advance-design.md) · [ai-guided-workflow-manual-advance-plan.md](./ai-guided-workflow-manual-advance-plan.md)（GWP-20+）
 
 ---
 
