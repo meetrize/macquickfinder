@@ -458,8 +458,26 @@ final class AIChatController: ObservableObject {
         selectedWorkflowRuleMatchID = nil
         workflowSavePromptVisible = false
         didOfferWorkflowSaveForRunID = nil
-        activeGuidedWorkflowRun = session?.guidedWorkflowRun
+        var restoredRun = session?.guidedWorkflowRun
+        // 历史快照里可能残留「上游已绿、下游仍 blocked」；恢复时解冻一次。
+        if var run = restoredRun, run.definition != nil {
+            run.unlockReadyNodes()
+            if run.currentNodeID == nil
+                || (run.nodeStatuses[run.currentNodeID ?? ""] == .blocked)
+                || (run.nodeStatuses[run.currentNodeID ?? ""] == .passed) {
+                run.currentNodeID = run.firstReadyNodeID
+            }
+            if run.phase == .repairLoop,
+               run.nodeStatuses.values.contains(where: { $0 == .ready || $0 == .running }) {
+                run.phase = .running
+            }
+            restoredRun = run
+        }
+        activeGuidedWorkflowRun = restoredRun
         activeAcceptancePlan = session?.acceptancePlan
+        if restoredRun != nil {
+            projectWorkflowRunToAcceptancePlan()
+        }
     }
 
     /// 流程模式用户新发送时挂载 Run，使全局关闭验收时仍强制走 TAP。

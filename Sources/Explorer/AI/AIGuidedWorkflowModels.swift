@@ -444,15 +444,23 @@ struct AIGuidedWorkflowRun: Equatable, Codable, Sendable, Identifiable {
     }
 
     /// 按 dependsOn 将可执行节点标为 ready（v1 调度仍串行取第一个 ready）。
+    /// 含 `blocked`：上游曾失败后下游被挡住，上游修好通过后必须解冻，否则会卡在 blocked。
     mutating func unlockReadyNodes() {
         guard let definition else { return }
         for node in definition.nodes {
             let current = nodeStatuses[node.id] ?? .pending
-            guard current == .pending || current == .ready else { continue }
+            guard current == .pending || current == .ready || current == .blocked else { continue }
             let depsOK = node.dependsOn.allSatisfy { dep in
                 (nodeStatuses[dep] ?? .pending).satisfiesDependency
             }
-            nodeStatuses[node.id] = depsOK ? .ready : .pending
+            if depsOK {
+                nodeStatuses[node.id] = .ready
+            } else if current == .blocked {
+                // 依赖仍未满足：保持 blocked，避免误标 ready。
+                continue
+            } else {
+                nodeStatuses[node.id] = .pending
+            }
         }
         updatedAt = Date()
     }
