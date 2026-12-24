@@ -540,6 +540,9 @@ enum L10n {
                 static var sidebarTitle: String { ModuleLocalization.localized("settings.ai.section.sidebar_title", bundle: .module) }
                 static var providers: String { ModuleLocalization.localized("settings.ai.section.providers", bundle: .module) }
                 static var conversation: String { ModuleLocalization.localized("settings.ai.section.conversation", bundle: .module) }
+                static var workflowRules: String {
+                    ModuleLocalization.localized("settings.ai.section.workflow_rules", bundle: .module)
+                }
                 static var localActions: String { ModuleLocalization.localized("settings.ai.section.local_actions", bundle: .module) }
                 static var skills: String { ModuleLocalization.localized("settings.ai.section.skills", bundle: .module) }
                 static var webResearch: String { ModuleLocalization.localized("settings.ai.section.web_research", bundle: .module) }
@@ -888,6 +891,78 @@ enum L10n {
             }
             static var taskAcceptanceEnabledFooter: String {
                 ModuleLocalization.localized("settings.ai.task_acceptance_enabled_footer", bundle: .module)
+            }
+            static var taskAcceptanceWorkflowFooter: String {
+                ModuleLocalization.localized("settings.ai.task_acceptance_workflow_footer", bundle: .module)
+            }
+            static var workflowAutoStartAfterPlan: String {
+                ModuleLocalization.localized("settings.ai.workflow_auto_start_after_plan", bundle: .module)
+            }
+            static var workflowAutoStartAfterPlanFooter: String {
+                ModuleLocalization.localized(
+                    "settings.ai.workflow_auto_start_after_plan_footer",
+                    bundle: .module
+                )
+            }
+            static var workflowPreferRuleLibrary: String {
+                ModuleLocalization.localized("settings.ai.workflow_prefer_rule_library", bundle: .module)
+            }
+            static var workflowAutoSaveOnSuccess: String {
+                ModuleLocalization.localized("settings.ai.workflow_auto_save_on_success", bundle: .module)
+            }
+            static var workflowRuleMatchThreshold: String {
+                ModuleLocalization.localized("settings.ai.workflow_rule_match_threshold", bundle: .module)
+            }
+            static var workflowRulesPrefsHeader: String {
+                ModuleLocalization.localized("settings.ai.workflow_rules_prefs_header", bundle: .module)
+            }
+            static var workflowRulesPrefsFooter: String {
+                ModuleLocalization.localized("settings.ai.workflow_rules_prefs_footer", bundle: .module)
+            }
+            static var workflowRulesListHeader: String {
+                ModuleLocalization.localized("settings.ai.workflow_rules_list_header", bundle: .module)
+            }
+            static var workflowRulesEmpty: String {
+                ModuleLocalization.localized("settings.ai.workflow_rules_empty", bundle: .module)
+            }
+            static var workflowRuleEnabled: String {
+                ModuleLocalization.localized("settings.ai.workflow_rule_enabled", bundle: .module)
+            }
+            static var workflowRuleShowDetail: String {
+                ModuleLocalization.localized("settings.ai.workflow_rule_show_detail", bundle: .module)
+            }
+            static var workflowRuleDuplicate: String {
+                ModuleLocalization.localized("settings.ai.workflow_rule_duplicate", bundle: .module)
+            }
+            static var workflowRuleDelete: String {
+                ModuleLocalization.localized("settings.ai.workflow_rule_delete", bundle: .module)
+            }
+            static var workflowMatchProbeHeader: String {
+                ModuleLocalization.localized("settings.ai.workflow_match_probe_header", bundle: .module)
+            }
+            static var workflowMatchProbeFooter: String {
+                ModuleLocalization.localized("settings.ai.workflow_match_probe_footer", bundle: .module)
+            }
+            static var workflowMatchProbePlaceholder: String {
+                ModuleLocalization.localized("settings.ai.workflow_match_probe_placeholder", bundle: .module)
+            }
+            static var workflowMatchProbeAction: String {
+                ModuleLocalization.localized("settings.ai.workflow_match_probe_action", bundle: .module)
+            }
+            static var workflowMatchProbeEmpty: String {
+                ModuleLocalization.localized("settings.ai.workflow_match_probe_empty", bundle: .module)
+            }
+            static var workflowSnapshotsHeader: String {
+                ModuleLocalization.localized("settings.ai.workflow_snapshots_header", bundle: .module)
+            }
+            static var workflowSnapshotsFooter: String {
+                ModuleLocalization.localized("settings.ai.workflow_snapshots_footer", bundle: .module)
+            }
+            static var workflowSnapshotsEmpty: String {
+                ModuleLocalization.localized("settings.ai.workflow_snapshots_empty", bundle: .module)
+            }
+            static var workflowSnapshotImport: String {
+                ModuleLocalization.localized("settings.ai.workflow_snapshot_import", bundle: .module)
             }
             static var taskAcceptanceMaxRounds: String {
                 ModuleLocalization.localized("settings.ai.task_acceptance_max_rounds", bundle: .module)
@@ -1752,6 +1827,7 @@ enum L10n {
             static var vision: String { ModuleLocalization.localized("ai.mode.vision", bundle: .module) }
             static var code: String { ModuleLocalization.localized("ai.mode.code", bundle: .module) }
             static var longContext: String { ModuleLocalization.localized("ai.mode.long_context", bundle: .module) }
+            static var workflow: String { ModuleLocalization.localized("ai.mode.workflow", bundle: .module) }
             static var askSubtitle: String { ModuleLocalization.localized("ai.mode.ask_subtitle", bundle: .module) }
             static var analyzeSubtitle: String {
                 ModuleLocalization.localized("ai.mode.analyze_subtitle", bundle: .module)
@@ -1762,6 +1838,9 @@ enum L10n {
             static var codeSubtitle: String { ModuleLocalization.localized("ai.mode.code_subtitle", bundle: .module) }
             static var longContextSubtitle: String {
                 ModuleLocalization.localized("ai.mode.long_context_subtitle", bundle: .module)
+            }
+            static var workflowSubtitle: String {
+                ModuleLocalization.localized("ai.mode.workflow_subtitle", bundle: .module)
             }
             static var switchAndSend: String {
                 ModuleLocalization.localized("ai.mode.switch_and_send", bundle: .module)
@@ -1783,6 +1862,9 @@ enum L10n {
                 ModuleLocalization.localized("ai.mode.reason_analyze", bundle: .module)
             }
             static var reasonLong: String { ModuleLocalization.localized("ai.mode.reason_long", bundle: .module) }
+            static var reasonWorkflow: String {
+                ModuleLocalization.localized("ai.mode.reason_workflow", bundle: .module)
+            }
             static var reasonAsk: String { ModuleLocalization.localized("ai.mode.reason_ask", bundle: .module) }
 
             static func suggestTitle(_ mode: String) -> String {
@@ -2247,6 +2329,72 @@ enum L10n {
             }
             static var kindGenericSummary: String {
                 ModuleLocalization.localized("ai.acceptance.kind.generic_summary", bundle: .module)
+            }
+        }
+
+        enum Workflow {
+            static var progressTitle: String {
+                ModuleLocalization.localized("ai.workflow.progress_title", bundle: .module)
+            }
+            static var planningInProgress: String {
+                ModuleLocalization.localized("ai.workflow.planning_in_progress", bundle: .module)
+            }
+            static var confirmExecute: String {
+                ModuleLocalization.localized("ai.workflow.confirm_execute", bundle: .module)
+            }
+            static var replanOnline: String {
+                ModuleLocalization.localized("ai.workflow.replan_online", bundle: .module)
+            }
+            static var confirmHumanGate: String {
+                ModuleLocalization.localized("ai.workflow.confirm_human_gate", bundle: .module)
+            }
+            static var startingExecution: String {
+                ModuleLocalization.localized("ai.workflow.starting_execution", bundle: .module)
+            }
+            static var continuingNode: String {
+                ModuleLocalization.localized("ai.workflow.continuing_node", bundle: .module)
+            }
+            static var fallbackToast: String {
+                ModuleLocalization.localized("ai.workflow.fallback_toast", bundle: .module)
+            }
+            static var sourceOnline: String {
+                ModuleLocalization.localized("ai.workflow.source_online", bundle: .module)
+            }
+            static var sourceBuiltin: String {
+                ModuleLocalization.localized("ai.workflow.source_builtin", bundle: .module)
+            }
+            static var sourceRule: String {
+                ModuleLocalization.localized("ai.workflow.source_rule", bundle: .module)
+            }
+            static var sourceLearned: String {
+                ModuleLocalization.localized("ai.workflow.source_learned", bundle: .module)
+            }
+            static var sourceUser: String {
+                ModuleLocalization.localized("ai.workflow.source_user", bundle: .module)
+            }
+            static var ruleCandidates: String {
+                ModuleLocalization.localized("ai.workflow.rule_candidates", bundle: .module)
+            }
+            static var saveRulePrompt: String {
+                ModuleLocalization.localized("ai.workflow.save_rule_prompt", bundle: .module)
+            }
+            static var saveRuleAction: String {
+                ModuleLocalization.localized("ai.workflow.save_rule_action", bundle: .module)
+            }
+            static var dismissSaveRule: String {
+                ModuleLocalization.localized("ai.workflow.dismiss_save_rule", bundle: .module)
+            }
+            static var ruleSavedToast: String {
+                ModuleLocalization.localized("ai.workflow.rule_saved_toast", bundle: .module)
+            }
+            static var statusCompleted: String {
+                ModuleLocalization.localized("ai.workflow.status_completed", bundle: .module)
+            }
+            static var statusExhausted: String {
+                ModuleLocalization.localized("ai.workflow.status_exhausted", bundle: .module)
+            }
+            static var executionSystemPreamble: String {
+                ModuleLocalization.localized("ai.workflow.execution_system_preamble", bundle: .module)
             }
         }
 

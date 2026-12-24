@@ -299,7 +299,7 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 - 约定 AI 回复中如果包含结构化的操作建议（如重命名方案），用一种可识别的格式返回（例如一个 fenced code block 标注 `meofind-actions`，内容是 JSON：`[{"op":"rename","from":"a.jpg","to":"海边日落.jpg"}]`）；
 - **支持的 op（通用文件管理）**：`rename` / `move` / `copy` / `duplicate` / `mkdir` / `trash`（推荐）/ `delete`（同 trash，进废纸篓）/ `write` / `tag` / `untag` / `archive` / `extract` / `navigate` / `select` / `reveal` / `shell` / `open`。目录与字段见 `AIActionCatalog`；设置 → AI →「本机操作」只读展示（非 MCP）。扩展计划：[ai-meofind-actions-expand-plan.md](./ai-meofind-actions-expand-plan.md)。
 - **AI 面板**在渲染回复时识别到这种代码块，自动在气泡下方渲染一个「应用建议」按钮列表（每条建议可勾选/取消），点击后调用应用现有的重命名/移动等 API 真正执行，并复用已有的确认 UI 处理破坏性操作；
-- **本机执行结果**挂在同一助手气泡下（`role: localAction`），标识为「本机」，不得伪装成用户消息；发给模型时映射为 user 文本。失败/跳过可点「让 AI 根据结果继续」。**成功且为观察类**（如 `shell` 有 stdout、`open` 有页面正文）时自动再打一轮「解读」合成；**成功且仅为 write/mkdir 等变更**时自动「继续完成任务」（多步技能如网站工作流）。**任务验收（TAP）**：本地 HTML `open` 会采页文；页内业务失败（如行情加载失败）视为需干预并续跑；证据模糊时走短 **Judge**（`complete`/`missing`）；可选开启 **Vision 辅助**（离屏预览截图 + Vision 槽模型）再判定，禁止仅凭 write/open 状态口头收工。详见 [ai-local-action-results-plan.md](./ai-local-action-results-plan.md)、[ai-local-action-synthesize-plan.md](./ai-local-action-synthesize-plan.md)、[ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md)。
+- **本机执行结果**挂在同一助手气泡下（`role: localAction`），标识为「本机」，不得伪装成用户消息；发给模型时映射为 user 文本。失败/跳过可点「让 AI 根据结果继续」。**成功且为观察类**（如 `shell` 有 stdout、`open` 有页面正文）时自动再打一轮「解读」合成；**成功且仅为 write/mkdir 等变更**时自动「继续完成任务」（多步技能如网站工作流）。**任务验收（TAP）**：本地 HTML `open` 会采页文；页内业务失败（如行情加载失败）视为需干预并续跑；证据模糊时走短 **Judge**（`complete`/`missing`）；可选开启 **Vision 辅助**（离屏预览截图 + Vision 槽模型）再判定，禁止仅凭 write/open 状态口头收工。详见 [ai-local-action-results-plan.md](./ai-local-action-results-plan.md)、[ai-local-action-synthesize-plan.md](./ai-local-action-synthesize-plan.md)、[ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md)。**引导式流程（GWP）**：任务模式「流程」下先规范拆解节点图再逐步验收；成功流程可固化到设置 → AI →「流程规则库」（指纹 Jaccard 匹配，v1 无向量）。见 [ai-guided-workflow-design.md](./ai-guided-workflow-design.md)、[ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md)。
 - 这比每个 Snippet 各自写 shell 解析文本要稳固得多，也是把「AI 文件管理」从「玩具 demo」升级为「可信赖生产力工具」的关键一步。
 
 ### 7.4 流式响应
@@ -318,7 +318,7 @@ messages(id, session_id, role, content, attachments_json, model_id, provider_id,
 
 除了全局「默认模型」，允许「视觉理解」「代码相关」「长文档摘要」分别绑定不同模型（例如：日常问答用便宜快速的模型，图片理解自动切到带 vision 能力的模型，超长合同/日志自动切到长上下文模型），App 内部按任务类型自动选择，不需要用户每次手动切换。
 
-**任务模式（`AIChatMode`）**：面板输入区提供 Cursor 风格下拉——对话 Ask / 分析 Analyze / 视觉 Vision / 代码 Code / 长文 Long；各自绑定默认模型槽。发送前 `AIModeAdvisor` 按附件与 prompt 本地规则建议模式：默认弹出确认横幅（「切换并发送」/「仍用当前模式发送」）；设置 → AI →「自动切换任务模式」开启后静默切换并短提示。分析模式与表格附件配合：xlsx 先抽取再问模型。
+**任务模式（`AIChatMode`）**：面板输入区提供 Cursor 风格下拉——对话 Ask / 分析 Analyze / 视觉 Vision / 代码 Code / 长文 Long / **流程 Workflow**（强制规划 + 逐步验收 + 规则库）；各自绑定默认模型槽。发送前 `AIModeAdvisor` 按附件与 prompt 本地规则建议模式：默认弹出确认横幅（「切换并发送」/「仍用当前模式发送」）；设置 → AI →「自动切换任务模式」开启后静默切换并短提示。分析模式与表格附件配合：xlsx 先抽取再问模型。流程模式细节见 [ai-guided-workflow-design.md](./ai-guided-workflow-design.md)。
 
 ### 7.8 隐私/本地模式提示
 

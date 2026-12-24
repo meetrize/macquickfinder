@@ -131,6 +131,8 @@ struct SkillIndex: Sendable {
             return (cat.contains("vision") || cat.contains("image")) ? 1.25 : 1.0
         case .code:
             return (cat.contains("code") || cat.contains("dev")) ? 1.25 : 1.0
+        case .workflow:
+            return (cat.contains("web") || cat.contains("html") || cat.contains("workflow")) ? 1.25 : 1.0
         case .analyze, .longContext:
             return (cat.contains("doc") || cat.contains("file")) ? 1.15 : 1.0
         case .ask:

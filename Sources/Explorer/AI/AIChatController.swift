@@ -115,8 +115,80 @@ final class AIChatController: ObservableObject {
             ActiveWindowAICenter.postPreferencesDidChange()
         }
     }
+    /// 流程规划完成后是否跳过确认卡直接执行（默认 false）。
+    @Published var workflowAutoStartAfterPlan: Bool {
+        didSet {
+            UserDefaults.standard.set(
+                workflowAutoStartAfterPlan,
+                forKey: AppPreferences.AI.workflowAutoStartAfterPlan
+            )
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
+    /// 规划时优先规则库命中（默认 true；未写入时视为 true）。
+    @Published var workflowPreferRuleLibrary: Bool {
+        didSet {
+            UserDefaults.standard.set(
+                workflowPreferRuleLibrary,
+                forKey: AppPreferences.AI.workflowPreferRuleLibrary
+            )
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
+    /// 流程成功后自动写入规则库（默认 false）。
+    @Published var workflowAutoSaveOnSuccess: Bool {
+        didSet {
+            UserDefaults.standard.set(
+                workflowAutoSaveOnSuccess,
+                forKey: AppPreferences.AI.workflowAutoSaveOnSuccess
+            )
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
+    /// 规则库匹配阈值 0…1。
+    @Published var workflowRuleMatchThreshold: Double {
+        didSet {
+            let clamped = min(1, max(0, workflowRuleMatchThreshold))
+            if clamped != workflowRuleMatchThreshold {
+                workflowRuleMatchThreshold = clamped
+                return
+            }
+            UserDefaults.standard.set(
+                clamped,
+                forKey: AppPreferences.AI.workflowRuleMatchThreshold
+            )
+            guard !suppressPreferenceBroadcast else { return }
+            ActiveWindowAICenter.postPreferencesDidChange()
+        }
+    }
     /// 当前会话可见的任务验收进度。
     @Published private(set) var activeAcceptancePlan: AITaskAcceptancePlan?
+    /// 流程模式会话态（与验收面板同生命周期；完整 Run 见 GWP-04）。
+    @Published private(set) var activeGuidedWorkflowRun: AIGuidedWorkflowRun?
+    /// 规划进行中（进度卡展示）。
+    @Published private(set) var isPlanningGuidedWorkflow = false
+    /// 规则库多候选（确认卡可切换）。
+    @Published private(set) var workflowRuleMatches: [AIWorkflowRuleMatch] = []
+    @Published private(set) var selectedWorkflowRuleMatchID: UUID?
+    /// 成功后提示保存到规则库。
+    @Published private(set) var workflowSavePromptVisible = false
+    private var workflowPlanTask: Task<Void, Never>?
+    private var deferredWorkflowContext: DeferredSend?
+    private var didOfferWorkflowSaveForRunID: UUID?
+    /// 流程自动续步用的工作区上下文（确认执行后仍保留）。
+    private var lastWorkflowCwd: String = ""
+    private var lastWorkflowSelectedPaths: [String] = []
+
+    /// 全局验收开启，或流程模式 / 未结束的流程 Run 时强制验收。
+    var isTaskAcceptanceEffectivelyEnabled: Bool {
+        if taskAcceptanceEnabled { return true }
+        if chatMode == .workflow { return true }
+        if let run = activeGuidedWorkflowRun, run.phase.keepsForcedAcceptance { return true }
+        return false
+    }
 
     /// AI 面板内联文件确认（覆盖等）；替代应用级 NSAlert。
     struct InlineFileOpConfirmation: Equatable {
@@ -214,6 +286,23 @@ final class AIChatController: ObservableObject {
         self.taskAcceptanceVisionEnabled = UserDefaults.standard.bool(
             forKey: AppPreferences.AI.taskAcceptanceVisionEnabled
         )
+        self.workflowAutoStartAfterPlan = UserDefaults.standard.bool(
+            forKey: AppPreferences.AI.workflowAutoStartAfterPlan
+        )
+        if UserDefaults.standard.object(forKey: AppPreferences.AI.workflowPreferRuleLibrary) == nil {
+            self.workflowPreferRuleLibrary = true
+        } else {
+            self.workflowPreferRuleLibrary = UserDefaults.standard.bool(
+                forKey: AppPreferences.AI.workflowPreferRuleLibrary
+            )
+        }
+        self.workflowAutoSaveOnSuccess = UserDefaults.standard.bool(
+            forKey: AppPreferences.AI.workflowAutoSaveOnSuccess
+        )
+        let storedThreshold = UserDefaults.standard.double(
+            forKey: AppPreferences.AI.workflowRuleMatchThreshold
+        )
+        self.workflowRuleMatchThreshold = storedThreshold > 0 ? storedThreshold : 0.25
         switch bootstrap {
         case .none, .emptyWorkspace:
             activeSessionID = nil
@@ -266,6 +355,22 @@ final class AIChatController: ObservableObject {
         let nextVision = UserDefaults.standard.bool(
             forKey: AppPreferences.AI.taskAcceptanceVisionEnabled
         )
+        let nextWorkflowAuto = UserDefaults.standard.bool(
+            forKey: AppPreferences.AI.workflowAutoStartAfterPlan
+        )
+        let nextPreferRules: Bool = {
+            if UserDefaults.standard.object(forKey: AppPreferences.AI.workflowPreferRuleLibrary) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: AppPreferences.AI.workflowPreferRuleLibrary)
+        }()
+        let nextAutoSave = UserDefaults.standard.bool(
+            forKey: AppPreferences.AI.workflowAutoSaveOnSuccess
+        )
+        let storedThreshold = UserDefaults.standard.double(
+            forKey: AppPreferences.AI.workflowRuleMatchThreshold
+        )
+        let nextThreshold = storedThreshold > 0 ? storedThreshold : 0.25
         suppressPreferenceBroadcast = true
         defer { suppressPreferenceBroadcast = false }
         if autoSwitchChatMode != nextAuto {
@@ -286,10 +391,46 @@ final class AIChatController: ObservableObject {
         if taskAcceptanceVisionEnabled != nextVision {
             taskAcceptanceVisionEnabled = nextVision
         }
+        if workflowAutoStartAfterPlan != nextWorkflowAuto {
+            workflowAutoStartAfterPlan = nextWorkflowAuto
+        }
+        if workflowPreferRuleLibrary != nextPreferRules {
+            workflowPreferRuleLibrary = nextPreferRules
+        }
+        if workflowAutoSaveOnSuccess != nextAutoSave {
+            workflowAutoSaveOnSuccess = nextAutoSave
+        }
+        if abs(workflowRuleMatchThreshold - nextThreshold) > 0.000_1 {
+            workflowRuleMatchThreshold = nextThreshold
+        }
     }
 
     func clearAcceptancePlan() {
+        workflowPlanTask?.cancel()
+        workflowPlanTask = nil
+        isPlanningGuidedWorkflow = false
+        deferredWorkflowContext = nil
+        workflowRuleMatches = []
+        selectedWorkflowRuleMatchID = nil
+        workflowSavePromptVisible = false
+        didOfferWorkflowSaveForRunID = nil
         activeAcceptancePlan = nil
+        activeGuidedWorkflowRun = nil
+    }
+
+    /// 流程模式用户新发送时挂载 Run，使全局关闭验收时仍强制走 TAP。
+    func beginGuidedWorkflowRunIfNeeded(goalHint: String?) {
+        guard chatMode == .workflow else { return }
+        let trimmed = goalHint?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let goal = (trimmed?.isEmpty == false) ? trimmed : nil
+        if var existing = activeGuidedWorkflowRun {
+            if existing.goalHint == nil, let goal {
+                existing.goalHint = goal
+                activeGuidedWorkflowRun = existing
+            }
+            return
+        }
+        activeGuidedWorkflowRun = AIGuidedWorkflowRun(phase: .planning, goalHint: goal)
     }
 
     /// 用本机结果刷新 / 创建 TAP，并可能改写续跑策略。
@@ -299,7 +440,38 @@ final class AIChatController: ObservableObject {
         relatedAssistantMessageID: UUID?,
         goalHint: String? = nil
     ) -> AITaskAcceptancePlan? {
-        guard taskAcceptanceEnabled else { return activeAcceptancePlan }
+        guard isTaskAcceptanceEffectivelyEnabled else { return activeAcceptancePlan }
+
+        // 引导式流程：按节点图推进，再投影为 TAP（复用进度/Judge 挂载）。
+        if var run = activeGuidedWorkflowRun, run.definition != nil {
+            let priorPhase = run.phase
+            AIWorkflowNodeEvaluator.apply(parsed: parsed, to: &run)
+            if let definition = run.definition {
+                var projected = AIWorkflowTAPProjector.makePlan(
+                    from: definition,
+                    nodeStatuses: run.nodeStatuses,
+                    maxRounds: taskAcceptanceMaxRounds,
+                    relatedAssistantMessageID: relatedAssistantMessageID
+                        ?? activeAcceptancePlan?.relatedAssistantMessageID
+                )
+                projected.round = (activeAcceptancePlan?.round ?? 0) + 1
+                if run.phase == .completed {
+                    projected.markFinalized()
+                }
+                if run.phase == .exhausted {
+                    projected.markExhausted(detail: "workflow_exhausted")
+                }
+                activeAcceptancePlan = projected
+            }
+            activeGuidedWorkflowRun = run
+            if run.phase == .completed, priorPhase != .completed {
+                handleGuidedWorkflowCompleted(run)
+            } else if run.phase == .exhausted || run.phase == .cancelled {
+                archiveGuidedWorkflowSnapshot(run)
+            }
+            return activeAcceptancePlan
+        }
+
         var plan = activeAcceptancePlan
         if plan == nil, let kind = AITaskAcceptanceEvaluator.inferKind(from: parsed) {
             let trimmedGoal = goalHint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -478,7 +650,7 @@ final class AIChatController: ObservableObject {
         }
 
         // 证据模糊时先走短 Judge，再决定 repair / synthesize / advance。
-        if taskAcceptanceEnabled,
+        if isTaskAcceptanceEffectivelyEnabled,
            let plan = acceptance,
            AITaskAcceptanceJudge.shouldInvoke(plan: plan, parsed: parsed) {
             scheduleLocalActionContinue(
@@ -535,6 +707,18 @@ final class AIChatController: ObservableObject {
         if let acceptance, acceptance.round > acceptance.maxRounds, !acceptance.isComplete {
             return nil
         }
+        // 引导式流程：required 节点未齐时禁止 synthesize 收工。
+        if let run = activeGuidedWorkflowRun, run.definition != nil, !run.allowsSynthesize {
+            if run.phase == .repairLoop || parsed.needsAIIntervention {
+                return .repair
+            }
+            if parsed.needsWorkflowContinue || parsed.blocks.contains(where: {
+                ($0.kind == .write || $0.kind == .other) && $0.outcome == .ok
+            }) {
+                return .advance
+            }
+            // 落入下方通用分支前，挡住「未完成却 synthesize」。
+        }
 
         let hasMutateOK = parsed.blocks.contains {
             ($0.kind == .write || $0.kind == .other) && $0.outcome == .ok
@@ -572,6 +756,9 @@ final class AIChatController: ObservableObject {
         if acceptance?.isComplete == true {
             if acceptance?.didFinalize == true {
                 return nil
+            }
+            if let run = activeGuidedWorkflowRun, run.definition != nil, !run.allowsSynthesize {
+                return .advance
             }
             if parsed.needsObservationSynthesis || acceptance?.kind == .htmlDataViz {
                 return .synthesize
@@ -625,7 +812,7 @@ final class AIChatController: ObservableObject {
     private func prepareAcceptanceVisionImage(
         for parsed: AILocalActionResultParser.Parsed
     ) async -> AIChatImagePayload? {
-        guard taskAcceptanceEnabled, taskAcceptanceVisionEnabled else { return nil }
+        guard isTaskAcceptanceEffectivelyEnabled, taskAcceptanceVisionEnabled else { return nil }
         guard let vision = providers.resolvedModel(for: .vision),
               vision.1.capabilities.contains(.vision)
         else { return nil }
@@ -676,6 +863,28 @@ final class AIChatController: ObservableObject {
         }
 
         AITaskAcceptanceJudge.apply(verdict, to: &plan)
+        if var run = activeGuidedWorkflowRun, run.definition != nil {
+            let priorPhase = run.phase
+            switch verdict {
+            case .complete:
+                AIWorkflowNodeEvaluator.applyJudgeComplete(on: &run)
+            case .missing:
+                AIWorkflowNodeEvaluator.applyJudgeMissing(on: &run)
+            }
+            if let definition = run.definition {
+                plan = AIWorkflowTAPProjector.makePlan(
+                    from: definition,
+                    nodeStatuses: run.nodeStatuses,
+                    maxRounds: taskAcceptanceMaxRounds,
+                    relatedAssistantMessageID: plan.relatedAssistantMessageID
+                )
+                plan.round = activeAcceptancePlan?.round ?? plan.round
+            }
+            activeGuidedWorkflowRun = run
+            if run.phase == .completed, priorPhase != .completed {
+                handleGuidedWorkflowCompleted(run)
+            }
+        }
         activeAcceptancePlan = plan
 
         if plan.blocksAutoContinue {
@@ -684,6 +893,10 @@ final class AIChatController: ObservableObject {
         if plan.round > plan.maxRounds, !plan.isComplete {
             plan.markExhausted(detail: "max_rounds")
             activeAcceptancePlan = plan
+            if var run = activeGuidedWorkflowRun {
+                run.phase = .exhausted
+                activeGuidedWorkflowRun = run
+            }
             didExhaustPreviewVerifyAutoRounds = true
             previewVerifyAutoRound = max(previewVerifyAutoRound, effectivePreviewVerifyMaxRounds)
             return
@@ -695,10 +908,15 @@ final class AIChatController: ObservableObject {
             if plan.kind == .localQuery {
                 AITaskAcceptanceEvaluator.markSynthesizeAnswered(&plan)
             }
-            // 验收通过：只收尾一次，禁止后续再 write/修历史 bug。
-            plan.markFinalized()
-            activeAcceptancePlan = plan
-            kind = .synthesize
+            if let run = activeGuidedWorkflowRun, run.definition != nil, !run.allowsSynthesize {
+                activeAcceptancePlan = plan
+                kind = .advance
+            } else {
+                // 验收通过：只收尾一次，禁止后续再 write/修历史 bug。
+                plan.markFinalized()
+                activeAcceptancePlan = plan
+                kind = .synthesize
+            }
         case .missing:
             if plan.round > plan.maxRounds {
                 plan.markExhausted(detail: "judge_missing_max_rounds")
@@ -1258,7 +1476,8 @@ final class AIChatController: ObservableObject {
         preserveVerifyRound: Bool = false,
         displayPromptOverride: String? = nil,
         hiddenFromUI: Bool = false,
-        wireText: String? = nil
+        wireText: String? = nil,
+        skipWorkflowPlanning: Bool = false
     ) {
         if !preserveVerifyRound {
             // 用户发起新一轮对话：重置自动续跑额度，并收起上一任务的验收面板。
@@ -1374,6 +1593,53 @@ final class AIChatController: ObservableObject {
 
         let resolvedSkillIDs = forcedSkillIDs ?? pendingSkillIDs
 
+        // 流程模式：用户确认发送后挂载 Run（强制验收）；wire 续跑保留已有 Run。
+        if !isWireSend || activeGuidedWorkflowRun == nil {
+            beginGuidedWorkflowRunIfNeeded(goalHint: text)
+        }
+
+        // 流程模式：先规划再执行（跳过 wire 续跑 / 确认后的执行发送）。
+        let needsWorkflowPlan = chatMode == .workflow
+            && !skipWorkflowPlanning
+            && !isWireSend
+            && (activeGuidedWorkflowRun?.definition == nil
+                || activeGuidedWorkflowRun?.phase == .planning)
+        if needsWorkflowPlan {
+            guard let sessionID = activeSessionID else { return }
+            let selectedSummary = Self.selectedSummary(for: selectedPaths, attachments: pendingAttachments)
+            let userMessage = AIChatMessage(
+                role: .user,
+                content: text,
+                attachmentNames: pendingAttachments.map(\.displayName),
+                displayPrompt: text,
+                contextMeta: AIMessageContextMeta(
+                    cwd: cwd,
+                    selectedSummary: selectedSummary,
+                    modeTitle: chatMode.title,
+                    includesProtocolHint: false
+                )
+            )
+            sessions.appendMessage(userMessage, to: sessionID)
+            draft = ""
+            pendingAttachments = []
+            errorMessage = nil
+            warningMessage = nil
+            modeSuggestion = nil
+            skillSuggestion = nil
+            deepResearchSuggestion = nil
+            deferredSend = nil
+            if let autoSwitchNotice {
+                showToast(autoSwitchNotice)
+            }
+            deferredWorkflowContext = DeferredSend(
+                cwd: cwd,
+                selectedPaths: selectedPaths,
+                skipPrivacyPrompt: true
+            )
+            startGuidedWorkflowPlanning(goal: text)
+            return
+        }
+
         guard let pair = effectiveModelPair else {
             errorMessage = L10n.AI.Chat.errorNoProvider
             return
@@ -1423,6 +1689,9 @@ final class AIChatController: ObservableObject {
         )
         let modeHint = L10n.AI.Mode.systemHint(chatMode.title)
         userContent = workspaceHint + "\n\n" + modeHint + "\n\n" + userContent
+        if let workflowHint = guidedWorkflowExecutionHint() {
+            userContent = workflowHint + "\n\n" + userContent
+        }
 
         let effectiveWebMode = webResearch.effectiveMode(webResearchMode)
         if let webRules = WebResearchPrompt.rulesBlock(mode: effectiveWebMode) {
@@ -1482,6 +1751,10 @@ final class AIChatController: ObservableObject {
         streamingReasoningPreview = ""
         streamStartedAt = Date()
         isStreaming = true
+        // 流程：本轮开始时把焦点节点标为 running，便于进度条变色。
+        markGuidedWorkflowCurrentNodeRunning()
+        if !cwd.isEmpty { lastWorkflowCwd = cwd }
+        if !selectedPaths.isEmpty { lastWorkflowSelectedPaths = selectedPaths }
 
         var history = (sessions.session(id: sessionID)?.messages ?? [])
             .filter { $0.id != assistantID }
@@ -1489,6 +1762,9 @@ final class AIChatController: ObservableObject {
         if !images.isEmpty, let last = history.indices.last, history[last].role == .user {
             history[last].images = images
         }
+
+        let workflowCwd = cwd.isEmpty ? lastWorkflowCwd : cwd
+        let workflowSelected = selectedPaths.isEmpty ? lastWorkflowSelectedPaths : selectedPaths
 
         streamTask = Task { [weak self] in
             guard let self else { return }
@@ -1565,6 +1841,12 @@ final class AIChatController: ObservableObject {
                     self.streamingAssistantID = nil
                     self.streamTask = nil
                     self.clearStreamingPreviewState()
+                    // 分析/方案等纯文本节点：无本机动作时也要推进，否则会卡在「等待验证」。
+                    self.advanceGuidedWorkflowAfterAssistantReplyIfNeeded(
+                        assistantContent: toStore.isEmpty ? finalContent : toStore,
+                        cwd: workflowCwd,
+                        selectedPaths: workflowSelected
+                    )
                 }
             } catch is CancellationError {
                 await MainActor.run {
@@ -2123,6 +2405,377 @@ final class AIChatController: ObservableObject {
         }
         let head = names.prefix(6).joined(separator: ", ")
         return "\(head) … (+\(names.count - 6))"
+    }
+
+    // MARK: - Guided Workflow (GWP)
+
+    /// 按此执行：进入 running 并发送当前节点约束提示。
+    func confirmGuidedWorkflowPlan(cwd: String = "", selectedPaths: [String] = []) {
+        guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
+        run.phase = .running
+        run.unlockReadyNodes()
+        run.currentNodeID = run.firstReadyNodeID
+        if let id = run.currentNodeID {
+            run.nodeStatuses[id] = .running
+        }
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+        let ctx = deferredWorkflowContext
+        let resolvedCwd = cwd.isEmpty ? (ctx?.cwd ?? lastWorkflowCwd) : cwd
+        let resolvedSelected = selectedPaths.isEmpty
+            ? (ctx?.selectedPaths ?? lastWorkflowSelectedPaths)
+            : selectedPaths
+        lastWorkflowCwd = resolvedCwd
+        lastWorkflowSelectedPaths = resolvedSelected
+        deferredWorkflowContext = DeferredSend(
+            cwd: resolvedCwd,
+            selectedPaths: resolvedSelected,
+            skipPrivacyPrompt: true
+        )
+        let prompt = guidedWorkflowStartPrompt(run: run)
+        sendDraft(
+            cwd: resolvedCwd,
+            selectedPaths: resolvedSelected,
+            skipPrivacyPrompt: true,
+            skipModeAdvise: true,
+            skipSkillAdvise: true,
+            skipDeepAdvise: true,
+            preserveVerifyRound: true,
+            displayPromptOverride: L10n.AI.Workflow.startingExecution,
+            hiddenFromUI: false,
+            wireText: prompt,
+            skipWorkflowPlanning: true
+        )
+    }
+
+    /// 重新在线分析流程（跳过规则库）。
+    func replanGuidedWorkflow(cwd: String = "", selectedPaths: [String] = []) {
+        guard chatMode == .workflow || activeGuidedWorkflowRun != nil else { return }
+        let goal = activeGuidedWorkflowRun?.goalHint
+            ?? activeGuidedWorkflowRun?.definition?.goal
+            ?? draft
+        guard !goal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if var run = activeGuidedWorkflowRun {
+            run.definition = nil
+            run.nodeStatuses = [:]
+            run.currentNodeID = nil
+            run.phase = .planning
+            run.planSource = nil
+            activeGuidedWorkflowRun = run
+        } else {
+            beginGuidedWorkflowRunIfNeeded(goalHint: goal)
+        }
+        activeAcceptancePlan = nil
+        deferredWorkflowContext = DeferredSend(
+            cwd: cwd,
+            selectedPaths: selectedPaths,
+            skipPrivacyPrompt: true
+        )
+        startGuidedWorkflowPlanning(goal: goal, forceOnline: true)
+    }
+
+    func confirmGuidedWorkflowHumanGate(nodeID: String) {
+        guard var run = activeGuidedWorkflowRun else { return }
+        AIWorkflowNodeEvaluator.confirmHumanGate(nodeID: nodeID, on: &run)
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+        if run.phase == .completed {
+            handleGuidedWorkflowCompleted(run)
+        }
+    }
+
+    /// 确认卡切换规则库候选。
+    func selectWorkflowRuleMatch(id: UUID) {
+        guard let match = workflowRuleMatches.first(where: { $0.id == id }) else { return }
+        selectedWorkflowRuleMatchID = id
+        applyGuidedWorkflowPlan(
+            AIWorkflowPlanner.Outcome(
+                definition: match.rule.definition,
+                source: "rule:\(match.rule.id.uuidString)",
+                diagnostics: nil
+            ),
+            matchedRuleID: match.rule.id
+        )
+    }
+
+    /// 将当前成功流程写入规则库。
+    @discardableResult
+    func saveCurrentWorkflowAsRule(updateExistingID: UUID? = nil) -> Bool {
+        guard let run = activeGuidedWorkflowRun else { return false }
+        let saved = AIWorkflowRuleStore.shared.importFromRun(run, asUpdateOf: updateExistingID)
+        workflowSavePromptVisible = false
+        if saved != nil {
+            showToast(L10n.AI.Workflow.ruleSavedToast)
+            return true
+        }
+        return false
+    }
+
+    func dismissWorkflowSavePrompt() {
+        workflowSavePromptVisible = false
+    }
+
+    private func startGuidedWorkflowPlanning(goal: String, forceOnline: Bool = false) {
+        workflowPlanTask?.cancel()
+        workflowSavePromptVisible = false
+        if var run = activeGuidedWorkflowRun {
+            run.phase = .planning
+            run.goalHint = goal
+            activeGuidedWorkflowRun = run
+        } else {
+            activeGuidedWorkflowRun = AIGuidedWorkflowRun(phase: .planning, goalHint: goal)
+        }
+        isPlanningGuidedWorkflow = true
+
+        // 规则库优先（除非强制在线 / 偏好关闭）。
+        if !forceOnline, workflowPreferRuleLibrary {
+            let matches = AIWorkflowRuleStore.shared.match(
+                goal: goal,
+                threshold: workflowRuleMatchThreshold
+            )
+            workflowRuleMatches = matches
+            if let best = matches.first {
+                selectedWorkflowRuleMatchID = best.id
+                applyGuidedWorkflowPlan(
+                    AIWorkflowPlanner.Outcome(
+                        definition: best.rule.definition,
+                        source: "rule:\(best.rule.id.uuidString)",
+                        diagnostics: nil
+                    ),
+                    matchedRuleID: best.id
+                )
+                return
+            }
+        } else {
+            workflowRuleMatches = []
+            selectedWorkflowRuleMatchID = nil
+        }
+
+        guard let pair = effectiveModelPair else {
+            applyGuidedWorkflowPlan(
+                AIWorkflowPlanner.Outcome(
+                    definition: AIWorkflowBuiltinTemplates.webLocalHTML(goal: goal),
+                    source: "builtin_fallback",
+                    diagnostics: "no_model"
+                )
+            )
+            return
+        }
+        let apiKey = providers.apiKey(for: pair.0.id)
+        let provider = pair.0
+        let model = pair.1
+        workflowPlanTask = Task { @MainActor [weak self] in
+            let outcome = await AIWorkflowPlanner.plan(
+                goal: goal,
+                provider: provider,
+                model: model,
+                apiKey: apiKey
+            )
+            guard let self, !Task.isCancelled else { return }
+            self.applyGuidedWorkflowPlan(outcome)
+        }
+    }
+
+    private func applyGuidedWorkflowPlan(
+        _ outcome: AIWorkflowPlanner.Outcome,
+        matchedRuleID: UUID? = nil
+    ) {
+        isPlanningGuidedWorkflow = false
+        var run = activeGuidedWorkflowRun ?? AIGuidedWorkflowRun(goalHint: outcome.definition.goal)
+        run.applyDefinition(outcome.definition, source: outcome.source)
+        run.phase = .awaitingUserConfirm
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+        if let matchedRuleID {
+            AIWorkflowRuleStore.shared.recordUse(id: matchedRuleID)
+        }
+        if let diagnostics = outcome.diagnostics, diagnostics == "planner_fallback" || diagnostics == "no_model" {
+            showToast(L10n.AI.Workflow.fallbackToast)
+        }
+        if workflowAutoStartAfterPlan {
+            let ctx = deferredWorkflowContext
+            confirmGuidedWorkflowPlan(
+                cwd: ctx?.cwd ?? "",
+                selectedPaths: ctx?.selectedPaths ?? []
+            )
+        }
+    }
+
+    private func handleGuidedWorkflowCompleted(_ run: AIGuidedWorkflowRun) {
+        archiveGuidedWorkflowSnapshot(run)
+        if let source = run.planSource, source.hasPrefix("rule:") {
+            let idString = String(source.dropFirst("rule:".count))
+            if let id = UUID(uuidString: idString) {
+                AIWorkflowRuleStore.shared.recordSuccess(id: id)
+            }
+        }
+        if workflowAutoSaveOnSuccess {
+            _ = AIWorkflowRuleStore.shared.importFromRun(run)
+            showToast(L10n.AI.Workflow.ruleSavedToast)
+            workflowSavePromptVisible = false
+        } else if didOfferWorkflowSaveForRunID != run.id {
+            didOfferWorkflowSaveForRunID = run.id
+            workflowSavePromptVisible = true
+        }
+    }
+
+    private func archiveGuidedWorkflowSnapshot(_ run: AIGuidedWorkflowRun) {
+        let snap = AIGuidedWorkflowRunSnapshot(from: run, sessionID: activeSessionID)
+        AIWorkflowRuleStore.shared.appendSnapshot(snap)
+    }
+
+    private func projectWorkflowRunToAcceptancePlan() {
+        guard let run = activeGuidedWorkflowRun, let definition = run.definition else { return }
+        activeAcceptancePlan = AIWorkflowTAPProjector.makePlan(
+            from: definition,
+            nodeStatuses: run.nodeStatuses,
+            maxRounds: taskAcceptanceMaxRounds,
+            relatedAssistantMessageID: activeAcceptancePlan?.relatedAssistantMessageID
+        )
+    }
+
+    private func markGuidedWorkflowCurrentNodeRunning() {
+        guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
+        guard run.phase == .running || run.phase == .verifying || run.phase == .repairLoop else { return }
+        let id = run.currentNodeID ?? run.firstReadyNodeID
+        guard let id else { return }
+        let st = run.nodeStatuses[id] ?? .pending
+        if st == .ready || st == .pending {
+            run.nodeStatuses[id] = .running
+            run.currentNodeID = id
+            activeGuidedWorkflowRun = run
+            projectWorkflowRunToAcceptancePlan()
+        }
+    }
+
+    /// 助手回合结束：若当前为分析类纯文本节点且无 meofind-actions，自动通过并续跑下一节点。
+    private func advanceGuidedWorkflowAfterAssistantReplyIfNeeded(
+        assistantContent: String,
+        cwd: String,
+        selectedPaths: [String]
+    ) {
+        guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
+        guard run.phase == .running || run.phase == .verifying || run.phase == .repairLoop else { return }
+        // 本回合已产出可执行动作：交给本机应用 / TAP 路径推进，避免抢先标 passed。
+        if !AIActionParser.parseSuggestions(from: assistantContent).isEmpty {
+            return
+        }
+        guard AIWorkflowNodeEvaluator.advanceAfterTextOnlyReply(on: &run) else { return }
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+
+        if run.phase == .completed {
+            handleGuidedWorkflowCompleted(run)
+            return
+        }
+
+        guard let nextID = run.currentNodeID ?? run.firstReadyNodeID else { return }
+        let nextStatus = run.nodeStatuses[nextID] ?? .pending
+        guard nextStatus == .ready || nextStatus == .running else { return }
+
+        let resolvedCwd = cwd.isEmpty ? lastWorkflowCwd : cwd
+        let resolvedSelected = selectedPaths.isEmpty ? lastWorkflowSelectedPaths : selectedPaths
+        lastWorkflowCwd = resolvedCwd
+        lastWorkflowSelectedPaths = resolvedSelected
+
+        let prompt = guidedWorkflowContinuePrompt(run: run, nodeID: nextID)
+        // 稍后再发，避免与当前收尾同一调用栈重入 sendDraft。
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            guard let self, !self.isStreaming else { return }
+            self.sendDraft(
+                cwd: resolvedCwd,
+                selectedPaths: resolvedSelected,
+                skipPrivacyPrompt: true,
+                skipModeAdvise: true,
+                skipSkillAdvise: true,
+                skipDeepAdvise: true,
+                preserveVerifyRound: true,
+                displayPromptOverride: L10n.AI.Workflow.continuingNode,
+                hiddenFromUI: false,
+                wireText: prompt,
+                skipWorkflowPlanning: true
+            )
+        }
+    }
+
+    private func guidedWorkflowStartPrompt(run: AIGuidedWorkflowRun) -> String {
+        guard let definition = run.definition else {
+            return run.goalHint ?? ""
+        }
+        let nodeLines = definition.nodes.map { node in
+            let st = run.nodeStatuses[node.id]?.rawValue ?? "pending"
+            let deps = node.dependsOn.isEmpty ? "-" : node.dependsOn.joined(separator: ",")
+            return "- \(node.id) [\(node.kind.rawValue)] \(node.title) status=\(st) dependsOn=\(deps) verify=\(node.verify.type.rawValue)"
+        }.joined(separator: "\n")
+        let current = run.currentNodeID ?? run.firstReadyNodeID ?? definition.nodes.first?.id ?? ""
+        let currentKind = definition.node(id: current)?.kind.rawValue ?? ""
+        return """
+        \(L10n.AI.Workflow.executionSystemPreamble)
+
+        ## Goal
+        \(definition.goal)
+
+        ## Workflow nodes
+        \(nodeLines)
+
+        ## Current node (do this step only; do not claim later steps done)
+        \(current) (\(currentKind))
+
+        ## Rules
+        1. Prefer meofind-actions for file/preview work (write/open/shell).
+        2. For analyze/design/plan nodes: finish the analysis in THIS reply. Do NOT say you are waiting for verification — the app advances automatically after your reply.
+        3. For implement/verify nodes: emit meofind-actions in this reply; do not only describe what you would write.
+        4. When all required nodes pass, summarize deliverables (e.g. file URL).
+        """
+    }
+
+    private func guidedWorkflowContinuePrompt(run: AIGuidedWorkflowRun, nodeID: String) -> String {
+        let definition = run.definition
+        let node = definition?.node(id: nodeID)
+        let title = node?.title ?? nodeID
+        let kind = node?.kind.rawValue ?? ""
+        let goal = definition?.goal ?? run.goalHint ?? ""
+        let hints = node?.actionsHint.joined(separator: ", ") ?? ""
+        return """
+        \(L10n.AI.Workflow.executionSystemPreamble)
+
+        ## Goal
+        \(goal)
+
+        ## Advance
+        Previous conversational node is verified. Continue with the next node only.
+
+        ## Current node
+        \(nodeID) [\(kind)] \(title)
+        actionsHint: \(hints.isEmpty ? "(none)" : hints)
+
+        ## Rules
+        1. Do only this node.
+        2. If this node needs files/preview, output ```meofind-actions` now (write/open as needed).
+        3. Do not re-do completed upstream analysis at length.
+        """
+    }
+
+    private func guidedWorkflowExecutionHint() -> String? {
+        guard let run = activeGuidedWorkflowRun,
+              let definition = run.definition,
+              run.phase == .running || run.phase == .verifying || run.phase == .repairLoop
+        else { return nil }
+        let current = run.currentNodeID ?? run.firstReadyNodeID ?? ""
+        let status = current.isEmpty ? "" : (run.nodeStatuses[current]?.rawValue ?? "")
+        let kind = definition.node(id: current)?.kind.rawValue ?? ""
+        let textOnlyNote: String = {
+            if let node = definition.node(id: current),
+               AIWorkflowNodeEvaluator.canAdvanceWithoutLocalAction(node) {
+                return " Text-only node: finish in this reply; app auto-advances (do not wait for verification)."
+            }
+            return " Prefer meofind-actions in this reply when files/preview are required."
+        }()
+        return """
+        [Guided Workflow] goal=\(definition.goal); current_node=\(current) (\(kind)/\(status)); phase=\(run.phase.rawValue).\
+        Only complete the current node.\(textOnlyNote)
+        """
     }
 
     // MARK: - Skills

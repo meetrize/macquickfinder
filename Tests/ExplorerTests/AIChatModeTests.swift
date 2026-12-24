@@ -54,11 +54,32 @@ struct AIChatModeTests {
         #expect(suggestion?.recommended == .code)
     }
 
+    @Test func webpageDeliverySuggestsWorkflow() {
+        let suggestion = AIModeAdvisor.suggest(
+            current: .ask,
+            prompt: "写一个网页展示本地 JSON 数据",
+            attachments: []
+        )
+        #expect(suggestion?.recommended == .workflow)
+        #expect(suggestion?.reason == L10n.AI.Mode.reasonWorkflow)
+    }
+
+    @Test func matchingWorkflowReturnsNil() {
+        let suggestion = AIModeAdvisor.suggest(
+            current: .workflow,
+            prompt: "做一个网站首页",
+            attachments: []
+        )
+        #expect(suggestion == nil)
+    }
+
     @Test func modeSlotsMapAsExpected() {
         #expect(AIChatMode.ask.preferredSlot == .global)
         #expect(AIChatMode.analyze.preferredSlot == .longContext)
         #expect(AIChatMode.vision.preferredSlot == .vision)
         #expect(AIChatMode.code.preferredSlot == .code)
         #expect(AIChatMode.longContext.preferredSlot == .longContext)
+        #expect(AIChatMode.workflow.preferredSlot == .code)
+        #expect(AIChatMode.allCases.contains(.workflow))
     }
 }

@@ -169,7 +169,29 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Settings.AI.fetchModelsDecodeFailed, "settings.ai.fetch_models_decode_failed")
         XCTAssertNotEqual(L10n.AI.Mode.ask, "ai.mode.ask")
         XCTAssertNotEqual(L10n.AI.Mode.analyze, "ai.mode.analyze")
+        XCTAssertNotEqual(L10n.AI.Mode.workflow, "ai.mode.workflow")
+        XCTAssertNotEqual(L10n.AI.Mode.workflowSubtitle, "ai.mode.workflow_subtitle")
+        XCTAssertNotEqual(L10n.AI.Mode.reasonWorkflow, "ai.mode.reason_workflow")
         XCTAssertNotEqual(L10n.AI.Mode.switchAndSend, "ai.mode.switch_and_send")
+        XCTAssertNotEqual(
+            L10n.Settings.AI.taskAcceptanceWorkflowFooter,
+            "settings.ai.task_acceptance_workflow_footer"
+        )
+        XCTAssertNotEqual(L10n.AI.Workflow.progressTitle, "ai.workflow.progress_title")
+        XCTAssertNotEqual(L10n.AI.Workflow.confirmExecute, "ai.workflow.confirm_execute")
+        XCTAssertNotEqual(L10n.AI.Workflow.ruleSavedToast, "ai.workflow.rule_saved_toast")
+        XCTAssertNotEqual(
+            L10n.Settings.AI.workflowAutoStartAfterPlan,
+            "settings.ai.workflow_auto_start_after_plan"
+        )
+        XCTAssertNotEqual(
+            L10n.Settings.AI.Section.workflowRules,
+            "settings.ai.section.workflow_rules"
+        )
+        XCTAssertNotEqual(
+            L10n.Settings.AI.workflowPreferRuleLibrary,
+            "settings.ai.workflow_prefer_rule_library"
+        )
         XCTAssertNotEqual(L10n.Settings.AI.autoSwitchChatMode, "settings.ai.auto_switch_chat_mode")
         XCTAssertNotEqual(L10n.Settings.AI.chatModeSwitchStyle, "settings.ai.chat_mode_switch_style")
         XCTAssertNotEqual(L10n.Settings.AI.chatModeManual, "settings.ai.chat_mode_manual")

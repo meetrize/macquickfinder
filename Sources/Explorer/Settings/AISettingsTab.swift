@@ -4,6 +4,7 @@ import SwiftUI
 private enum AISettingsSection: String, CaseIterable, Identifiable, Hashable {
     case providers
     case conversation
+    case workflowRules
     case localActions
     case skills
     case webResearch
@@ -15,6 +16,7 @@ private enum AISettingsSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .providers: return L10n.Settings.AI.Section.providers
         case .conversation: return L10n.Settings.AI.Section.conversation
+        case .workflowRules: return L10n.Settings.AI.Section.workflowRules
         case .localActions: return L10n.Settings.AI.Section.localActions
         case .skills: return L10n.Settings.AI.Section.skills
         case .webResearch: return L10n.Settings.AI.Section.webResearch
@@ -26,6 +28,7 @@ private enum AISettingsSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .providers: return "server.rack"
         case .conversation: return "bubble.left.and.bubble.right"
+        case .workflowRules: return "point.3.connected.trianglepath.dotted"
         case .localActions: return "hammer"
         case .skills: return "puzzlepiece.extension"
         case .webResearch: return "globe"
@@ -40,8 +43,12 @@ struct AISettingsTab: View {
     @ObservedObject private var chat = AIChatController.shared
     @ObservedObject private var skills = SkillStore.shared
     @ObservedObject private var webResearch = WebResearchStore.shared
+    @ObservedObject private var workflowRules = AIWorkflowRuleStore.shared
     @State private var selectedSection: AISettingsSection = .providers
     @State private var selectedProviderID: UUID?
+    @State private var selectedWorkflowRuleID: UUID?
+    @State private var workflowMatchProbe = ""
+    @State private var workflowMatchPreview: [AIWorkflowRuleMatch] = []
     @State private var cliInstallMessage: String?
     @State private var cliInstallSucceeded: Bool?
     @State private var skillHubQuery = ""
@@ -171,6 +178,18 @@ struct AISettingsTab: View {
                     chatModeSettingsSection
                     actionApprovalSection
                     taskAcceptanceSection
+                }
+                .formStyle(.grouped)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            }
+        case .workflowRules:
+            ScrollView {
+                Form {
+                    workflowRulesPrefsSection
+                    workflowRulesListSection
+                    workflowRulesMatchTestSection
+                    workflowRulesSnapshotsSection
                 }
                 .formStyle(.grouped)
                 .padding(.horizontal, 8)
@@ -576,6 +595,14 @@ struct AISettingsTab: View {
             )
             .disabled(!chat.taskAcceptanceEnabled)
 
+            Toggle(
+                L10n.Settings.AI.workflowAutoStartAfterPlan,
+                isOn: Binding(
+                    get: { chat.workflowAutoStartAfterPlan },
+                    set: { chat.workflowAutoStartAfterPlan = $0 }
+                )
+            )
+
             Text(L10n.Settings.AI.taskAcceptanceTemplatesHeader)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -607,9 +634,215 @@ struct AISettingsTab: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.Settings.AI.taskAcceptanceEnabledFooter)
+                Text(L10n.Settings.AI.taskAcceptanceWorkflowFooter)
+                Text(L10n.Settings.AI.workflowAutoStartAfterPlanFooter)
                 Text(L10n.Settings.AI.taskAcceptanceVisionEnabledFooter)
             }
             .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: - Workflow rules library
+
+    private var workflowRulesPrefsSection: some View {
+        Section {
+            Toggle(
+                L10n.Settings.AI.workflowPreferRuleLibrary,
+                isOn: Binding(
+                    get: { chat.workflowPreferRuleLibrary },
+                    set: { chat.workflowPreferRuleLibrary = $0 }
+                )
+            )
+            Toggle(
+                L10n.Settings.AI.workflowAutoSaveOnSuccess,
+                isOn: Binding(
+                    get: { chat.workflowAutoSaveOnSuccess },
+                    set: { chat.workflowAutoSaveOnSuccess = $0 }
+                )
+            )
+            Toggle(
+                L10n.Settings.AI.workflowAutoStartAfterPlan,
+                isOn: Binding(
+                    get: { chat.workflowAutoStartAfterPlan },
+                    set: { chat.workflowAutoStartAfterPlan = $0 }
+                )
+            )
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(L10n.Settings.AI.workflowRuleMatchThreshold)
+                    Spacer()
+                    Text(String(format: "%.2f", chat.workflowRuleMatchThreshold))
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Slider(
+                    value: Binding(
+                        get: { chat.workflowRuleMatchThreshold },
+                        set: { chat.workflowRuleMatchThreshold = $0 }
+                    ),
+                    in: 0.05...0.8,
+                    step: 0.05
+                )
+            }
+        } header: {
+            Text(L10n.Settings.AI.workflowRulesPrefsHeader)
+        } footer: {
+            Text(L10n.Settings.AI.workflowRulesPrefsFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var workflowRulesListSection: some View {
+        Section {
+            if workflowRules.rules.isEmpty {
+                Text(L10n.Settings.AI.workflowRulesEmpty)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(workflowRules.rules) { rule in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(rule.title)
+                                .font(.system(size: 12, weight: .medium))
+                            Spacer()
+                            Text(sourceBadge(rule.source))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text("\(rule.taskFamily) · \(rule.definition.nodes.count) nodes · \(rule.stats.useCount)/\(rule.stats.successCount)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            Toggle(
+                                L10n.Settings.AI.workflowRuleEnabled,
+                                isOn: Binding(
+                                    get: { rule.status == .active },
+                                    set: { workflowRules.setEnabled(id: rule.id, enabled: $0) }
+                                )
+                            )
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                            .help(L10n.Settings.AI.workflowRuleEnabled)
+
+                            Button(L10n.Settings.AI.workflowRuleShowDetail) {
+                                selectedWorkflowRuleID =
+                                    selectedWorkflowRuleID == rule.id ? nil : rule.id
+                            }
+                            .controlSize(.mini)
+
+                            if rule.source == .builtin {
+                                Button(L10n.Settings.AI.workflowRuleDuplicate) {
+                                    _ = workflowRules.duplicateAsUserRule(id: rule.id)
+                                }
+                                .controlSize(.mini)
+                            } else {
+                                Button(L10n.Settings.AI.workflowRuleDelete, role: .destructive) {
+                                    workflowRules.delete(id: rule.id)
+                                }
+                                .controlSize(.mini)
+                            }
+                        }
+                        if selectedWorkflowRuleID == rule.id {
+                            Text(rule.goal)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            ForEach(rule.definition.nodes) { node in
+                                Text("• \(node.title) (\(node.kind.rawValue))")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        } header: {
+            Text(L10n.Settings.AI.workflowRulesListHeader)
+        }
+    }
+
+    private var workflowRulesMatchTestSection: some View {
+        Section {
+            TextField(
+                L10n.Settings.AI.workflowMatchProbePlaceholder,
+                text: $workflowMatchProbe
+            )
+            .onSubmit { runWorkflowMatchProbe() }
+            Button(L10n.Settings.AI.workflowMatchProbeAction) {
+                runWorkflowMatchProbe()
+            }
+            .disabled(workflowMatchProbe.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            if workflowMatchPreview.isEmpty, !workflowMatchProbe.isEmpty {
+                Text(L10n.Settings.AI.workflowMatchProbeEmpty)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(workflowMatchPreview) { match in
+                HStack {
+                    Text(match.rule.title)
+                    Spacer()
+                    Text(String(format: "%.2f", match.score))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text(L10n.Settings.AI.workflowMatchProbeHeader)
+        } footer: {
+            Text(L10n.Settings.AI.workflowMatchProbeFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var workflowRulesSnapshotsSection: some View {
+        Section {
+            if workflowRules.successfulSnapshots.isEmpty {
+                Text(L10n.Settings.AI.workflowSnapshotsEmpty)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(workflowRules.successfulSnapshots.prefix(12)) { snap in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(snap.title)
+                                .font(.system(size: 12, weight: .medium))
+                            Text(snap.goal)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        Button(L10n.Settings.AI.workflowSnapshotImport) {
+                            _ = workflowRules.importFromSnapshot(snap)
+                        }
+                        .controlSize(.mini)
+                    }
+                }
+            }
+        } header: {
+            Text(L10n.Settings.AI.workflowSnapshotsHeader)
+        } footer: {
+            Text(L10n.Settings.AI.workflowSnapshotsFooter)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func runWorkflowMatchProbe() {
+        let q = workflowMatchProbe.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else {
+            workflowMatchPreview = []
+            return
+        }
+        workflowMatchPreview = workflowRules.match(
+            goal: q,
+            threshold: chat.workflowRuleMatchThreshold
+        )
+    }
+
+    private func sourceBadge(_ source: AIWorkflowRuleSource) -> String {
+        switch source {
+        case .builtin: return L10n.AI.Workflow.sourceBuiltin
+        case .learned: return L10n.AI.Workflow.sourceLearned
+        case .user: return L10n.AI.Workflow.sourceUser
         }
     }
 

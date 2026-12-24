@@ -7,6 +7,8 @@ enum AIChatMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case vision
     case code
     case longContext
+    /// 引导式流程：规划 → 逐步验收（GWP）。
+    case workflow
 
     var id: String { rawValue }
 
@@ -17,6 +19,7 @@ enum AIChatMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .vision: return L10n.AI.Mode.vision
         case .code: return L10n.AI.Mode.code
         case .longContext: return L10n.AI.Mode.longContext
+        case .workflow: return L10n.AI.Mode.workflow
         }
     }
 
@@ -27,6 +30,7 @@ enum AIChatMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .vision: return L10n.AI.Mode.visionSubtitle
         case .code: return L10n.AI.Mode.codeSubtitle
         case .longContext: return L10n.AI.Mode.longContextSubtitle
+        case .workflow: return L10n.AI.Mode.workflowSubtitle
         }
     }
 
@@ -37,6 +41,7 @@ enum AIChatMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .vision: return "eye"
         case .code: return "chevron.left.forwardslash.chevron.right"
         case .longContext: return "text.alignleft"
+        case .workflow: return "point.3.connected.trianglepath.dotted"
         }
     }
 
@@ -48,6 +53,7 @@ enum AIChatMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .vision: return .vision
         case .code: return .code
         case .longContext: return .longContext
+        case .workflow: return .code
         }
     }
 }
@@ -82,6 +88,10 @@ enum AIModeAdvisor {
         if kinds.contains(.image) {
             return .vision
         }
+        // 交付类任务优先建议「流程」（横幅确认，不静默劫持）。
+        if isWorkflowIntent(prompt: lower) {
+            return .workflow
+        }
         if isCodeIntent(prompt: lower) {
             return .code
         }
@@ -98,6 +108,30 @@ enum AIModeAdvisor {
             return .longContext
         }
         return .ask
+    }
+
+    private static func isWorkflowIntent(prompt: String) -> Bool {
+        let strong = [
+            "做一个网站", "做个网站", "做一个网页", "做个网页", "做一个页面", "做个页面",
+            "写一个网页", "写个网页", "写一个网站", "写个网站", "写一个html", "写个html",
+            "单文件 html", "单文件html", "数据可视化", "仪表盘",
+            "端到端", "部署并", "交付 url", "交付url", "上线并验收",
+            "build a website", "build a webpage", "create a webpage", "create a website",
+            "make a website", "make a webpage", "end-to-end", "data viz", "dashboard page",
+        ]
+        if strong.contains(where: { prompt.contains($0) }) { return true }
+
+        let makers = ["做", "写", "生成", "开发", "build", "create", "make"]
+        let deliverables = ["网页", "网站", "html", "htm", "页面", "仪表盘", "dashboard", "landing"]
+        let hasMaker = makers.contains { prompt.contains($0) }
+        let hasDeliverable = deliverables.contains { prompt.contains($0) }
+        if hasMaker && hasDeliverable { return true }
+
+        if (prompt.contains("验收") || prompt.contains("交付") || prompt.contains("deploy"))
+            && hasDeliverable {
+            return true
+        }
+        return false
     }
 
     private static func isCodeIntent(prompt: String) -> Bool {
@@ -123,6 +157,8 @@ enum AIModeAdvisor {
         switch mode {
         case .vision:
             return L10n.AI.Mode.reasonVision
+        case .workflow:
+            return L10n.AI.Mode.reasonWorkflow
         case .code:
             return L10n.AI.Mode.reasonCode
         case .analyze:

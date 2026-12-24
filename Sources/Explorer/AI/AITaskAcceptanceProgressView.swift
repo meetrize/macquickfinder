@@ -5,7 +5,7 @@ struct AITaskAcceptanceProgressView: View {
     @EnvironmentObject private var chat: AIChatController
 
     var body: some View {
-        if chat.taskAcceptanceEnabled, let plan = chat.activeAcceptancePlan {
+        if chat.isTaskAcceptanceEffectivelyEnabled, let plan = chat.activeAcceptancePlan {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "checklist")

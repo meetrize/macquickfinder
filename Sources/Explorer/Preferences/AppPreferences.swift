@@ -187,6 +187,14 @@ enum AppPreferences {
         static let taskAcceptanceMaxRounds = "ai.taskAcceptanceMaxRounds"
         /// TAP 证据模糊时是否用预览截图 + Vision 模型辅助 Judge（默认 false）。
         static let taskAcceptanceVisionEnabled = "ai.taskAcceptanceVisionEnabled"
+        /// 流程模式：规划完成后是否自动开始执行（默认 false，先确认草案）。
+        static let workflowAutoStartAfterPlan = "ai.workflowAutoStartAfterPlan"
+        /// 流程规划优先命中规则库（默认 true）。
+        static let workflowPreferRuleLibrary = "ai.workflowPreferRuleLibrary"
+        /// 流程成功后自动写入规则库（默认 false）。
+        static let workflowAutoSaveOnSuccess = "ai.workflowAutoSaveOnSuccess"
+        /// 规则库相似匹配阈值 0…1（默认 0.25，存为 Double）。
+        static let workflowRuleMatchThreshold = "ai.workflowRuleMatchThreshold"
         /// Skills 意图匹配模式：`off` / `suggest` / `auto`。
         static let skillMatchMode = "ai.skillMatchMode"
         /// 对话框是否开启「按意图匹配技能」（默认 false：普通对话）。
