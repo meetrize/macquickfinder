@@ -1916,6 +1916,8 @@
 "toolbar.customize.reset" = "恢复默认";
 "toolbar.customize.title" = "自定义工具栏";
 "toolbar.delete" = "删除";
+"toolbar.directory_title.accessibility_hint" = "单击切换完整路径显示；双击复制完整路径。";
+"toolbar.directory_title.path_copied" = "已复制完整路径";
 "toolbar.dual_pane_off" = "退出双栏";
 "toolbar.dual_pane_on" = "进入双栏";
 "toolbar.error.app_missing" = "找不到应用「%@」，请在自定义工具栏中重新配置。";

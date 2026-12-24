@@ -766,7 +766,8 @@ struct ExplorerApp: App {
             .background(ExplorerBrowserWindowSuppressor())
         }
         .windowStyle(.titleBar)
-        .windowToolbarStyle(.unifiedCompact(showsTitle: true))
+        // 浏览窗标题由 DirectoryToolbarTitleView 绘制；showsTitle 会再画一份系统标题。
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button(L10n.Settings.menuItem) {
@@ -791,7 +792,7 @@ struct ExplorerApp: App {
             .background(ExplorerBrowserWindowSuppressor())
         }
         .windowStyle(.titleBar)
-        .windowToolbarStyle(.unifiedCompact(showsTitle: true))
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         .handlesExternalEvents(matching: Set())
 
         WindowGroup(id: ExplorerWindowScene.preview, for: PreviewWindowValue.self) { $value in

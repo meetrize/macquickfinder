@@ -48,6 +48,8 @@ final class ExplorerWindowTabCenter: ObservableObject {
         windowSceneKinds[id] = sceneKind
         window.representedURL = URL(fileURLWithPath: standardized)
         configureExplorerWindow(window)
+        // representedURL 会带出文档代理图标；标题改由自定义控件处理，隐藏系统图标。
+        hideDocumentProxyIcon(on: window)
     }
 
     func path(for window: NSWindow?) -> String? {
@@ -302,5 +304,19 @@ final class ExplorerWindowTabCenter: ObservableObject {
         window.titlebarSeparatorStyle = .none
         // 禁用系统多标签；所有浏览窗均为独立窗口。
         window.tabbingMode = .disallowed
+        hideDocumentProxyIcon(on: window)
+    }
+
+    /// 隐藏悬停时出现在标题左侧的文件夹代理图标。
+    func hideDocumentProxyIcon(on window: NSWindow) {
+        let apply = {
+            guard let button = window.standardWindowButton(.documentIconButton) else { return }
+            button.isHidden = true
+            button.alphaValue = 0
+            button.isEnabled = false
+        }
+        apply()
+        // representedURL / title 更新后 AppKit 可能再次显示代理按钮。
+        DispatchQueue.main.async(execute: apply)
     }
 }

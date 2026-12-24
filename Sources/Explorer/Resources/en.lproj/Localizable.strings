@@ -1916,6 +1916,8 @@
 "toolbar.customize.reset" = "Restore Defaults";
 "toolbar.customize.title" = "Customize Toolbar";
 "toolbar.delete" = "Delete";
+"toolbar.directory_title.accessibility_hint" = "Click to toggle full path. Double-click to copy the full path.";
+"toolbar.directory_title.path_copied" = "Path copied";
 "toolbar.dual_pane_off" = "Exit Dual Pane";
 "toolbar.dual_pane_on" = "Enter Dual Pane";
 "toolbar.error.app_missing" = "Application “%@” could not be found. Reconfigure it in Customize Toolbar.";

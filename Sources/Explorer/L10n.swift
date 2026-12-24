@@ -2866,6 +2866,15 @@ enum L10n {
     }
 
     enum Toolbar {
+        enum DirectoryTitle {
+            static var accessibilityHint: String {
+                ModuleLocalization.localized("toolbar.directory_title.accessibility_hint", bundle: .module)
+            }
+            static var pathCopied: String {
+                ModuleLocalization.localized("toolbar.directory_title.path_copied", bundle: .module)
+            }
+        }
+
         static var showLeftPanel: String { ModuleLocalization.localized("toolbar.show_left_panel", bundle: .module) }
         static var hideLeftPanel: String { ModuleLocalization.localized("toolbar.hide_left_panel", bundle: .module) }
         static var showRightPanel: String { ModuleLocalization.localized("toolbar.show_right_panel", bundle: .module) }

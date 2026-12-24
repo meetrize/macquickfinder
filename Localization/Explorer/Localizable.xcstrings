@@ -26878,6 +26878,40 @@
         }
       }
     },
+    "toolbar.directory_title.accessibility_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click to toggle full path. Double-click to copy the full path."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单击切换完整路径显示；双击复制完整路径。"
+          }
+        }
+      }
+    },
+    "toolbar.directory_title.path_copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Path copied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制完整路径"
+          }
+        }
+      }
+    },
     "toolbar.dual_pane_off": {
       "extractionState": "manual",
       "localizations": {

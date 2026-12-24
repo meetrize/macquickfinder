@@ -582,6 +582,8 @@ struct ContentView: View {
     @State private var activeBarField: BarTextFieldID?
     @State private var previewHostWindowID = UUID()
     @State private var hostWindow: NSWindow?
+    /// 工具栏目录标题：false 仅目录名，true 显示完整路径（过长则根+末段缩略）。
+    @State private var showsFullDirectoryPath = false
     @State private var isFileListRenaming = false
     @State private var isPathBarTextMode = false
     @State private var liveLeftPanelDragWidth: CGFloat?
@@ -715,9 +717,14 @@ struct ContentView: View {
     private var currentDirectoryTitle: String {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "MeoFind" }
-        let url = URL(fileURLWithPath: trimmed)
-        let name = url.lastPathComponent
-        return name.isEmpty ? url.path : name
+        return PathDisplayAbbreviation.basename(for: trimmed)
+    }
+
+    /// 窗口标题栏 / Mission Control 用目录名；并持续隐藏系统文档代理图标。
+    private func syncWindowTitleChrome() {
+        guard let hostWindow else { return }
+        hostWindow.title = currentDirectoryTitle
+        ExplorerWindowTabCenter.shared.hideDocumentProxyIcon(on: hostWindow)
     }
     
     private var fileListTableItems: [FileItem] {
@@ -1828,9 +1835,31 @@ struct ContentView: View {
             )
         )
         .background(BarTextFieldFocusSync(activeField: $activeBarField))
-        .navigationTitle(currentDirectoryTitle)
+        // 系统 navigationTitle 会与 representedURL 一起画出悬停文件夹图标；改用自定义可点标题。
+        .navigationTitle("")
         .modifier(InlineToolbarTitleModifier())
         .modifier(HiddenToolbarChromeSeparatorModifier())
+        .toolbar {
+            ToolbarItem(id: "toolbar.directoryTitle", placement: .navigation) {
+                DirectoryToolbarTitleView(
+                    directoryPath: path,
+                    showsFullPath: $showsFullDirectoryPath,
+                    onCopiedPath: { _ in
+                        showTransientNotice(L10n.Toolbar.DirectoryTitle.pathCopied)
+                    }
+                )
+            }
+            .hideSharedBackgroundIfAvailable()
+        }
+        .onAppear {
+            syncWindowTitleChrome()
+        }
+        .onChange(of: path) { _ in
+            syncWindowTitleChrome()
+        }
+        .onChange(of: hostWindow) { _ in
+            syncWindowTitleChrome()
+        }
         .modifier(
             ExplorerToolbarCustomizationChrome(
                 store: toolbarStore,

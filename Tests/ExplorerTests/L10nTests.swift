@@ -40,6 +40,14 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.Toolbar.resetIcon, "toolbar.reset_icon")
         XCTAssertNotEqual(L10n.Toolbar.newWindow, "toolbar.new_window")
         XCTAssertNotEqual(L10n.Toolbar.newFile, "toolbar.new_file")
+        XCTAssertNotEqual(
+            L10n.Toolbar.DirectoryTitle.accessibilityHint,
+            "toolbar.directory_title.accessibility_hint"
+        )
+        XCTAssertNotEqual(
+            L10n.Toolbar.DirectoryTitle.pathCopied,
+            "toolbar.directory_title.path_copied"
+        )
         XCTAssertNotEqual(L10n.Toolbar.showLeftPanel, "toolbar.show_left_panel")
         XCTAssertNotEqual(L10n.Toolbar.hideLeftPanel, "toolbar.hide_left_panel")
         XCTAssertNotEqual(L10n.Toolbar.showRightPanel, "toolbar.show_right_panel")
