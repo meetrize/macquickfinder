@@ -1451,6 +1451,12 @@ enum L10n {
             static var expand: String {
                 ModuleLocalization.localized("ai.panel.expand", bundle: .module)
             }
+            static var enterFullscreen: String {
+                ModuleLocalization.localized("ai.panel.enter_fullscreen", bundle: .module)
+            }
+            static var exitFullscreen: String {
+                ModuleLocalization.localized("ai.panel.exit_fullscreen", bundle: .module)
+            }
             static var openSettings: String {
                 ModuleLocalization.localized("ai.panel.open_settings", bundle: .module)
             }

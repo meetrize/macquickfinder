@@ -789,7 +789,8 @@ struct ContentView: View {
             let outputMaxHeight = OutputPanelMetrics.maxPanelHeight(forContainerHeight: containerHeight)
 
             HStack(spacing: 0) {
-                if leftPanelMode != .hidden {
+                // AI 全屏时收起侧栏，让对话区铺满窗口宽度；底部停靠区仍保留。
+                if leftPanelMode != .hidden, !layout.isAIFullscreen {
                     Group {
                         Group {
                             switch leftPanelMode {
@@ -832,9 +833,19 @@ struct ContentView: View {
                 }
 
                 VStack(spacing: 0) {
-                    explorerMainBrowserArea
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
+                    ZStack {
+                        explorerMainBrowserArea
+                            .opacity(layout.isAIFullscreen ? 0 : 1)
+                            .allowsHitTesting(!layout.isAIFullscreen)
+                            .accessibilityHidden(layout.isAIFullscreen)
+
+                        if layout.isAIFullscreen {
+                            aiFullscreenPanel
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
 
                     ExplorerOutputSelectionLane(
                         sessionStore: sessionStore,
@@ -1490,6 +1501,36 @@ struct ContentView: View {
         UserDefaults.standard.set(data, forKey: AppPreferences.Search.contentFilterJSON)
     }
     
+    /// AI 铺满主内容区：遮挡文件列表与右栏，底部停靠区仍由外层 VStack 显示。
+    private var aiFullscreenPanel: some View {
+        AIPanelView(
+            showAI: Binding(
+                get: { layout.hasVisibleAI },
+                set: { visible in
+                    if !visible {
+                        layout.setAIFullscreen(false)
+                        if layout.hasVisibleAI {
+                            layout.toggleAIPanel()
+                        }
+                    }
+                }
+            ),
+            chromeDensity: .full,
+            isContentCollapsed: Binding(
+                get: { layout.primaryChrome.isAIContentCollapsed },
+                set: { layout.primaryChrome.isAIContentCollapsed = $0 }
+            ),
+            isFullscreen: layout.isAIFullscreenBinding,
+            cwd: activeBrowsePath,
+            selectedPaths: activeBrowseItems
+                .filter { activeBrowseSelection.contains($0.id) && !$0.isParentDirectoryEntry }
+                .map(\.id),
+            ownerLayoutID: layout.layoutID
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .textBackgroundColor))
+    }
+
     @ViewBuilder
     private var explorerMainBrowserArea: some View {
         // 始终同一套 HStack + 主栏首位，避免开关双栏时拆掉主栏 FileList 再重建（可卡数百毫秒）。

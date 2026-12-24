@@ -100,6 +100,8 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Panel.placeholderSubtitle, "ai.panel.placeholder_subtitle")
         XCTAssertNotEqual(L10n.AI.Panel.collapse, "ai.panel.collapse")
         XCTAssertNotEqual(L10n.AI.Panel.expand, "ai.panel.expand")
+        XCTAssertNotEqual(L10n.AI.Panel.enterFullscreen, "ai.panel.enter_fullscreen")
+        XCTAssertNotEqual(L10n.AI.Panel.exitFullscreen, "ai.panel.exit_fullscreen")
         XCTAssertNotEqual(L10n.AI.Panel.openSettings, "ai.panel.open_settings")
         XCTAssertNotEqual(L10n.Settings.Tab.ai, "settings.tab.ai")
         XCTAssertNotEqual(L10n.Settings.AI.addProvider, "settings.ai.add_provider")

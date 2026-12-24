@@ -34,8 +34,21 @@ struct BottomDockHostView: View {
     @State private var dragColumnWidthRatios: [Double]?
 
     private var store: WindowDockLayoutStore { layout.dockStore }
-    private var kinds: [PanelKind] { store.bottomOrderedKinds }
+    /// AI 全屏时主区已有对话实例，底栏不再挂 AI 标签，避免双份面板。
+    private var kinds: [PanelKind] {
+        let ordered = store.bottomOrderedKinds
+        guard layout.isAIFullscreen else { return ordered }
+        return ordered.filter { $0 != .ai }
+    }
     private var isColumns: Bool { store.bottomHostMode == .columns }
+
+    private var displaySelectedBottomKind: PanelKind? {
+        let selected = store.selectedBottomKind
+        if layout.isAIFullscreen, selected == .ai {
+            return kinds.first
+        }
+        return selected
+    }
 
     private var effectivePanelHeight: CGFloat {
         dragPanelHeight ?? CGFloat(layout.outputPanelHeight)
@@ -105,17 +118,28 @@ struct BottomDockHostView: View {
     }
 
     private func tabsBody(availableWidth: CGFloat) -> some View {
-        VStack(spacing: 0) {
+        let tabPairs = visibleBottomTabPairs(
+            instanceIDs: store.bottomOrderedIDs,
+            kinds: store.bottomOrderedKinds
+        )
+        return VStack(spacing: 0) {
             bottomChromeBar(
-                kinds: kinds,
+                kinds: tabPairs.map(\.1),
                 columnID: nil,
                 availableWidth: availableWidth,
-                instanceIDs: store.bottomOrderedIDs
+                instanceIDs: tabPairs.map(\.0)
             )
-            panelBody(for: store.selectedBottomKind, panelWidth: availableWidth)
+            panelBody(for: displaySelectedBottomKind, panelWidth: availableWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
         }
+    }
+
+    private func visibleBottomTabPairs(
+        instanceIDs: [PanelInstanceID],
+        kinds: [PanelKind]
+    ) -> [(PanelInstanceID, PanelKind)] {
+        zip(instanceIDs, kinds).filter { !layout.isAIFullscreen || $0.1 != .ai }
     }
 
     private func columnsBody(availableWidth: CGFloat) -> some View {
@@ -147,15 +171,25 @@ struct BottomDockHostView: View {
         availableWidth: CGFloat,
         width: CGFloat
     ) -> some View {
-        let kindsInColumn = store.kinds(inColumn: column)
-        let selected = store.selectedKind(inColumn: column)
+        let tabPairs = visibleBottomTabPairs(
+            instanceIDs: column.tabs.orderedIDs,
+            kinds: store.kinds(inColumn: column)
+        )
+        let kindsInColumn = tabPairs.map(\.1)
+        let selected: PanelKind? = {
+            let raw = store.selectedKind(inColumn: column)
+            if layout.isAIFullscreen, raw == .ai {
+                return kindsInColumn.first
+            }
+            return raw
+        }()
         let isTargeted = targetedRegionColumnID == column.id
         return VStack(spacing: 0) {
             bottomChromeBar(
                 kinds: kindsInColumn,
                 columnID: column.id,
                 availableWidth: availableWidth,
-                instanceIDs: column.tabs.orderedIDs
+                instanceIDs: tabPairs.map(\.0)
             )
             panelBody(for: selected, panelWidth: width)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

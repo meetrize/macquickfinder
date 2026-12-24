@@ -131,6 +131,9 @@ final class ExplorerWindowLayoutState: ObservableObject {
         }
     }
 
+    /// AI 面板铺满主内容区（遮挡文件列表 / 侧栏），底部停靠区仍保留。
+    @Published var isAIFullscreen = false
+
     @Published private(set) var fileListViewModeRaw: String {
         didSet { UserDefaultsStorage.set(fileListViewModeRaw, forKey: AppPreferences.FileList.viewMode, in: defaults) }
     }
@@ -243,6 +246,9 @@ final class ExplorerWindowLayoutState: ObservableObject {
                     self.outputPanelHeight = self.dockStore.outputPanelHeight
                     self.isOutputPanelContentCollapsed = self.dockStore.isOutputPanelContentCollapsed
                     self.isApplyingOutputFromStore = false
+                    if !self.dockStore.hasVisibleAI {
+                        self.isAIFullscreen = false
+                    }
                 }
             }
             .store(in: &cancellables)
@@ -504,6 +510,7 @@ final class ExplorerWindowLayoutState: ObservableObject {
 
     func toggleAIPanel() {
         if dockStore.hasVisibleAI {
+            isAIFullscreen = false
             // 只关 AI 标签；不经由 isBottomDockVisible→setOutputPanelVisible，避免把终端 ensure 回来。
             dockStore.closeKind(.ai)
             syncOutputVisibilityFromDockStore()
@@ -514,6 +521,30 @@ final class ExplorerWindowLayoutState: ObservableObject {
     }
 
     var hasVisibleAI: Bool { dockStore.hasVisibleAI }
+
+    var isAIFullscreenBinding: Binding<Bool> {
+        Binding(
+            get: { self.isAIFullscreen },
+            set: { self.setAIFullscreen($0) }
+        )
+    }
+
+    func toggleAIFullscreen() {
+        setAIFullscreen(!isAIFullscreen)
+    }
+
+    func setAIFullscreen(_ enabled: Bool) {
+        if enabled {
+            if !hasVisibleAI {
+                let region = dockStore.document.preferredRegion(for: .ai) ?? .trailing
+                _ = focusOrCreatePanel(.ai, defaultRegion: region)
+            }
+            primaryChrome.isAIContentCollapsed = false
+            isAIFullscreen = true
+        } else {
+            isAIFullscreen = false
+        }
+    }
 
     @discardableResult
     func focusOrCreatePanel(_ kind: PanelKind, defaultRegion: DockRegionID) -> DockFocusResult {

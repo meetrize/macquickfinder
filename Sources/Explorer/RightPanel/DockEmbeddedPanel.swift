@@ -103,16 +103,22 @@ struct DockEmbeddedPanel: View {
                 showsJobTabBar: false
             )
         case .ai:
-            AIPanelView(
-                showAI: $showAI,
-                chromeDensity: chromeDensity,
-                isContentCollapsed: $chrome.isAIContentCollapsed,
-                cwd: cwd,
-                selectedPaths: items
-                    .filter { selection.contains($0.id) && !$0.isParentDirectoryEntry }
-                    .map(\.id),
-                ownerLayoutID: layout.layoutID
-            )
+            // 全屏宿主在 ContentView；此处占位避免双实例抢滚动/状态。
+            if layout.isAIFullscreen {
+                Color(nsColor: .textBackgroundColor)
+            } else {
+                AIPanelView(
+                    showAI: $showAI,
+                    chromeDensity: chromeDensity,
+                    isContentCollapsed: $chrome.isAIContentCollapsed,
+                    isFullscreen: layout.isAIFullscreenBinding,
+                    cwd: cwd,
+                    selectedPaths: items
+                        .filter { selection.contains($0.id) && !$0.isParentDirectoryEntry }
+                        .map(\.id),
+                    ownerLayoutID: layout.layoutID
+                )
+            }
         }
     }
 }

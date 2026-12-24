@@ -323,6 +323,8 @@
 "ai.organize.menu" = "AI Suggest Organize…";
 "ai.organize.prompt %@" = "Propose a safe organize plan for this folder (preview only). Use meofind-actions for mkdir/move/rename suggestions the user can apply after confirmation.\nFolder: %@";
 "ai.panel.collapse" = "Collapse";
+"ai.panel.enter_fullscreen" = "Expand AI to fill window";
+"ai.panel.exit_fullscreen" = "Exit AI fullscreen";
 "ai.panel.expand" = "Expand";
 "ai.panel.open_settings" = "AI Settings";
 "ai.panel.placeholder_subtitle" = "Configure a model in Settings → AI, then type below to chat.";

@@ -8,6 +8,8 @@ struct AIPanelView: View {
     var chromeDensity: DockPanelChromeDensity = .full
     /// 堆叠态折叠；标签宿主不展示折叠控件。
     @Binding var isContentCollapsed: Bool
+    /// 铺满主内容区（遮挡文件列表）；底部停靠区仍可见。
+    @Binding var isFullscreen: Bool
     var cwd: String = ""
     var selectedPaths: [String] = []
     /// 本窗布局 ID，用于 AI 进程归属与管理器过滤。
@@ -284,6 +286,10 @@ struct AIPanelView: View {
                 Spacer(minLength: 0)
             }
 
+            // 紧挨关闭键并提高优先级，窄栏时不被会话标题/其它图标挤掉。
+            fullscreenToolbarButton(compact: true)
+                .layoutPriority(9)
+
             if chromeDensity.showsCollapseAndClose {
                 stackChromeIconButton(systemName: "xmark", help: L10n.Dock.Trailing.closeTab) {
                     showAI = false
@@ -359,6 +365,32 @@ struct AIPanelView: View {
         .background(Color(nsColor: .controlBackgroundColor))
     }
 
+    @ViewBuilder
+    private func fullscreenToolbarButton(compact: Bool) -> some View {
+        let systemName = isFullscreen
+            ? "arrow.down.right.and.arrow.up.left"
+            : "arrow.up.left.and.arrow.down.right"
+        let help = isFullscreen ? L10n.AI.Panel.exitFullscreen : L10n.AI.Panel.enterFullscreen
+        if compact {
+            stackChromeIconButton(systemName: systemName, help: help) {
+                isFullscreen.toggle()
+            }
+        } else {
+            Button {
+                isFullscreen.toggle()
+            } label: {
+                Image(systemName: systemName)
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(
+                        width: OutputPanelMetrics.titleBarIconWidth,
+                        height: OutputPanelMetrics.titleBarHeight
+                    )
+            }
+            .buttonStyle(.plain)
+            .help(help)
+        }
+    }
+
     private var sessionToolbar: some View {
         HStack(spacing: 8) {
             Button {
@@ -399,6 +431,9 @@ struct AIPanelView: View {
             }
             .buttonStyle(.borderless)
             .help(L10n.AI.Panel.openSettings)
+
+            // tabs / 底栏嵌入无独立顶栏时，全屏入口挂在会话工具条。
+            fullscreenToolbarButton(compact: false)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)

@@ -323,6 +323,8 @@
 "ai.organize.menu" = "AI 建议整理…";
 "ai.organize.prompt %@" = "请为该目录给出只读整理方案，并用 meofind-actions 给出 mkdir/move/rename 建议（用户确认后再执行）。\n目录：%@";
 "ai.panel.collapse" = "折叠";
+"ai.panel.enter_fullscreen" = "全屏铺满窗口";
+"ai.panel.exit_fullscreen" = "退出全屏";
 "ai.panel.expand" = "展开";
 "ai.panel.open_settings" = "AI 设置";
 "ai.panel.placeholder_subtitle" = "在「设置 → AI」配置模型后，在下方输入即可对话。";
