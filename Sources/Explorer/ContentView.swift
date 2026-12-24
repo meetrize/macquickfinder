@@ -724,7 +724,9 @@ struct ContentView: View {
     private func syncWindowTitleChrome() {
         guard let hostWindow else { return }
         hostWindow.title = currentDirectoryTitle
+        hostWindow.titleVisibility = .hidden
         ExplorerWindowTabCenter.shared.hideDocumentProxyIcon(on: hostWindow)
+        ExplorerWindowTabCenter.shared.pinToolbarContentToTrailingEdge(on: hostWindow)
     }
     
     private var fileListTableItems: [FileItem] {

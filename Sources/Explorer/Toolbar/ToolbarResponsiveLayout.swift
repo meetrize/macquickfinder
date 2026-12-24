@@ -11,8 +11,9 @@ enum ToolbarResponsiveLayout {
     }
 
     static let trafficAndPadding: CGFloat = 96
-    static let titleReserve: CGFloat = 132
-    static let trailingMargin: CGFloat = 16
+    /// 自定义目录标题（navigation）预留；系统标题已移除，勿再按旧 inline title 宽度估算。
+    static let titleReserve: CGFloat = 120
+    static let trailingMargin: CGFloat = 8
     static let maxSearchFieldWidth: CGFloat = 240
     static let hideSearchBelow: CGFloat = 56
     static let overflowButtonWidth: CGFloat =

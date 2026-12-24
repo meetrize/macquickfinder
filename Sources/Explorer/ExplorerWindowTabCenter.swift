@@ -304,7 +304,10 @@ final class ExplorerWindowTabCenter: ObservableObject {
         window.titlebarSeparatorStyle = .none
         // 禁用系统多标签；所有浏览窗均为独立窗口。
         window.tabbingMode = .disallowed
+        // 系统标题已由自定义控件替代；隐藏可减少工具栏右侧残留占位。
+        window.titleVisibility = .hidden
         hideDocumentProxyIcon(on: window)
+        pinToolbarContentToTrailingEdge(on: window)
     }
 
     /// 隐藏悬停时出现在标题左侧的文件夹代理图标。
@@ -318,5 +321,33 @@ final class ExplorerWindowTabCenter: ObservableObject {
         apply()
         // representedURL / title 更新后 AppKit 可能再次显示代理按钮。
         DispatchQueue.main.async(execute: apply)
+    }
+
+    /// 去掉工具栏末尾多余的 Flexible Space，避免主工具区右侧空一截。
+    func pinToolbarContentToTrailingEdge(on window: NSWindow) {
+        let trim = { [weak window] in
+            guard let toolbar = window?.toolbar else { return }
+            let items = toolbar.items
+            guard !items.isEmpty else { return }
+
+            var lastContentIndex = -1
+            for (index, item) in items.enumerated() {
+                let id = item.itemIdentifier
+                if id != .flexibleSpace, id != .space {
+                    lastContentIndex = index
+                }
+            }
+            guard lastContentIndex >= 0 else { return }
+
+            for index in stride(from: items.count - 1, through: lastContentIndex + 1, by: -1) {
+                let id = toolbar.items[index].itemIdentifier
+                if id == .flexibleSpace || id == .space {
+                    toolbar.removeItem(at: index)
+                }
+            }
+        }
+        trim()
+        DispatchQueue.main.async(execute: trim)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: trim)
     }
 }

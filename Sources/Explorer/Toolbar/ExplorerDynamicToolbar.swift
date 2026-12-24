@@ -23,8 +23,14 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
         if activeLayout.items(in: .leading).isEmpty == false || store.isCustomizing {
             ToolbarItem(id: "toolbar.leading", placement: .navigation) {
                 zoneStrip(.leading)
+                    .fixedSize(horizontal: true, vertical: true)
             }
             .hideSharedBackgroundIfAvailable()
+        }
+
+        // Flexible Space：把后续项推到窗口最右侧。
+        ToolbarItem(id: "toolbar.flexibleSpace") {
+            Spacer(minLength: 0)
         }
 
         if activeLayout.items(in: .main).isEmpty == false
@@ -32,6 +38,7 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
             || responsiveLayout.showsOverflowButton {
             ToolbarItem(id: "toolbar.main", placement: .primaryAction) {
                 zoneStrip(.main)
+                    .fixedSize(horizontal: true, vertical: true)
             }
             .hideSharedBackgroundIfAvailable()
         }
@@ -39,19 +46,26 @@ struct ExplorerDynamicToolbar<SearchContent: View>: ToolbarContent {
         if activeLayout.items(in: .trailing).isEmpty == false || store.isCustomizing {
             ToolbarItem(id: "toolbar.trailing", placement: .primaryAction) {
                 zoneStrip(.trailing)
+                    .fixedSize(horizontal: true, vertical: true)
             }
             .hideSharedBackgroundIfAvailable()
         }
 
+        // 末项常被 NSToolbar 拉宽：内容右对齐，贴窗口右缘。
         ToolbarItem(id: "toolbar.search", placement: .primaryAction) {
-            searchContent()
-                .opacity(store.isCustomizing ? 0.45 : 1)
-                .allowsHitTesting(!store.isCustomizing)
-                .onPreferenceChange(ToolbarSearchAccessoryWidthKey.self) { width in
-                    guard width > 0, abs(width - searchAccessoryWidth) > 0.5 else { return }
-                    searchAccessoryWidth = width
-                }
-                .environment(\.toolbarResponsiveSearchFieldWidth, responsiveLayout.searchFieldWidth)
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                searchContent()
+                    .opacity(store.isCustomizing ? 0.45 : 1)
+                    .allowsHitTesting(!store.isCustomizing)
+                    .onPreferenceChange(ToolbarSearchAccessoryWidthKey.self) { width in
+                        guard width > 0, abs(width - searchAccessoryWidth) > 0.5 else { return }
+                        searchAccessoryWidth = width
+                    }
+                    .environment(\.toolbarResponsiveSearchFieldWidth, responsiveLayout.searchFieldWidth)
+                    .fixedSize(horizontal: true, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .hideSharedBackgroundIfAvailable()
     }
