@@ -28,6 +28,8 @@ struct AIPanelView: View {
     @State private var composerFocusToken: UInt = 0
     /// 递增后强制消息列表滚到最新。
     @State private var scrollBottomTrigger: UInt = 0
+    /// 贴底跟随：用户上滚后暂停自动滚底，滚回底部后恢复。
+    @State private var scrollPin = AIChatScrollPinModel()
     /// 技能推荐多候选时，用户当前选中的 skill id。
     @State private var selectedSkillPickID: String?
     /// 技能推荐列表当前页（0 起）。
@@ -488,34 +490,43 @@ struct AIPanelView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AIChatScrollPinObserver(pin: scrollPin))
             }
             .id(chat.activeSessionID)
             .onAppear {
                 // 冷启动 / 切回 AI 标签时滚到最新对话。
-                scrollToLatest(proxy: proxy, animated: false, remount: true)
+                scrollToLatest(proxy: proxy, animated: false, remount: true, force: true)
             }
             .onChange(of: scrollBottomTrigger) { _ in
-                scrollToLatest(proxy: proxy, animated: false, remount: true)
+                scrollToLatest(proxy: proxy, animated: false, remount: true, force: true)
             }
             .onChange(of: chat.activeSessionID) { _ in
-                scrollToLatest(proxy: proxy, animated: false, remount: true)
+                scrollPin.resetForSessionChange()
+                scrollToLatest(proxy: proxy, animated: false, remount: true, force: true)
             }
             .onChange(of: chat.scrollToMessageID) { targetID in
                 guard let targetID else { return }
+                scrollPin.pinToBottom = false
                 withAnimation(.easeInOut(duration: 0.2)) {
                     proxy.scrollTo(targetID, anchor: .center)
                 }
                 chat.scrollToMessageID = nil
             }
             .onChange(of: chat.activeMessages.count) { _ in
+                // 用户刚发出消息时强制贴底；其余情况尊重上滚。
+                if chat.activeMessages.last?.role == .user {
+                    scrollPin.pinToBottom = true
+                }
+                guard scrollPin.pinToBottom else { return }
                 scrollToLatest(proxy: proxy, animated: true)
             }
             .onChange(of: chat.activeMessages.last?.content) { _ in
-                // 流式输出时持续贴底。
+                // 流式输出时仅在贴底时跟随，避免抢用户上滚。
+                guard scrollPin.pinToBottom else { return }
                 scrollToLatest(proxy: proxy, animated: true)
             }
             .onChange(of: chat.isStreaming) { streaming in
-                if !streaming {
+                if !streaming, scrollPin.pinToBottom {
                     scrollToLatest(proxy: proxy, animated: true)
                 }
             }
@@ -525,11 +536,18 @@ struct AIPanelView: View {
     private func scrollToLatest(
         proxy: ScrollViewProxy,
         animated: Bool,
-        remount: Bool = false
+        remount: Bool = false,
+        force: Bool = false
     ) {
         guard !chat.activeMessages.isEmpty else { return }
+        if force {
+            scrollPin.pinToBottom = true
+        }
+        let pin = scrollPin
         // 等布局完成后再滚；切回标签时多等一帧，避免贴底滚到空白区。
+        // 每帧重读 pinToBottom：用户上滚后立刻停止后续贴底，避免与流式抢滚动。
         DispatchQueue.main.async {
+            guard force || pin.pinToBottom else { return }
             let scroll = {
                 proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
             }
@@ -539,10 +557,12 @@ struct AIPanelView: View {
                 scroll()
             }
             DispatchQueue.main.async {
+                guard force || pin.pinToBottom else { return }
                 proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
             }
             if remount {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    guard force || pin.pinToBottom else { return }
                     proxy.scrollTo(Self.scrollBottomID, anchor: .bottom)
                 }
             }
