@@ -333,7 +333,7 @@ struct AIWorkflowCheckTrace: Equatable, Codable, Sendable {
 ///   `AIWorkflowTAPProjector.makePlan` 生成/刷新投影 Plan（节点 → TAP step，状态降维见
 ///   `AIWorkflowNodeStatus.tapStepStatus`）。
 /// - GWP-06 起由调度器在节点推进时双向同步；在此之前 `activeAcceptancePlan` 仍可按本机结果被动创建。
-struct AIGuidedWorkflowRun: Equatable, Sendable, Identifiable {
+struct AIGuidedWorkflowRun: Equatable, Codable, Sendable, Identifiable {
     var id: UUID
     var phase: AIGuidedWorkflowRunPhase
     var goalHint: String?

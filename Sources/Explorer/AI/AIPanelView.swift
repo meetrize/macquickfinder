@@ -39,6 +39,8 @@ struct AIPanelView: View {
     /// 技能 chip / 推荐卡片：悬停简介浮动层（skill id）。
     @State private var hoveredSkillInfoID: String?
     @State private var dismissSkillInfoHoverTask: Task<Void, Never>?
+    @AppStorage(AppPreferences.AI.guidanceSidebarForceVisible)
+    private var guidanceSidebarForceVisible: Bool = false
 
     private var activeAIProcessCount: Int {
         jobStore.activeAIJobCount(ownerLayoutID: ownerLayoutID)
@@ -65,52 +67,52 @@ struct AIPanelView: View {
                 Divider()
             }
             if !isEffectivelyCollapsed {
-                messageList
-                if let suggestion = chat.modeSuggestion {
-                    modeSuggestionBanner(suggestion)
-                }
-                if chat.isMatchingSkills {
-                    skillMatchingBanner
-                }
-                if let skillSuggestion = chat.skillSuggestion {
-                    skillSuggestionBanner(skillSuggestion)
-                        .onAppear {
-                            resetSkillSuggestionPaging(for: skillSuggestion)
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        messageList
+                        if let suggestion = chat.modeSuggestion {
+                            modeSuggestionBanner(suggestion)
                         }
-                        .onChange(of: skillSuggestion.promptSnapshot) { _ in
-                            resetSkillSuggestionPaging(for: skillSuggestion)
+                        if chat.isMatchingSkills {
+                            skillMatchingBanner
                         }
+                        if let skillSuggestion = chat.skillSuggestion {
+                            skillSuggestionBanner(skillSuggestion)
+                                .onAppear {
+                                    resetSkillSuggestionPaging(for: skillSuggestion)
+                                }
+                                .onChange(of: skillSuggestion.promptSnapshot) { _ in
+                                    resetSkillSuggestionPaging(for: skillSuggestion)
+                                }
+                        }
+                        if let deepSuggestion = chat.deepResearchSuggestion {
+                            deepResearchSuggestionBanner(deepSuggestion)
+                        }
+                        if let warningMessage = chat.warningMessage {
+                            Text(warningMessage)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.orange)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                        }
+                        if let errorMessage = chat.errorMessage {
+                            Text(errorMessage)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                        }
+                        Divider()
+                        composer
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                    // 流程 / 任务验收：统一右侧可折叠侧栏（不再挤在输入框上方）。
+                    AIGuidanceSidebar(cwd: cwd, selectedPaths: selectedPaths)
                 }
-                if let deepSuggestion = chat.deepResearchSuggestion {
-                    deepResearchSuggestionBanner(deepSuggestion)
-                }
-                if let warningMessage = chat.warningMessage {
-                    Text(warningMessage)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.orange)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                }
-                if let errorMessage = chat.errorMessage {
-                    Text(errorMessage)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                }
-                if chat.activeGuidedWorkflowRun != nil {
-                    AIGuidedWorkflowProgressView(cwd: cwd, selectedPaths: selectedPaths)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                } else if chat.isTaskAcceptanceEffectivelyEnabled, chat.activeAcceptancePlan != nil {
-                    AITaskAcceptanceProgressView()
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                }
-                Divider()
-                composer
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -173,6 +175,39 @@ struct AIPanelView: View {
             }
             processManagerHighlightJobID = note.userInfo?["highlightJobID"] as? UUID
             showProcessManager = true
+        }
+    }
+
+    @ViewBuilder
+    private func guidanceSidebarToolbarButton(compact: Bool) -> some View {
+        let systemName = guidanceSidebarForceVisible
+            ? "sidebar.right"
+            : "rectangle.split.2x1"
+        let help = guidanceSidebarForceVisible
+            ? L10n.AI.GuidanceSidebar.toolbarToggleHide
+            : L10n.AI.GuidanceSidebar.toolbarToggleShow
+        if compact {
+            stackChromeIconButton(systemName: systemName, help: help) {
+                toggleGuidanceSidebar()
+            }
+        } else {
+            Button {
+                toggleGuidanceSidebar()
+            } label: {
+                Image(systemName: systemName)
+            }
+            .buttonStyle(.borderless)
+            .help(help)
+            .accessibilityLabel(L10n.AI.GuidanceSidebar.toolbarToggle)
+        }
+    }
+
+    private func toggleGuidanceSidebar() {
+        if guidanceSidebarForceVisible {
+            guidanceSidebarForceVisible = false
+        } else {
+            guidanceSidebarForceVisible = true
+            UserDefaults.standard.set(false, forKey: AppPreferences.AI.guidanceSidebarCollapsed)
         }
     }
 
@@ -271,6 +306,7 @@ struct AIPanelView: View {
                 stackChromeIconButton(systemName: "clock", help: L10n.AI.History.open) {
                     showHistory = true
                 }
+                guidanceSidebarToolbarButton(compact: true)
                 processManagerToolbarButton(compact: true)
                 stackChromeIconButton(
                     systemName: "trash",
@@ -412,6 +448,8 @@ struct AIPanelView: View {
             }
             .buttonStyle(.borderless)
             .help(L10n.AI.History.open)
+
+            guidanceSidebarToolbarButton(compact: false)
 
             processManagerToolbarButton(compact: false)
 

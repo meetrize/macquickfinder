@@ -171,6 +171,15 @@ struct AIChatSession: Codable, Identifiable, Equatable, Sendable {
     var sourceTag: String
     var pinned: Bool
     var messages: [AIChatMessage]
+    /// 会话级引导式流程快照（切换历史时恢复侧栏）。
+    var guidedWorkflowRun: AIGuidedWorkflowRun?
+    /// 会话级 TAP 验收计划（无流程 Run 时恢复侧栏）。
+    var acceptancePlan: AITaskAcceptancePlan?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, createdAt, updatedAt, sourceTag, pinned, messages
+        case guidedWorkflowRun, acceptancePlan
+    }
 
     init(
         id: UUID = UUID(),
@@ -179,7 +188,9 @@ struct AIChatSession: Codable, Identifiable, Equatable, Sendable {
         updatedAt: Date = Date(),
         sourceTag: String = "interactive",
         pinned: Bool = false,
-        messages: [AIChatMessage] = []
+        messages: [AIChatMessage] = [],
+        guidedWorkflowRun: AIGuidedWorkflowRun? = nil,
+        acceptancePlan: AITaskAcceptancePlan? = nil
     ) {
         self.id = id
         self.title = title
@@ -188,6 +199,34 @@ struct AIChatSession: Codable, Identifiable, Equatable, Sendable {
         self.sourceTag = sourceTag
         self.pinned = pinned
         self.messages = messages
+        self.guidedWorkflowRun = guidedWorkflowRun
+        self.acceptancePlan = acceptancePlan
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        sourceTag = try c.decodeIfPresent(String.self, forKey: .sourceTag) ?? "interactive"
+        pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
+        messages = try c.decodeIfPresent([AIChatMessage].self, forKey: .messages) ?? []
+        guidedWorkflowRun = try c.decodeIfPresent(AIGuidedWorkflowRun.self, forKey: .guidedWorkflowRun)
+        acceptancePlan = try c.decodeIfPresent(AITaskAcceptancePlan.self, forKey: .acceptancePlan)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(title, forKey: .title)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(updatedAt, forKey: .updatedAt)
+        try c.encode(sourceTag, forKey: .sourceTag)
+        try c.encode(pinned, forKey: .pinned)
+        try c.encode(messages, forKey: .messages)
+        try c.encodeIfPresent(guidedWorkflowRun, forKey: .guidedWorkflowRun)
+        try c.encodeIfPresent(acceptancePlan, forKey: .acceptancePlan)
     }
 
     var displayTitle: String {

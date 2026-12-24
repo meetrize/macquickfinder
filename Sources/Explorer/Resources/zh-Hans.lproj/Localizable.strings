@@ -277,6 +277,14 @@
 "ai.directory.ask_prompt %@" = "我正在查看这个目录。有什么值得注意的？接下来建议做什么？\n%@";
 "ai.explain.button" = "让 AI 解释";
 "ai.explain.prompt %@ %@ %lld %@ %@" = "请解释这条命令失败的原因，并给出修复建议。\n\n工作目录：%@\n命令：\n%@\n退出码：%lld\n\nstderr：\n%@\n\nstdout（尾部）：\n%@";
+"ai.guidance_sidebar.collapse" = "折叠引导侧栏";
+"ai.guidance_sidebar.empty_body" = "可切换到「流程」模式发送交付任务，或打开已有流程/验收记录的历史会话。进度会随会话保存，切换历史后可恢复。";
+"ai.guidance_sidebar.empty_title" = "暂无引导流程";
+"ai.guidance_sidebar.expand" = "展开引导侧栏";
+"ai.guidance_sidebar.resize_help" = "拖动调整宽度；双击折叠或展开";
+"ai.guidance_sidebar.toolbar_toggle" = "引导侧栏";
+"ai.guidance_sidebar.toolbar_toggle_hide" = "隐藏引导侧栏";
+"ai.guidance_sidebar.toolbar_toggle_show" = "显示引导侧栏";
 "ai.history.delete" = "删除";
 "ai.history.empty" = "没有匹配的会话";
 "ai.history.open" = "历史…";

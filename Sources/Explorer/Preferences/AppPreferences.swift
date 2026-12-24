@@ -195,6 +195,12 @@ enum AppPreferences {
         static let workflowAutoSaveOnSuccess = "ai.workflowAutoSaveOnSuccess"
         /// 规则库相似匹配阈值 0…1（默认 0.25，存为 Double）。
         static let workflowRuleMatchThreshold = "ai.workflowRuleMatchThreshold"
+        /// AI 对话内引导/验收侧栏宽度（pt）。
+        static let guidanceSidebarWidth = "ai.guidanceSidebarWidth"
+        /// AI 对话内引导/验收侧栏是否折叠。
+        static let guidanceSidebarCollapsed = "ai.guidanceSidebarCollapsed"
+        /// 用户强制打开引导侧栏（无流程/验收内容时也可显示空态）。
+        static let guidanceSidebarForceVisible = "ai.guidanceSidebarForceVisible"
         /// Skills 意图匹配模式：`off` / `suggest` / `auto`。
         static let skillMatchMode = "ai.skillMatchMode"
         /// 对话框是否开启「按意图匹配技能」（默认 false：普通对话）。

@@ -2338,6 +2338,33 @@ enum L10n {
             }
         }
 
+        enum GuidanceSidebar {
+            static var collapse: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.collapse", bundle: .module)
+            }
+            static var expand: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.expand", bundle: .module)
+            }
+            static var resizeHelp: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.resize_help", bundle: .module)
+            }
+            static var toolbarToggle: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.toolbar_toggle", bundle: .module)
+            }
+            static var toolbarToggleShow: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.toolbar_toggle_show", bundle: .module)
+            }
+            static var toolbarToggleHide: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.toolbar_toggle_hide", bundle: .module)
+            }
+            static var emptyTitle: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.empty_title", bundle: .module)
+            }
+            static var emptyBody: String {
+                ModuleLocalization.localized("ai.guidance_sidebar.empty_body", bundle: .module)
+            }
+        }
+
         enum Workflow {
             static var progressTitle: String {
                 ModuleLocalization.localized("ai.workflow.progress_title", bundle: .module)

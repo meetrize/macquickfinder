@@ -165,9 +165,23 @@ final class AIChatController: ObservableObject {
         }
     }
     /// 当前会话可见的任务验收进度。
-    @Published private(set) var activeAcceptancePlan: AITaskAcceptancePlan?
+    @Published private(set) var activeAcceptancePlan: AITaskAcceptancePlan? {
+        didSet {
+            if !isRestoringSessionGuidance {
+                persistGuidanceToActiveSession()
+            }
+        }
+    }
     /// 流程模式会话态（与验收面板同生命周期；完整 Run 见 GWP-04）。
-    @Published private(set) var activeGuidedWorkflowRun: AIGuidedWorkflowRun?
+    @Published private(set) var activeGuidedWorkflowRun: AIGuidedWorkflowRun? {
+        didSet {
+            if !isRestoringSessionGuidance {
+                persistGuidanceToActiveSession()
+            }
+        }
+    }
+    /// 从会话磁盘快照恢复引导态时抑制回写，避免抖动。
+    private var isRestoringSessionGuidance = false
     /// 规划进行中（进度卡展示）。
     @Published private(set) var isPlanningGuidedWorkflow = false
     /// 规则库多候选（确认卡可切换）。
@@ -416,6 +430,36 @@ final class AIChatController: ObservableObject {
         didOfferWorkflowSaveForRunID = nil
         activeAcceptancePlan = nil
         activeGuidedWorkflowRun = nil
+        persistGuidanceToActiveSession()
+    }
+
+    /// 把当前流程 / 验收写入活动会话，便于历史切换后恢复侧栏。
+    func persistGuidanceToActiveSession() {
+        guard let id = activeSessionID, var session = sessions.session(id: id) else { return }
+        let runChanged = session.guidedWorkflowRun != activeGuidedWorkflowRun
+        let planChanged = session.acceptancePlan != activeAcceptancePlan
+        guard runChanged || planChanged else { return }
+        session.guidedWorkflowRun = activeGuidedWorkflowRun
+        session.acceptancePlan = activeAcceptancePlan
+        session.updatedAt = Date()
+        sessions.upsert(session)
+    }
+
+    /// 从会话快照恢复侧栏内容（无则清空当前内存态）。
+    func restoreGuidanceFromSession(id: UUID) {
+        let session = sessions.session(id: id)
+        isRestoringSessionGuidance = true
+        defer { isRestoringSessionGuidance = false }
+        workflowPlanTask?.cancel()
+        workflowPlanTask = nil
+        isPlanningGuidedWorkflow = false
+        deferredWorkflowContext = nil
+        workflowRuleMatches = []
+        selectedWorkflowRuleMatchID = nil
+        workflowSavePromptVisible = false
+        didOfferWorkflowSaveForRunID = nil
+        activeGuidedWorkflowRun = session?.guidedWorkflowRun
+        activeAcceptancePlan = session?.acceptancePlan
     }
 
     /// 流程模式用户新发送时挂载 Run，使全局关闭验收时仍强制走 TAP。
@@ -1110,35 +1154,50 @@ final class AIChatController: ObservableObject {
         abandonHistoricalActionAutoApply()
     }
 
-    private func clearActionApplyState() {
+    private func clearActionApplyState(clearGuidance: Bool = true) {
         actionSuggestionsByMessageID = [:]
         actionApplyAttemptedMessageIDs = []
         actionApplyInFlightMessageIDs = []
         actionAutoApplyEligibleMessageIDs = []
         resetPreviewVerifyAutoRounds()
-        clearAcceptancePlan()
+        if clearGuidance {
+            clearAcceptancePlan()
+        }
     }
 
     func ensureSession() {
-        if let activeSessionID, sessions.session(id: activeSessionID) != nil { return }
+        if let activeSessionID, sessions.session(id: activeSessionID) != nil {
+            // 冷启动 / 面板重现：补齐侧栏引导态。
+            if activeGuidedWorkflowRun == nil, activeAcceptancePlan == nil {
+                let session = sessions.session(id: activeSessionID)
+                if session?.guidedWorkflowRun != nil || session?.acceptancePlan != nil {
+                    restoreGuidanceFromSession(id: activeSessionID)
+                }
+            }
+            return
+        }
         let session = sessions.createSession()
         activeSessionID = session.id
     }
 
     func selectSession(id: UUID) {
         stopStreaming()
+        persistGuidanceToActiveSession()
         activeSessionID = id
         errorMessage = nil
         warningMessage = nil
         clearModeSuggestion()
-        clearActionApplyState()
+        clearActionApplyState(clearGuidance: false)
+        restoreGuidanceFromSession(id: id)
     }
 
     func newSession() {
         stopStreaming()
-        clearActionApplyState()
+        persistGuidanceToActiveSession()
+        clearActionApplyState(clearGuidance: false)
         let session = sessions.createSession()
         activeSessionID = session.id
+        restoreGuidanceFromSession(id: session.id)
         draft = ""
         pendingAttachments = []
         errorMessage = nil

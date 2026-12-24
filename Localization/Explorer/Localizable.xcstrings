@@ -33659,6 +33659,62 @@
         "en": { "stringUnit": { "state": "translated", "value": "Auto-continue paused" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "已暂停自动续跑" } }
       }
+    },
+    "ai.guidance_sidebar.collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Collapse guidance sidebar" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "折叠引导侧栏" } }
+      }
+    },
+    "ai.guidance_sidebar.expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Expand guidance sidebar" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "展开引导侧栏" } }
+      }
+    },
+    "ai.guidance_sidebar.resize_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Drag to resize; double-click to collapse or expand" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "拖动调整宽度；双击折叠或展开" } }
+      }
+    },
+    "ai.guidance_sidebar.toolbar_toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Guidance sidebar" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "引导侧栏" } }
+      }
+    },
+    "ai.guidance_sidebar.toolbar_toggle_show": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Show guidance sidebar" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "显示引导侧栏" } }
+      }
+    },
+    "ai.guidance_sidebar.toolbar_toggle_hide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Hide guidance sidebar" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "隐藏引导侧栏" } }
+      }
+    },
+    "ai.guidance_sidebar.empty_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No guided run yet" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无引导流程" } }
+      }
+    },
+    "ai.guidance_sidebar.empty_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Switch to Workflow mode and send a delivery task, or reopen a session that already has a guided run / acceptance plan. Progress is saved with each chat session." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "可切换到「流程」模式发送交付任务，或打开已有流程/验收记录的历史会话。进度会随会话保存，切换历史后可恢复。" } }
+      }
     }
   },
   "version": "1.0"

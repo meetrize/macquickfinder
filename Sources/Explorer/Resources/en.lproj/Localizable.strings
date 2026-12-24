@@ -277,6 +277,14 @@
 "ai.directory.ask_prompt %@" = "I am looking at this folder. What stands out, and what should I do next?\n%@";
 "ai.explain.button" = "Ask AI";
 "ai.explain.prompt %@ %@ %lld %@ %@" = "Please explain why this command failed and how to fix it.\n\nWorking directory: %@\nCommand:\n%@\nExit code: %lld\n\nstderr:\n%@\n\nstdout (tail):\n%@";
+"ai.guidance_sidebar.collapse" = "Collapse guidance sidebar";
+"ai.guidance_sidebar.empty_body" = "Switch to Workflow mode and send a delivery task, or reopen a session that already has a guided run / acceptance plan. Progress is saved with each chat session.";
+"ai.guidance_sidebar.empty_title" = "No guided run yet";
+"ai.guidance_sidebar.expand" = "Expand guidance sidebar";
+"ai.guidance_sidebar.resize_help" = "Drag to resize; double-click to collapse or expand";
+"ai.guidance_sidebar.toolbar_toggle" = "Guidance sidebar";
+"ai.guidance_sidebar.toolbar_toggle_hide" = "Hide guidance sidebar";
+"ai.guidance_sidebar.toolbar_toggle_show" = "Show guidance sidebar";
 "ai.history.delete" = "Delete";
 "ai.history.empty" = "No matching sessions";
 "ai.history.open" = "History…";
