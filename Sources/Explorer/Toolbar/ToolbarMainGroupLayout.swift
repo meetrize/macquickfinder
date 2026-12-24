@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum ToolbarMainGroup: Int, CaseIterable {
+    case panelToggles
     case fileActions
     case windows
     case panels
@@ -20,6 +21,8 @@ enum ToolbarMainGroup: Int, CaseIterable {
 
     static func index(for builtin: ToolbarBuiltinID) -> Int? {
         switch builtin {
+        case .leftPanel, .rightPanel:
+            return ToolbarMainGroup.panelToggles.rawValue
         case .newFile, .newFolder, .delete:
             return ToolbarMainGroup.fileActions.rawValue
         case .newWindow:
@@ -30,7 +33,7 @@ enum ToolbarMainGroup: Int, CaseIterable {
             return ToolbarMainGroup.viewModes.rawValue
         case .recordOperations, .toggleHiddenFiles, .sortMenu, .browseSettingsMenu:
             return ToolbarMainGroup.utilities.rawValue
-        case .leftPanel, .rightPanel, .thumbnailSizeSlider:
+        case .thumbnailSizeSlider:
             return nil
         }
     }
@@ -55,6 +58,8 @@ enum ToolbarMainGroup: Int, CaseIterable {
     }
 
     private static let canonicalBuiltinOrder: [ToolbarBuiltinID] = [
+        .leftPanel,
+        .rightPanel,
         .newFile,
         .newFolder,
         .delete,

@@ -30,19 +30,14 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
         XCTAssertEqual(layout.visibleItems.first?.id, ToolbarBuiltinID.leftPanel.rawValue)
         XCTAssertEqual(layout.visibleItems.last?.id, ToolbarBuiltinID.thumbnailSizeSlider.rawValue)
 
-        let leadingIDs = layout.items(in: .leading).map(\.id)
-        XCTAssertEqual(
-            leadingIDs,
-            [
-                ToolbarBuiltinID.leftPanel.rawValue,
-                ToolbarBuiltinID.rightPanel.rawValue,
-            ]
-        )
+        XCTAssertTrue(layout.items(in: .leading).isEmpty)
 
         let mainIDs = layout.items(in: .main).map(\.id)
         XCTAssertEqual(
-            Array(mainIDs.prefix(4)),
+            Array(mainIDs.prefix(6)),
             [
+                ToolbarBuiltinID.leftPanel.rawValue,
+                ToolbarBuiltinID.rightPanel.rawValue,
                 ToolbarBuiltinID.newFile.rawValue,
                 ToolbarBuiltinID.newFolder.rawValue,
                 ToolbarBuiltinID.delete.rawValue,
@@ -131,13 +126,15 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
         XCTAssertFalse(layout.visibleIDSet.contains(ToolbarBuiltinID.preview.rawValue))
     }
 
-    func testMergeNewBuiltinItemsFromDefaultOnlyAddsMissing() {
+    func testMergeNewBuiltinItemsFromDefaultAddsMissingItems() {
         var layout = ToolbarLayoutConfig.default
-        layout.removeVisible(itemID: ToolbarBuiltinID.delete.rawValue)
+        layout.removeVisible(itemID: ToolbarBuiltinID.aiPanel.rawValue)
+        XCTAssertFalse(layout.visibleIDSet.contains(ToolbarBuiltinID.aiPanel.rawValue))
 
         layout.mergeNewBuiltinItemsFromDefault()
 
-        XCTAssertFalse(layout.visibleIDSet.contains(ToolbarBuiltinID.delete.rawValue))
+        // 升级补齐默认里有、当前布局缺失的内置项。
+        XCTAssertTrue(layout.visibleIDSet.contains(ToolbarBuiltinID.aiPanel.rawValue))
         XCTAssertTrue(layout.visibleIDSet.contains(ToolbarBuiltinID.preview.rawValue))
     }
 
@@ -148,10 +145,17 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
         layout.mergeNewBuiltinItemsFromDefault()
 
         let mainIDs = layout.items(in: .main).map(\.id)
-        XCTAssertEqual(mainIDs.first, ToolbarBuiltinID.newFile.rawValue)
+        XCTAssertEqual(
+            Array(mainIDs.prefix(3)),
+            [
+                ToolbarBuiltinID.leftPanel.rawValue,
+                ToolbarBuiltinID.rightPanel.rawValue,
+                ToolbarBuiltinID.newFile.rawValue,
+            ]
+        )
     }
 
-    func testMigrateSchema4MovesFileActionsFromLeadingToMain() {
+    func testMigrateSchema4And5MovesLeadingDefaultsToMain() {
         var layout = ToolbarLayoutConfig(
             schemaVersion: 3,
             visibleItems: [
@@ -167,20 +171,42 @@ final class ToolbarCustomizationStoreTests: XCTestCase {
         layout.sanitize()
 
         XCTAssertEqual(layout.schemaVersion, ToolbarLayoutConfig.currentSchemaVersion)
+        XCTAssertTrue(layout.items(in: .leading).isEmpty)
         XCTAssertEqual(
-            layout.items(in: .leading).map(\.id),
+            Array(layout.items(in: .main).map(\.id).prefix(6)),
             [
                 ToolbarBuiltinID.leftPanel.rawValue,
                 ToolbarBuiltinID.rightPanel.rawValue,
-            ]
-        )
-        XCTAssertEqual(
-            Array(layout.items(in: .main).map(\.id).prefix(4)),
-            [
                 ToolbarBuiltinID.newFile.rawValue,
                 ToolbarBuiltinID.newFolder.rawValue,
                 ToolbarBuiltinID.delete.rawValue,
                 ToolbarBuiltinID.newWindow.rawValue,
+            ]
+        )
+    }
+
+    func testMigrateSchema5MovesPanelTogglesFromLeadingToMain() {
+        var layout = ToolbarLayoutConfig(
+            schemaVersion: 4,
+            visibleItems: [
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.leftPanel.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.rightPanel.rawValue, zone: .leading, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.newFile.rawValue, zone: .main, kind: .builtin),
+                ToolbarVisibleEntry(id: ToolbarBuiltinID.newFolder.rawValue, zone: .main, kind: .builtin),
+            ]
+        )
+
+        layout.sanitize()
+
+        XCTAssertEqual(layout.schemaVersion, ToolbarLayoutConfig.currentSchemaVersion)
+        XCTAssertTrue(layout.items(in: .leading).isEmpty)
+        XCTAssertEqual(
+            Array(layout.items(in: .main).map(\.id).prefix(4)),
+            [
+                ToolbarBuiltinID.leftPanel.rawValue,
+                ToolbarBuiltinID.rightPanel.rawValue,
+                ToolbarBuiltinID.newFile.rawValue,
+                ToolbarBuiltinID.newFolder.rawValue,
             ]
         )
     }

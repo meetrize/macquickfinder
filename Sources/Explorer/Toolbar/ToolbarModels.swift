@@ -201,8 +201,8 @@ enum OpenAppDeliveryMode: String, Codable {
 }
 
 struct ToolbarLayoutConfig: Codable, Equatable {
-    /// v4：将新建文件 / 新建文件夹 / 删除默认放到右侧 main 区最左侧（原先在 leading）。
-    static let currentSchemaVersion = 4
+    /// v5：将「显示左侧/右侧面板」默认放到 main 区最左侧（原先在 leading，紧挨新建文件之前）。
+    static let currentSchemaVersion = 5
     static let maxVisibleShortcuts = 12
 
     var schemaVersion: Int
@@ -250,8 +250,8 @@ struct ToolbarLayoutConfig: Codable, Equatable {
 
     static var `default`: ToolbarLayoutConfig {
         let builtins: [(ToolbarBuiltinID, ToolbarZone)] = [
-            (.leftPanel, .leading),
-            (.rightPanel, .leading),
+            (.leftPanel, .main),
+            (.rightPanel, .main),
             (.newFile, .main),
             (.newFolder, .main),
             (.delete, .main),
@@ -391,11 +391,16 @@ struct ToolbarLayoutConfig: Codable, Equatable {
         schemaVersion = Self.currentSchemaVersion
     }
 
-    /// 将旧默认布局中位于 leading 最左侧的「新建 / 新建文件夹 / 删除」迁到 main 最前。
-    /// 仅当 leading 以该旧默认三元组开头时迁移，避免覆盖用户刻意放在左侧的自定义。
+    /// 旧默认布局迁移；仅匹配旧默认前缀时搬迁，避免覆盖用户自定义位置。
     mutating func migrateSchemaIfNeeded() {
-        guard schemaVersion < 4 else { return }
-        migrateFileActionsFromLeadingToMainIfNeeded()
+        // v4：leading 最左「新建 / 新建文件夹 / 删除」→ main 最前。
+        if schemaVersion < 4 {
+            migrateFileActionsFromLeadingToMainIfNeeded()
+        }
+        // v5：leading 最左「左栏 / 右栏」→ main 最前（新建文件左侧）。
+        if schemaVersion < 5 {
+            migratePanelTogglesFromLeadingToMainIfNeeded()
+        }
     }
 
     private mutating func migrateFileActionsFromLeadingToMainIfNeeded() {
@@ -414,6 +419,25 @@ struct ToolbarLayoutConfig: Codable, Equatable {
             removeVisible(itemID: id)
         }
         for id in fileActionIDs.reversed() {
+            insertVisible(itemID: id, kind: .builtin, zone: .main, at: 0)
+        }
+    }
+
+    private mutating func migratePanelTogglesFromLeadingToMainIfNeeded() {
+        let panelIDs = [
+            ToolbarBuiltinID.leftPanel.rawValue,
+            ToolbarBuiltinID.rightPanel.rawValue,
+        ]
+        let leading = items(in: .leading)
+        guard leading.count >= 2,
+              zip(leading.prefix(2).map(\.id), panelIDs).allSatisfy({ $0.0 == $0.1 }),
+              leading.prefix(2).allSatisfy({ $0.kind == .builtin })
+        else { return }
+
+        for id in panelIDs {
+            removeVisible(itemID: id)
+        }
+        for id in panelIDs.reversed() {
             insertVisible(itemID: id, kind: .builtin, zone: .main, at: 0)
         }
     }
