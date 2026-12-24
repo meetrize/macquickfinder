@@ -3,7 +3,8 @@
 > 背景：模型常在 `write`/`open` 动作成功后口头宣布完成，但页内业务失败（如「行情加载失败」）未被应用端拦截。  
 > 方案见对话结论与 Cursor plan「AI任务验收闭环」。  
 > 关联：[ai-local-action-synthesize-plan.md](./ai-local-action-synthesize-plan.md)、[ai-assistant-design.md](./ai-assistant-design.md)、[ai-assistant-plan.md](./ai-assistant-plan.md)。  
-> 后续升级：[引导式流程 GWP](./ai-guided-workflow-design.md)（流程模式 + 节点图 + 规则库；验收引擎仍复用本 TAP）。
+> 后续升级：[引导式流程 GWP](./ai-guided-workflow-design.md)（流程模式 + 节点图 + 规则库；验收引擎仍复用本 TAP）。  
+> Phase 2：[可观测性与验收对齐](./ai-guided-workflow-observability-design.md) — Judge/Check 须感知节点 `rubric` 与任务族（静态多页 vs 数据可视化）；**不另造判定协议**。
 
 ---
 

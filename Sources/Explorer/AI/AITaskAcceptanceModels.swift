@@ -55,6 +55,8 @@ struct AITaskAcceptancePlan: Equatable, Codable, Sendable {
     var didFinalize: Bool
     /// 达到 `maxRounds` 仍未完成，硬停自动续跑。
     var isExhausted: Bool
+    /// 来自引导式流程当前/验收节点的 `verify.rubric`（供 Judge 目标感知；普通 TAP 可空）。
+    var acceptanceRubric: String?
 
     init(
         goal: String,
@@ -64,7 +66,8 @@ struct AITaskAcceptancePlan: Equatable, Codable, Sendable {
         maxRounds: Int,
         relatedAssistantMessageID: UUID? = nil,
         didFinalize: Bool = false,
-        isExhausted: Bool = false
+        isExhausted: Bool = false,
+        acceptanceRubric: String? = nil
     ) {
         self.goal = goal
         self.kind = kind
@@ -74,6 +77,7 @@ struct AITaskAcceptancePlan: Equatable, Codable, Sendable {
         self.relatedAssistantMessageID = relatedAssistantMessageID
         self.didFinalize = didFinalize
         self.isExhausted = isExhausted
+        self.acceptanceRubric = acceptanceRubric
     }
 
     var isComplete: Bool {

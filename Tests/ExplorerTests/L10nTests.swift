@@ -190,6 +190,11 @@ final class ExplorerL10nTests: XCTestCase {
         XCTAssertNotEqual(L10n.AI.Workflow.progressTitle, "ai.workflow.progress_title")
         XCTAssertNotEqual(L10n.AI.Workflow.confirmExecute, "ai.workflow.confirm_execute")
         XCTAssertNotEqual(L10n.AI.Workflow.ruleSavedToast, "ai.workflow.rule_saved_toast")
+        XCTAssertNotEqual(L10n.AI.Workflow.detailTabAbout, "ai.workflow.detail_tab_about")
+        XCTAssertNotEqual(L10n.AI.Workflow.forcePass, "ai.workflow.force_pass")
+        XCTAssertNotEqual(L10n.AI.Workflow.pauseAuto, "ai.workflow.pause_auto")
+        XCTAssertNotEqual(L10n.AI.Workflow.verifyTypeCheck, "ai.workflow.verify_type_check")
+        XCTAssertFalse(L10n.AI.Workflow.failureBanner("x").contains("ai.workflow.failure_banner"))
         XCTAssertNotEqual(
             L10n.Settings.AI.workflowAutoStartAfterPlan,
             "settings.ai.workflow_auto_start_after_plan"

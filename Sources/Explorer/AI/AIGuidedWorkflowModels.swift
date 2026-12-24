@@ -246,6 +246,85 @@ enum AIGuidedWorkflowRunPhase: String, Codable, Sendable, Equatable {
     }
 }
 
+/// 单节点执行轨迹（门禁快照 + 提示/证据/Judge；供详情面板，GWP-16）。
+struct AIWorkflowNodeTrace: Equatable, Codable, Sendable {
+    var nodeId: String
+    var updatedAt: Date
+    var verifyType: String
+    var rubric: String?
+    var checkIds: [String]
+    var actionsHint: [String]
+    var lastWirePrompt: String?
+    var lastAssistantExcerpt: String?
+    var relatedMessageIDs: [UUID]
+    var lastCheckResults: [AIWorkflowCheckTrace]
+    var lastEvidenceExcerpt: String?
+    var lastJudgeStatus: String?
+    var lastJudgeReason: String?
+    var lastJudgeRawJSON: String?
+    var forcePassed: Bool
+
+    init(
+        nodeId: String,
+        updatedAt: Date = Date(),
+        verifyType: String = "none",
+        rubric: String? = nil,
+        checkIds: [String] = [],
+        actionsHint: [String] = [],
+        lastWirePrompt: String? = nil,
+        lastAssistantExcerpt: String? = nil,
+        relatedMessageIDs: [UUID] = [],
+        lastCheckResults: [AIWorkflowCheckTrace] = [],
+        lastEvidenceExcerpt: String? = nil,
+        lastJudgeStatus: String? = nil,
+        lastJudgeReason: String? = nil,
+        lastJudgeRawJSON: String? = nil,
+        forcePassed: Bool = false
+    ) {
+        self.nodeId = nodeId
+        self.updatedAt = updatedAt
+        self.verifyType = verifyType
+        self.rubric = rubric
+        self.checkIds = checkIds
+        self.actionsHint = actionsHint
+        self.lastWirePrompt = lastWirePrompt
+        self.lastAssistantExcerpt = lastAssistantExcerpt
+        self.relatedMessageIDs = relatedMessageIDs
+        self.lastCheckResults = lastCheckResults
+        self.lastEvidenceExcerpt = lastEvidenceExcerpt
+        self.lastJudgeStatus = lastJudgeStatus
+        self.lastJudgeReason = lastJudgeReason
+        self.lastJudgeRawJSON = lastJudgeRawJSON
+        self.forcePassed = forcePassed
+    }
+
+    static let maxPromptChars = 4000
+    static let maxExcerptChars = 2000
+    static let maxJudgeRawChars = 1500
+
+    static func truncate(_ text: String?, limit: Int) -> String? {
+        guard let text else { return nil }
+        guard text.count > limit else { return text }
+        return String(text.prefix(limit)) + "…"
+    }
+
+    static func gateSnapshot(from node: AIWorkflowNode) -> AIWorkflowNodeTrace {
+        AIWorkflowNodeTrace(
+            nodeId: node.id,
+            verifyType: node.verify.type.rawValue,
+            rubric: node.verify.rubric,
+            checkIds: node.verify.checkIds,
+            actionsHint: node.actionsHint
+        )
+    }
+}
+
+struct AIWorkflowCheckTrace: Equatable, Codable, Sendable {
+    var checkId: String
+    var verdict: String
+    var detail: String?
+}
+
 /// 引导式流程一次运行。
 ///
 /// **与 TAP 的投影策略（GWP-04）**
@@ -261,11 +340,15 @@ struct AIGuidedWorkflowRun: Equatable, Sendable, Identifiable {
     var definition: AIWorkflowDefinition?
     /// 与 definition.nodes[].id 对齐的运行时状态。
     var nodeStatuses: [String: AIWorkflowNodeStatus]
+    /// 每节点 Trace（说明/状态/结果面板数据源）。
+    var traces: [String: AIWorkflowNodeTrace]
     var currentNodeID: String?
     var startedAt: Date
     var updatedAt: Date
     /// 规划来源标签（规则库 id / online / builtin）。
     var planSource: String?
+    /// 暂停自动续跑（GWP-18；此处预留字段避免二次改模型）。
+    var pauseAutoContinue: Bool
 
     init(
         id: UUID = UUID(),
@@ -273,33 +356,91 @@ struct AIGuidedWorkflowRun: Equatable, Sendable, Identifiable {
         goalHint: String? = nil,
         definition: AIWorkflowDefinition? = nil,
         nodeStatuses: [String: AIWorkflowNodeStatus] = [:],
+        traces: [String: AIWorkflowNodeTrace] = [:],
         currentNodeID: String? = nil,
         startedAt: Date = Date(),
         updatedAt: Date = Date(),
-        planSource: String? = nil
+        planSource: String? = nil,
+        pauseAutoContinue: Bool = false
     ) {
         self.id = id
         self.phase = phase
         self.goalHint = goalHint
         self.definition = definition
         self.nodeStatuses = nodeStatuses
+        self.traces = traces
         self.currentNodeID = currentNodeID
         self.startedAt = startedAt
         self.updatedAt = updatedAt
         self.planSource = planSource
+        self.pauseAutoContinue = pauseAutoContinue
     }
 
     mutating func applyDefinition(_ definition: AIWorkflowDefinition, source: String?) {
         self.definition = definition
         self.planSource = source
         var statuses: [String: AIWorkflowNodeStatus] = [:]
+        var nextTraces: [String: AIWorkflowNodeTrace] = [:]
         for node in definition.nodes {
             statuses[node.id] = .pending
+            nextTraces[node.id] = .gateSnapshot(from: node)
         }
         self.nodeStatuses = statuses
+        self.traces = nextTraces
         self.currentNodeID = nil
+        self.pauseAutoContinue = false
         self.updatedAt = Date()
         unlockReadyNodes()
+    }
+
+    mutating func upsertTrace(nodeId: String, _ mutate: (inout AIWorkflowNodeTrace) -> Void) {
+        var trace = traces[nodeId] ?? AIWorkflowNodeTrace(nodeId: nodeId)
+        mutate(&trace)
+        trace.updatedAt = Date()
+        traces[nodeId] = trace
+        updatedAt = Date()
+    }
+
+    mutating func recordWirePrompt(nodeId: String, prompt: String) {
+        upsertTrace(nodeId: nodeId) { trace in
+            trace.lastWirePrompt = AIWorkflowNodeTrace.truncate(prompt, limit: AIWorkflowNodeTrace.maxPromptChars)
+        }
+    }
+
+    mutating func recordAssistantReply(nodeId: String, excerpt: String, messageID: UUID?) {
+        upsertTrace(nodeId: nodeId) { trace in
+            trace.lastAssistantExcerpt = AIWorkflowNodeTrace.truncate(
+                excerpt,
+                limit: AIWorkflowNodeTrace.maxExcerptChars
+            )
+            if let messageID, !trace.relatedMessageIDs.contains(messageID) {
+                trace.relatedMessageIDs.append(messageID)
+            }
+        }
+    }
+
+    mutating func recordJudge(
+        nodeId: String,
+        status: String,
+        reason: String?,
+        rawJSON: String? = nil
+    ) {
+        upsertTrace(nodeId: nodeId) { trace in
+            trace.lastJudgeStatus = status
+            trace.lastJudgeReason = reason
+            trace.lastJudgeRawJSON = AIWorkflowNodeTrace.truncate(
+                rawJSON,
+                limit: AIWorkflowNodeTrace.maxJudgeRawChars
+            )
+        }
+    }
+
+    mutating func recordForcePassed(nodeId: String) {
+        upsertTrace(nodeId: nodeId) { trace in
+            trace.forcePassed = true
+            trace.lastJudgeStatus = "force_passed"
+            trace.lastJudgeReason = "user_force_pass"
+        }
     }
 
     /// 按 dependsOn 将可执行节点标为 ready（v1 调度仍串行取第一个 ready）。
@@ -486,7 +627,8 @@ enum AIWorkflowTAPProjector {
         from definition: AIWorkflowDefinition,
         nodeStatuses: [String: AIWorkflowNodeStatus],
         maxRounds: Int,
-        relatedAssistantMessageID: UUID? = nil
+        relatedAssistantMessageID: UUID? = nil,
+        currentNodeID: String? = nil
     ) -> AITaskAcceptancePlan {
         let kind = mapTaskFamily(definition.taskFamily)
         let steps: [AITaskAcceptanceStep] = definition.nodes.map { node in
@@ -511,13 +653,20 @@ enum AIWorkflowTAPProjector {
                 status: status
             )
         }
+        let rubricNode = definition.node(id: currentNodeID ?? "")
+            ?? definition.nodes.first(where: {
+                let st = nodeStatuses[$0.id] ?? .pending
+                return st == .verifying || st == .running || st == .failed || st == .ready
+            })
+            ?? definition.nodes.last(where: { $0.kind == .accept || $0.kind == .deliver })
         return AITaskAcceptancePlan(
             goal: definition.goal,
             kind: kind,
             steps: steps,
             round: 1,
             maxRounds: maxRounds,
-            relatedAssistantMessageID: relatedAssistantMessageID
+            relatedAssistantMessageID: relatedAssistantMessageID,
+            acceptanceRubric: rubricNode?.verify.rubric
         )
     }
 
@@ -565,9 +714,11 @@ enum AIWorkflowBuiltinTemplates {
                 kind: .verifyRuntime,
                 dependsOn: ["implement"],
                 actionsHint: ["open"],
+                // 静态站页文常为空/弱：勿绑 page_text_not_match，否则 inconclusive → Judge → judge_unavailable 假失败。
                 verify: AIWorkflowVerifySpec(
                     type: .check,
-                    checkIds: ["open_status_ok", "page_text_not_match"]
+                    checkIds: ["open_status_ok"],
+                    rubric: "预览成功打开交付页"
                 )
             ),
             AIWorkflowNode(
@@ -575,9 +726,11 @@ enum AIWorkflowBuiltinTemplates {
                 title: "验收收工",
                 kind: .accept,
                 dependsOn: ["preview"],
+                actionsHint: ["shell", "open"],
                 verify: AIWorkflowVerifySpec(
-                    type: .judgeVisionOptional,
-                    rubric: "页面满足目标且无错误态"
+                    type: .check,
+                    checkIds: ["html_multi_written", "html_href_signal"],
+                    rubric: "交付物齐全、预览无错误态；若目标含多页则页面间应有可用链接（可用 shell 扫 href 或再 open 各页）"
                 ),
                 outputs: ["preview_url"]
             ),

@@ -219,9 +219,16 @@ struct AIGuidedWorkflowRunSnapshot: Identifiable, Codable, Sendable, Equatable {
     var planSource: String?
     var definition: AIWorkflowDefinition?
     var nodeStatuses: [String: AIWorkflowNodeStatus]
+    /// 精简 Trace（仅门禁 + 最近判定原因；完整原文不入库）。
+    var traceSummaries: [String: AIWorkflowNodeTraceSummary]
     var startedAt: Date
     var finishedAt: Date
     var relatedSessionID: UUID?
+
+    enum CodingKeys: String, CodingKey {
+        case id, goal, title, taskFamily, phase, planSource, definition, nodeStatuses
+        case traceSummaries, startedAt, finishedAt, relatedSessionID
+    }
 
     init(from run: AIGuidedWorkflowRun, sessionID: UUID? = nil) {
         id = run.id
@@ -232,9 +239,67 @@ struct AIGuidedWorkflowRunSnapshot: Identifiable, Codable, Sendable, Equatable {
         planSource = run.planSource
         definition = run.definition
         nodeStatuses = run.nodeStatuses
+        var summaries: [String: AIWorkflowNodeTraceSummary] = [:]
+        for (id, trace) in run.traces {
+            summaries[id] = AIWorkflowNodeTraceSummary(from: trace)
+        }
+        traceSummaries = summaries
         startedAt = run.startedAt
         finishedAt = Date()
         relatedSessionID = sessionID
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        goal = try c.decode(String.self, forKey: .goal)
+        title = try c.decode(String.self, forKey: .title)
+        taskFamily = try c.decode(String.self, forKey: .taskFamily)
+        phase = try c.decode(AIGuidedWorkflowRunPhase.self, forKey: .phase)
+        planSource = try c.decodeIfPresent(String.self, forKey: .planSource)
+        definition = try c.decodeIfPresent(AIWorkflowDefinition.self, forKey: .definition)
+        nodeStatuses = try c.decodeIfPresent([String: AIWorkflowNodeStatus].self, forKey: .nodeStatuses) ?? [:]
+        traceSummaries = try c.decodeIfPresent([String: AIWorkflowNodeTraceSummary].self, forKey: .traceSummaries) ?? [:]
+        startedAt = try c.decode(Date.self, forKey: .startedAt)
+        finishedAt = try c.decode(Date.self, forKey: .finishedAt)
+        relatedSessionID = try c.decodeIfPresent(UUID.self, forKey: .relatedSessionID)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(goal, forKey: .goal)
+        try c.encode(title, forKey: .title)
+        try c.encode(taskFamily, forKey: .taskFamily)
+        try c.encode(phase, forKey: .phase)
+        try c.encodeIfPresent(planSource, forKey: .planSource)
+        try c.encodeIfPresent(definition, forKey: .definition)
+        try c.encode(nodeStatuses, forKey: .nodeStatuses)
+        try c.encode(traceSummaries, forKey: .traceSummaries)
+        try c.encode(startedAt, forKey: .startedAt)
+        try c.encode(finishedAt, forKey: .finishedAt)
+        try c.encodeIfPresent(relatedSessionID, forKey: .relatedSessionID)
+    }
+}
+
+/// Run 快照用的 Trace 摘要（避免把完整 wire prompt 写入规则库旁路 JSON）。
+struct AIWorkflowNodeTraceSummary: Codable, Sendable, Equatable {
+    var nodeId: String
+    var verifyType: String
+    var rubric: String?
+    var checkIds: [String]
+    var lastJudgeStatus: String?
+    var lastJudgeReason: String?
+    var forcePassed: Bool
+
+    init(from trace: AIWorkflowNodeTrace) {
+        nodeId = trace.nodeId
+        verifyType = trace.verifyType
+        rubric = trace.rubric
+        checkIds = trace.checkIds
+        lastJudgeStatus = trace.lastJudgeStatus
+        lastJudgeReason = trace.lastJudgeReason
+        forcePassed = trace.forcePassed
     }
 }
 

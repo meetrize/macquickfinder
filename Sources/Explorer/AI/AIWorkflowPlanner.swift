@@ -89,8 +89,8 @@ enum AIWorkflowPlanner {
               "actionsHint": ["write","open","shell"],
               "verify": {
                 "type": "none|check|judge|judge_vision_optional|human",
-                "checkIds": ["file_exists","open_status_ok","page_text_not_match","shell_exit_0","mutate_ok"],
-                "rubric": "optional judge rubric"
+                "checkIds": ["file_exists","open_status_ok","page_text_not_match","shell_exit_0","mutate_ok","html_multi_written","html_href_signal"],
+                "rubric": "optional judge rubric — must mirror the user's acceptance criteria"
               },
               "outputs": ["optional_field"]
             }
@@ -104,7 +104,9 @@ enum AIWorkflowPlanner {
         3. Prefer registered checkIds for verify.type=check.
         4. No empty fluff nodes; dependsOn must reference existing ids.
         5. For local HTML/page delivery use taskFamily web_local_html with implement(write) → verify_runtime(open) → accept.
-        6. edges may be omitted; dependsOn is enough.
+        6. Multipage / cross-link goals (e.g. index+about+gallery, 互链): accept must use checkIds including html_multi_written and html_href_signal (and/or shell_exit_0 after a link scan). Do NOT rely only on opening the home page + chart-style judge.
+        7. Every accept/verify node should set a concrete verify.rubric that restates the user's gate in one sentence.
+        8. edges may be omitted; dependsOn is enough.
         """
     }
 

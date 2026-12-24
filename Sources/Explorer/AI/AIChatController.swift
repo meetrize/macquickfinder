@@ -452,7 +452,8 @@ final class AIChatController: ObservableObject {
                     nodeStatuses: run.nodeStatuses,
                     maxRounds: taskAcceptanceMaxRounds,
                     relatedAssistantMessageID: relatedAssistantMessageID
-                        ?? activeAcceptancePlan?.relatedAssistantMessageID
+                        ?? activeAcceptancePlan?.relatedAssistantMessageID,
+                    currentNodeID: run.currentNodeID
                 )
                 projected.round = (activeAcceptancePlan?.round ?? 0) + 1
                 if run.phase == .completed {
@@ -866,17 +867,18 @@ final class AIChatController: ObservableObject {
         if var run = activeGuidedWorkflowRun, run.definition != nil {
             let priorPhase = run.phase
             switch verdict {
-            case .complete:
-                AIWorkflowNodeEvaluator.applyJudgeComplete(on: &run)
-            case .missing:
-                AIWorkflowNodeEvaluator.applyJudgeMissing(on: &run)
+            case .complete(let reason):
+                AIWorkflowNodeEvaluator.applyJudgeComplete(on: &run, reason: reason)
+            case .missing(_, let reason):
+                AIWorkflowNodeEvaluator.applyJudgeMissing(on: &run, reason: reason)
             }
             if let definition = run.definition {
                 plan = AIWorkflowTAPProjector.makePlan(
                     from: definition,
                     nodeStatuses: run.nodeStatuses,
                     maxRounds: taskAcceptanceMaxRounds,
-                    relatedAssistantMessageID: plan.relatedAssistantMessageID
+                    relatedAssistantMessageID: plan.relatedAssistantMessageID,
+                    currentNodeID: run.currentNodeID
                 )
                 plan.round = activeAcceptancePlan?.round ?? plan.round
             }
@@ -946,6 +948,10 @@ final class AIChatController: ObservableObject {
     ) {
         guard message.role == .localAction else { return }
         guard !isStreaming else { return }
+        // 引导式流程暂停自动续跑时，拦截自动 repair/advance/synthesize。
+        if isAutomatic, activeGuidedWorkflowRun?.pauseAutoContinue == true {
+            return
+        }
         // 手动点「继续 / 解读」：开启新的自动额度。
         if !isAutomatic {
             previewVerifyAutoRound = 0
@@ -1836,6 +1842,7 @@ final class AIChatController: ObservableObject {
                     if !toStore.isEmpty || !finalContent.isEmpty {
                         self.allowAutoApply(for: assistantID)
                     }
+                    let finishedAssistantID = assistantID
                     self.webResearchStatus = nil
                     self.isStreaming = false
                     self.streamingAssistantID = nil
@@ -1845,7 +1852,8 @@ final class AIChatController: ObservableObject {
                     self.advanceGuidedWorkflowAfterAssistantReplyIfNeeded(
                         assistantContent: toStore.isEmpty ? finalContent : toStore,
                         cwd: workflowCwd,
-                        selectedPaths: workflowSelected
+                        selectedPaths: workflowSelected,
+                        assistantMessageID: finishedAssistantID
                     )
                 }
             } catch is CancellationError {
@@ -2433,6 +2441,13 @@ final class AIChatController: ObservableObject {
             skipPrivacyPrompt: true
         )
         let prompt = guidedWorkflowStartPrompt(run: run)
+        if var mutable = activeGuidedWorkflowRun {
+            let nodeID = mutable.currentNodeID ?? mutable.firstReadyNodeID
+            if let nodeID {
+                mutable.recordWirePrompt(nodeId: nodeID, prompt: prompt)
+                activeGuidedWorkflowRun = mutable
+            }
+        }
         sendDraft(
             cwd: resolvedCwd,
             selectedPaths: resolvedSelected,
@@ -2458,6 +2473,7 @@ final class AIChatController: ObservableObject {
         if var run = activeGuidedWorkflowRun {
             run.definition = nil
             run.nodeStatuses = [:]
+            run.traces = [:]
             run.currentNodeID = nil
             run.phase = .planning
             run.planSource = nil
@@ -2481,6 +2497,114 @@ final class AIChatController: ObservableObject {
         projectWorkflowRunToAcceptancePlan()
         if run.phase == .completed {
             handleGuidedWorkflowCompleted(run)
+        }
+    }
+
+    /// 强制通过当前/指定节点（人工收口；记 forcePassed）。
+    func forcePassGuidedWorkflowNode(nodeID: String, cwd: String = "", selectedPaths: [String] = []) {
+        guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
+        run.nodeStatuses[nodeID] = .passed
+        run.recordForcePassed(nodeId: nodeID)
+        run.phase = .running
+        run.unlockReadyNodes()
+        if run.allRequiredSatisfied {
+            run.phase = .completed
+            run.currentNodeID = nil
+        } else {
+            run.currentNodeID = run.firstReadyNodeID
+        }
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+        if run.phase == .completed {
+            handleGuidedWorkflowCompleted(run)
+            return
+        }
+        guard !run.pauseAutoContinue,
+              let next = run.currentNodeID ?? run.firstReadyNodeID
+        else { return }
+        continueGuidedWorkflow(at: next, cwd: cwd, selectedPaths: selectedPaths)
+    }
+
+    func pauseGuidedWorkflowAutoContinue() {
+        guard var run = activeGuidedWorkflowRun else { return }
+        run.pauseAutoContinue = true
+        activeGuidedWorkflowRun = run
+    }
+
+    func resumeGuidedWorkflowAutoContinue(cwd: String = "", selectedPaths: [String] = []) {
+        guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
+        run.pauseAutoContinue = false
+        activeGuidedWorkflowRun = run
+        guard run.phase == .running || run.phase == .verifying || run.phase == .repairLoop else { return }
+        guard let next = run.currentNodeID ?? run.firstReadyNodeID else { return }
+        let st = run.nodeStatuses[next] ?? .pending
+        guard st == .ready || st == .running || st == .failed || st == .verifying else { return }
+        if st == .failed {
+            rerunGuidedWorkflowNode(nodeID: next, cwd: cwd, selectedPaths: selectedPaths)
+            return
+        }
+        continueGuidedWorkflow(at: next, cwd: cwd, selectedPaths: selectedPaths)
+    }
+
+    /// 重跑失败节点：本节点与下游重置，上游保持。
+    func rerunGuidedWorkflowNode(nodeID: String, cwd: String = "", selectedPaths: [String] = []) {
+        guard var run = activeGuidedWorkflowRun, let definition = run.definition else { return }
+        let downstream = Self.downstreamNodeIDs(of: nodeID, in: definition)
+        run.nodeStatuses[nodeID] = .ready
+        for id in downstream {
+            let st = run.nodeStatuses[id] ?? .pending
+            if st != .passed {
+                run.nodeStatuses[id] = .pending
+            }
+        }
+        run.unlockReadyNodes()
+        run.nodeStatuses[nodeID] = .ready
+        run.currentNodeID = nodeID
+        run.phase = .running
+        run.pauseAutoContinue = false
+        activeGuidedWorkflowRun = run
+        projectWorkflowRunToAcceptancePlan()
+        continueGuidedWorkflow(at: nodeID, cwd: cwd, selectedPaths: selectedPaths)
+    }
+
+    private static func downstreamNodeIDs(of root: String, in definition: AIWorkflowDefinition) -> Set<String> {
+        var result: Set<String> = []
+        var queue = [root]
+        while let current = queue.popLast() {
+            for node in definition.nodes where node.dependsOn.contains(current) {
+                if result.insert(node.id).inserted {
+                    queue.append(node.id)
+                }
+            }
+        }
+        return result
+    }
+
+    private func continueGuidedWorkflow(at nodeID: String, cwd: String, selectedPaths: [String]) {
+        guard var run = activeGuidedWorkflowRun else { return }
+        let resolvedCwd = cwd.isEmpty ? lastWorkflowCwd : cwd
+        let resolvedSelected = selectedPaths.isEmpty ? lastWorkflowSelectedPaths : selectedPaths
+        lastWorkflowCwd = resolvedCwd
+        lastWorkflowSelectedPaths = resolvedSelected
+        let prompt = guidedWorkflowContinuePrompt(run: run, nodeID: nodeID)
+        run.recordWirePrompt(nodeId: nodeID, prompt: prompt)
+        activeGuidedWorkflowRun = run
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            guard let self, !self.isStreaming else { return }
+            self.sendDraft(
+                cwd: resolvedCwd,
+                selectedPaths: resolvedSelected,
+                skipPrivacyPrompt: true,
+                skipModeAdvise: true,
+                skipSkillAdvise: true,
+                skipDeepAdvise: true,
+                preserveVerifyRound: true,
+                displayPromptOverride: L10n.AI.Workflow.continuingNode,
+                hiddenFromUI: false,
+                wireText: prompt,
+                skipWorkflowPlanning: true
+            )
         }
     }
 
@@ -2626,12 +2750,17 @@ final class AIChatController: ObservableObject {
 
     private func projectWorkflowRunToAcceptancePlan() {
         guard let run = activeGuidedWorkflowRun, let definition = run.definition else { return }
-        activeAcceptancePlan = AIWorkflowTAPProjector.makePlan(
+        var projected = AIWorkflowTAPProjector.makePlan(
             from: definition,
             nodeStatuses: run.nodeStatuses,
             maxRounds: taskAcceptanceMaxRounds,
-            relatedAssistantMessageID: activeAcceptancePlan?.relatedAssistantMessageID
+            relatedAssistantMessageID: activeAcceptancePlan?.relatedAssistantMessageID,
+            currentNodeID: run.currentNodeID
         )
+        projected.round = activeAcceptancePlan?.round ?? projected.round
+        projected.didFinalize = activeAcceptancePlan?.didFinalize ?? false
+        projected.isExhausted = activeAcceptancePlan?.isExhausted ?? false
+        activeAcceptancePlan = projected
     }
 
     private func markGuidedWorkflowCurrentNodeRunning() {
@@ -2652,10 +2781,21 @@ final class AIChatController: ObservableObject {
     private func advanceGuidedWorkflowAfterAssistantReplyIfNeeded(
         assistantContent: String,
         cwd: String,
-        selectedPaths: [String]
+        selectedPaths: [String],
+        assistantMessageID: UUID? = nil
     ) {
         guard var run = activeGuidedWorkflowRun, run.definition != nil else { return }
         guard run.phase == .running || run.phase == .verifying || run.phase == .repairLoop else { return }
+
+        if let nodeID = run.currentNodeID {
+            run.recordAssistantReply(
+                nodeId: nodeID,
+                excerpt: assistantContent,
+                messageID: assistantMessageID
+            )
+            activeGuidedWorkflowRun = run
+        }
+
         // 本回合已产出可执行动作：交给本机应用 / TAP 路径推进，避免抢先标 passed。
         if !AIActionParser.parseSuggestions(from: assistantContent).isEmpty {
             return
@@ -2669,92 +2809,26 @@ final class AIChatController: ObservableObject {
             return
         }
 
+        guard !run.pauseAutoContinue else { return }
         guard let nextID = run.currentNodeID ?? run.firstReadyNodeID else { return }
         let nextStatus = run.nodeStatuses[nextID] ?? .pending
         guard nextStatus == .ready || nextStatus == .running else { return }
-
-        let resolvedCwd = cwd.isEmpty ? lastWorkflowCwd : cwd
-        let resolvedSelected = selectedPaths.isEmpty ? lastWorkflowSelectedPaths : selectedPaths
-        lastWorkflowCwd = resolvedCwd
-        lastWorkflowSelectedPaths = resolvedSelected
-
-        let prompt = guidedWorkflowContinuePrompt(run: run, nodeID: nextID)
-        // 稍后再发，避免与当前收尾同一调用栈重入 sendDraft。
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 80_000_000)
-            guard let self, !self.isStreaming else { return }
-            self.sendDraft(
-                cwd: resolvedCwd,
-                selectedPaths: resolvedSelected,
-                skipPrivacyPrompt: true,
-                skipModeAdvise: true,
-                skipSkillAdvise: true,
-                skipDeepAdvise: true,
-                preserveVerifyRound: true,
-                displayPromptOverride: L10n.AI.Workflow.continuingNode,
-                hiddenFromUI: false,
-                wireText: prompt,
-                skipWorkflowPlanning: true
-            )
-        }
+        continueGuidedWorkflow(at: nextID, cwd: cwd, selectedPaths: selectedPaths)
     }
 
     private func guidedWorkflowStartPrompt(run: AIGuidedWorkflowRun) -> String {
-        guard let definition = run.definition else {
-            return run.goalHint ?? ""
-        }
-        let nodeLines = definition.nodes.map { node in
-            let st = run.nodeStatuses[node.id]?.rawValue ?? "pending"
-            let deps = node.dependsOn.isEmpty ? "-" : node.dependsOn.joined(separator: ",")
-            return "- \(node.id) [\(node.kind.rawValue)] \(node.title) status=\(st) dependsOn=\(deps) verify=\(node.verify.type.rawValue)"
-        }.joined(separator: "\n")
-        let current = run.currentNodeID ?? run.firstReadyNodeID ?? definition.nodes.first?.id ?? ""
-        let currentKind = definition.node(id: current)?.kind.rawValue ?? ""
-        return """
-        \(L10n.AI.Workflow.executionSystemPreamble)
-
-        ## Goal
-        \(definition.goal)
-
-        ## Workflow nodes
-        \(nodeLines)
-
-        ## Current node (do this step only; do not claim later steps done)
-        \(current) (\(currentKind))
-
-        ## Rules
-        1. Prefer meofind-actions for file/preview work (write/open/shell).
-        2. For analyze/design/plan nodes: finish the analysis in THIS reply. Do NOT say you are waiting for verification — the app advances automatically after your reply.
-        3. For implement/verify nodes: emit meofind-actions in this reply; do not only describe what you would write.
-        4. When all required nodes pass, summarize deliverables (e.g. file URL).
-        """
+        AIGuidedWorkflowPromptBuilder.startPrompt(
+            run: run,
+            preamble: L10n.AI.Workflow.executionSystemPreamble
+        )
     }
 
     private func guidedWorkflowContinuePrompt(run: AIGuidedWorkflowRun, nodeID: String) -> String {
-        let definition = run.definition
-        let node = definition?.node(id: nodeID)
-        let title = node?.title ?? nodeID
-        let kind = node?.kind.rawValue ?? ""
-        let goal = definition?.goal ?? run.goalHint ?? ""
-        let hints = node?.actionsHint.joined(separator: ", ") ?? ""
-        return """
-        \(L10n.AI.Workflow.executionSystemPreamble)
-
-        ## Goal
-        \(goal)
-
-        ## Advance
-        Previous conversational node is verified. Continue with the next node only.
-
-        ## Current node
-        \(nodeID) [\(kind)] \(title)
-        actionsHint: \(hints.isEmpty ? "(none)" : hints)
-
-        ## Rules
-        1. Do only this node.
-        2. If this node needs files/preview, output ```meofind-actions` now (write/open as needed).
-        3. Do not re-do completed upstream analysis at length.
-        """
+        AIGuidedWorkflowPromptBuilder.continuePrompt(
+            run: run,
+            nodeID: nodeID,
+            preamble: L10n.AI.Workflow.executionSystemPreamble
+        )
     }
 
     private func guidedWorkflowExecutionHint() -> String? {
@@ -2765,16 +2839,21 @@ final class AIChatController: ObservableObject {
         let current = run.currentNodeID ?? run.firstReadyNodeID ?? ""
         let status = current.isEmpty ? "" : (run.nodeStatuses[current]?.rawValue ?? "")
         let kind = definition.node(id: current)?.kind.rawValue ?? ""
+        let node = definition.node(id: current)
         let textOnlyNote: String = {
-            if let node = definition.node(id: current),
+            if let node,
                AIWorkflowNodeEvaluator.canAdvanceWithoutLocalAction(node) {
                 return " Text-only node: finish in this reply; app auto-advances (do not wait for verification)."
             }
-            return " Prefer meofind-actions in this reply when files/preview are required."
+            return " Prefer meofind-actions in this reply when files/preview/shell checks are required."
+        }()
+        let verifyNote: String = {
+            guard let node else { return "" }
+            return " \(AIGuidedWorkflowPromptBuilder.verifyLine(node.verify))."
         }()
         return """
         [Guided Workflow] goal=\(definition.goal); current_node=\(current) (\(kind)/\(status)); phase=\(run.phase.rawValue).\
-        Only complete the current node.\(textOnlyNote)
+        Only complete the current node.\(textOnlyNote)\(verifyNote)
         """
     }
 

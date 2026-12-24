@@ -3,7 +3,8 @@
 > 设计权威：[ai-guided-workflow-design.md](./ai-guided-workflow-design.md)  
 > 复用验收引擎：[ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md)  
 > Issue 前缀：`GWP-`  
-> 状态：已完成 GWP-01~14（2026-12-23）
+> 状态：已完成 GWP-01~14（2026-12-23）  
+> **后续**：Phase 2（可观测性与验收对齐）→ [ai-guided-workflow-observability-design.md](./ai-guided-workflow-observability-design.md) · [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md)（GWP-15+）
 
 ---
 
@@ -30,7 +31,8 @@ P4  规则库与设置        GWP-09 → GWP-10 → GWP-11
 P5  相似检索与打磨      GWP-12 → GWP-13 → GWP-14
 ```
 
-完成一项勾选一项；实现时遵循 `.cursor/rules/ai-guided-workflow-plan.mdc`。
+完成一项勾选一项；实现时遵循 `.cursor/rules/ai-guided-workflow-plan.mdc`。  
+**GWP-01~14 已全部完成。** 新工作请打开 Phase 2 计划，从 **GWP-15** 起做。
 
 ---
 

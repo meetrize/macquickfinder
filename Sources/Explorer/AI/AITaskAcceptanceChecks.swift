@@ -14,6 +14,10 @@ enum AITaskAcceptanceCheckID: String, CaseIterable, Sendable {
     case shellExit0 = "shell_exit_0"
     case actionsOK = "actions_ok"
     case hasEvidence = "has_evidence"
+    /// 至少 2 个不同的成功写入的 .html（静态多页交付）。
+    case htmlMultiWritten = "html_multi_written"
+    /// 页文 / shell / write 原文中出现指向其它 html 的 href 信号（互链）。
+    case htmlHrefSignal = "html_href_signal"
 
     static func resolve(_ raw: String) -> AITaskAcceptanceCheckID? {
         AITaskAcceptanceCheckID(rawValue: raw)
@@ -64,6 +68,32 @@ struct AITaskAcceptanceEvidence: Sendable {
                 && $0.outcome == .ok
                 && AILocalActionResultParser.hasObservationalPayload($0)
         }
+    }
+
+    /// 成功 write 的 .html 基名（小写、去重）。
+    var writtenHTMLBasenames: Set<String> {
+        var names: Set<String> = []
+        for block in parsed.blocks where block.kind == .write
+            && (block.outcome == .ok || block.outcome == .unknown) {
+            let candidates = [block.path, block.raw].compactMap { $0 }
+            for text in candidates {
+                for name in AITaskAcceptanceChecks.htmlBasenames(in: text) {
+                    names.insert(name)
+                }
+            }
+        }
+        return names
+    }
+
+    /// 用于互链探测的文本池。
+    var hrefHaystack: String {
+        var parts: [String] = [pageText]
+        for block in parsed.blocks {
+            parts.append(block.raw)
+            if !block.output.isEmpty { parts.append(block.output) }
+            if let page = block.pageText { parts.append(page) }
+        }
+        return parts.joined(separator: "\n")
     }
 }
 
@@ -205,7 +235,105 @@ enum AITaskAcceptanceChecks {
                 return .failed(detail: evidence.parsed.attentionReasons.first)
             }
             return .inconclusive(detail: nil)
+
+        case .htmlMultiWritten:
+            // 成功 write 优先；亦接受页文/href/shell 中出现的多个 html 基名（验收轮未必重写文件）。
+            let written = evidence.writtenHTMLBasenames
+            let referenced = htmlHrefTargets(in: evidence.hrefHaystack)
+                .union(Set(htmlBasenames(in: evidence.hrefHaystack)))
+            let names = written.union(referenced).filter {
+                $0.hasSuffix(".html") || $0.hasSuffix(".htm")
+            }
+            if names.count >= 2 {
+                return .passed(detail: names.sorted().joined(separator: ","))
+            }
+            if shellLinkVerifyLooksOK(evidence) {
+                return .passed(detail: "shell_link_verify")
+            }
+            if let only = names.first, names.count == 1 {
+                return .inconclusive(detail: "single_html:\(only)")
+            }
+            return .inconclusive(detail: "no_html_writes")
+
+        case .htmlHrefSignal:
+            let hrefs = htmlHrefTargets(in: evidence.hrefHaystack)
+            if hrefs.count >= 2 {
+                return .passed(detail: hrefs.sorted().joined(separator: ","))
+            }
+            // 单页预览里已能看到指向另一页的链接，仍算弱通过信号。
+            if hrefs.count == 1, evidence.lastOpen != nil {
+                return .passed(detail: hrefs.first)
+            }
+            // Python/shell 互链脚本常打印 all_ok / 页名列表，不一定带 href= 字面量。
+            if shellLinkVerifyLooksOK(evidence) {
+                return .passed(detail: "shell_link_verify")
+            }
+            if evidence.hrefHaystack.lowercased().contains("href") {
+                return .inconclusive(detail: "href_present_but_unresolved")
+            }
+            return .inconclusive(detail: "no_href_signal")
         }
+    }
+
+    /// shell 互链/多页验收脚本的成功启发式（不要求 stdout 含 `href=`）。
+    static func shellLinkVerifyLooksOK(_ evidence: AITaskAcceptanceEvidence) -> Bool {
+        let shells = evidence.parsed.blocks.filter {
+            $0.kind == .shell && ($0.outcome == .ok || $0.exitCode == 0)
+        }
+        guard !shells.isEmpty else { return false }
+        let text = evidence.hrefHaystack.lowercased()
+        let markers = [
+            "all_ok", "all ok", "links ok", "href ok", "cross-link", "crosslink",
+            "互链", "验证通过", "all_ok=true", "all_ok = true", "ok=true",
+            "passed", "success",
+        ]
+        if markers.contains(where: { text.contains($0) }) {
+            return true
+        }
+        let knownPages = ["index.html", "about.html", "gallery.html", "contact.html", "home.html"]
+        let hit = knownPages.filter { text.contains($0) }
+        if hit.count >= 2 { return true }
+        // 任意 ≥2 个不同 html 基名出现在 shell 输出
+        let fromShell = Set(htmlBasenames(in: shells.map(\.raw).joined(separator: "\n")
+            + "\n" + shells.map(\.output).joined(separator: "\n")))
+            .filter { $0.hasSuffix(".html") || $0.hasSuffix(".htm") }
+        return fromShell.count >= 2
+    }
+
+    /// 从路径或正文提取 `*.html` / `*.htm` 基名。
+    static func htmlBasenames(in text: String) -> [String] {
+        let pattern = #"([A-Za-z0-9_\-./]+\.(?:html?|HTML?))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.matches(in: text, range: range).compactMap { match -> String? in
+            guard let r = Range(match.range(at: 1), in: text) else { return nil }
+            return (text[r] as NSString).lastPathComponent.lowercased()
+        }
+    }
+
+    /// 提取 `href` 指向的 html 基名（去重）。
+    static func htmlHrefTargets(in text: String) -> Set<String> {
+        let patterns = [
+            #"href\s*=\s*["']([^"']+\.(?:html?|HTML?))["']"#,
+            #"href\s*=\s*([^\s>]+\.(?:html?|HTML?))"#,
+        ]
+        var names: Set<String> = []
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                continue
+            }
+            let range = NSRange(text.startIndex..<text.endIndex, in: text)
+            for match in regex.matches(in: text, range: range) {
+                guard match.numberOfRanges > 1,
+                      let r = Range(match.range(at: 1), in: text)
+                else { continue }
+                let base = (String(text[r]) as NSString).lastPathComponent.lowercased()
+                if base.hasSuffix(".html") || base.hasSuffix(".htm") {
+                    names.insert(base)
+                }
+            }
+        }
+        return names
     }
 
     static func pageLooksLikeData(_ page: String) -> Bool {

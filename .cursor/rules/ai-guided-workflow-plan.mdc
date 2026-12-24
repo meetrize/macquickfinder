@@ -1,18 +1,20 @@
 ---
-description: 引导式流程（流程模式 / GWP / 流程规则库）；实现 GWP-01~GWP-14 时必须遵循
+description: 引导式流程（流程模式 / GWP / 流程规则库 / 可观测性）；实现 GWP-01+ 时必须遵循
 alwaysApply: false
 ---
 
 # 引导式流程（GWP）— Cursor 开发计划规则
 
-当用户或任务涉及 **流程模式**、**Guided Workflow**、**GWP-0x**、**流程规则库**、**节点图验收**、或 `ai-guided-workflow` 时，按本规则执行。
+当用户或任务涉及 **流程模式**、**Guided Workflow**、**GWP-0x**、**流程规则库**、**节点图验收**、**节点 Trace / 详情面板**、或 `ai-guided-workflow` 时，按本规则执行。
 
 ## 权威文档
 
 | 文档 | 用途 |
 |------|------|
-| [docs/ai-guided-workflow-design.md](../../docs/ai-guided-workflow-design.md) | 设计权威（命名、Schema、状态机、规则库） |
-| [docs/ai-guided-workflow-plan.md](../../docs/ai-guided-workflow-plan.md) | Issue、验收、顺序 |
+| [docs/ai-guided-workflow-design.md](../../docs/ai-guided-workflow-design.md) | v1 设计权威（命名、Schema、状态机、规则库） |
+| [docs/ai-guided-workflow-plan.md](../../docs/ai-guided-workflow-plan.md) | GWP-01~14（已完成） |
+| [docs/ai-guided-workflow-observability-design.md](../../docs/ai-guided-workflow-observability-design.md) | **Phase 2** 设计（验收对齐 / Trace / 详情面板 / 控件） |
+| [docs/ai-guided-workflow-observability-plan.md](../../docs/ai-guided-workflow-observability-plan.md) | **GWP-15+** Issue 与顺序 |
 | [docs/ai-task-acceptance-plan.md](../../docs/ai-task-acceptance-plan.md) | TAP 验收引擎（复用，不另造判定） |
 | [docs/ai-assistant-plan.md](../../docs/ai-assistant-plan.md) | 总计划索引 |
 
@@ -21,15 +23,15 @@ alwaysApply: false
 - 模式：`AIChatMode.workflow`，中文 **「流程」**
 - 功能：Guided Workflow / GWP
 - 规则库：Workflow Rule Library / 流程规则库
+- Phase 2：节点 Trace / 节点详情 / 强制通过 / 暂停续跑
 - Issue 前缀：`GWP-`
 
 ## 自动推进
 
-1. 打开 plan，找第一个未勾选的 GWP Issue，按序实现，勿跳步（除非用户指定某号）。  
+1. **GWP-01~19 已完成**（含 Phase 2 可观测性）。新工作以设计/计划文档为准另开 Issue；勿重复实现已勾选项。  
 2. 相关 `swift test` + 涉及 UI 文案时 `compile_localizations.sh`。  
 3. 勾选 plan；用户未要求不提交。  
-4. 行为改动收尾执行 `./build_install.sh`。  
-5. 继续下一 Issue，直到 GWP-14 或阻塞。
+4. 行为改动收尾执行 `./build_install.sh`。
 
 ## 硬约束
 
@@ -37,6 +39,8 @@ alwaysApply: false
 - **流程模式强制验收**：`workflow` 下不得因全局关闭任务验收而跳过验证。  
 - **规划输出必须符合 Schema + 节点 kind 词汇表**；解析失败重试一次后降级内置模板。  
 - **v1 串行调度**节点；规则库成功才默认可固化；相似检索用指纹，不做向量库。  
+- **Phase 2**：节点 `verify.rubric` 必须注入续跑提示与 Judge；静态多页验收优先确定性 check，避免套用图表型 has_data 偏见。  
+- **Phase 2**：详情面板以 Trace 为数据源；强制通过须记 `forcePassed`，保存规则时警示。  
 - **不要**做成左侧独立「会话类型树」；模式挂在现有 `AIChatMode` 芯片。  
 - **不要**把 `AIProcessManager`（OS 进程）与流程节点状态混在一个模型里。  
 - 新 UI 文案走 i18n 规则（xcstrings → compile → L10n → L10nTests）。  

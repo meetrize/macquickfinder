@@ -2402,6 +2402,109 @@ enum L10n {
             static var executionSystemPreamble: String {
                 ModuleLocalization.localized("ai.workflow.execution_system_preamble", bundle: .module)
             }
+            static var detailTabAbout: String {
+                ModuleLocalization.localized("ai.workflow.detail_tab_about", bundle: .module)
+            }
+            static var detailTabStatus: String {
+                ModuleLocalization.localized("ai.workflow.detail_tab_status", bundle: .module)
+            }
+            static var detailTabResult: String {
+                ModuleLocalization.localized("ai.workflow.detail_tab_result", bundle: .module)
+            }
+            static var detailVerifyType: String {
+                ModuleLocalization.localized("ai.workflow.detail_verify_type", bundle: .module)
+            }
+            static var detailRubric: String {
+                ModuleLocalization.localized("ai.workflow.detail_rubric", bundle: .module)
+            }
+            static var detailCheckIds: String {
+                ModuleLocalization.localized("ai.workflow.detail_check_ids", bundle: .module)
+            }
+            static var detailActionsHint: String {
+                ModuleLocalization.localized("ai.workflow.detail_actions_hint", bundle: .module)
+            }
+            static var detailDependsOn: String {
+                ModuleLocalization.localized("ai.workflow.detail_depends_on", bundle: .module)
+            }
+            static var detailWirePrompt: String {
+                ModuleLocalization.localized("ai.workflow.detail_wire_prompt", bundle: .module)
+            }
+            static var detailAssistantReply: String {
+                ModuleLocalization.localized("ai.workflow.detail_assistant_reply", bundle: .module)
+            }
+            static var detailEvidence: String {
+                ModuleLocalization.localized("ai.workflow.detail_evidence", bundle: .module)
+            }
+            static var detailJudge: String {
+                ModuleLocalization.localized("ai.workflow.detail_judge", bundle: .module)
+            }
+            static var detailChecks: String {
+                ModuleLocalization.localized("ai.workflow.detail_checks", bundle: .module)
+            }
+            static var detailCopyEvidence: String {
+                ModuleLocalization.localized("ai.workflow.detail_copy_evidence", bundle: .module)
+            }
+            static var detailNone: String {
+                ModuleLocalization.localized("ai.workflow.detail_none", bundle: .module)
+            }
+            static var verifyTypeNone: String {
+                ModuleLocalization.localized("ai.workflow.verify_type_none", bundle: .module)
+            }
+            static var verifyTypeCheck: String {
+                ModuleLocalization.localized("ai.workflow.verify_type_check", bundle: .module)
+            }
+            static var verifyTypeJudge: String {
+                ModuleLocalization.localized("ai.workflow.verify_type_judge", bundle: .module)
+            }
+            static var verifyTypeJudgeVision: String {
+                ModuleLocalization.localized("ai.workflow.verify_type_judge_vision", bundle: .module)
+            }
+            static var verifyTypeHuman: String {
+                ModuleLocalization.localized("ai.workflow.verify_type_human", bundle: .module)
+            }
+            static var forcePass: String {
+                ModuleLocalization.localized("ai.workflow.force_pass", bundle: .module)
+            }
+            static var pauseAuto: String {
+                ModuleLocalization.localized("ai.workflow.pause_auto", bundle: .module)
+            }
+            static var resumeAuto: String {
+                ModuleLocalization.localized("ai.workflow.resume_auto", bundle: .module)
+            }
+            static var rerunNode: String {
+                ModuleLocalization.localized("ai.workflow.rerun_node", bundle: .module)
+            }
+            static func failureBanner(_ reason: String) -> String {
+                String(
+                    format: ModuleLocalization.localizedFromTable(
+                        "ai.workflow.failure_banner",
+                        bundle: .module
+                    ),
+                    reason
+                )
+            }
+            static var saveRuleForcePassWarning: String {
+                ModuleLocalization.localized("ai.workflow.save_rule_force_pass_warning", bundle: .module)
+            }
+            static var nodeKindLabel: String {
+                ModuleLocalization.localized("ai.workflow.node_kind_label", bundle: .module)
+            }
+            static var phaseLabel: String {
+                ModuleLocalization.localized("ai.workflow.phase_label", bundle: .module)
+            }
+            static var pausedBanner: String {
+                ModuleLocalization.localized("ai.workflow.paused_banner", bundle: .module)
+            }
+
+            static func verifyTypeLabel(_ type: AIWorkflowVerifyType) -> String {
+                switch type {
+                case .none: return verifyTypeNone
+                case .check: return verifyTypeCheck
+                case .judge: return verifyTypeJudge
+                case .judgeVisionOptional: return verifyTypeJudgeVision
+                case .human: return verifyTypeHuman
+                }
+            }
         }
 
         enum Processes {

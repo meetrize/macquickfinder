@@ -1,10 +1,10 @@
 # 引导式流程（Guided Workflow）— 设计方案
 
-> 状态：已实施（GWP-01~14，2026-12-23）  
-> 日期：2026-12-23  
+> 状态：v1 已实施（GWP-01~14，2026-12-23）；**Phase 2 已实施**（GWP-15~19，2026-12-24）— 见 [ai-guided-workflow-observability-design.md](./ai-guided-workflow-observability-design.md)  
+> 日期：2026-12-23（v1）；2026-12-24（Phase 2 文档）  
 > **检索说明（v1）**：规则库用 `TaskFingerprint`（taskFamily + 关键词 Jaccard），**不做**嵌入向量；v2 可接语义索引而不改 Schema。  
 > 关联：现有 [任务验收 TAP](./ai-task-acceptance-plan.md)、[助手设计 §7](./ai-assistant-design.md)、[本机执行结果](./ai-local-action-results-plan.md)、[合成续跑](./ai-local-action-synthesize-plan.md)  
-> 实施计划：[ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md)
+> 实施计划：[ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md)（GWP-01~14）· [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md)（GWP-15+）
 
 ---
 
@@ -374,6 +374,9 @@ AIWorkflowRule
 - `human_gate`：主按钮「确认本步完成」  
 - 工具条：暂停自动续跑 / 取消流程 / 保存到规则库（完成时）
 
+> **实现缺口（v1）**：节点轨道仅有 `.help(kind · status)`，未落实证据展开 / 暂停续跑。  
+> **Phase 2 补齐**：节点 Trace + 详情面板（说明 / 状态 / 结果）+ 失败原因条 / 强制通过 / 暂停 / 重跑 — 见 [ai-guided-workflow-observability-design.md](./ai-guided-workflow-observability-design.md) §6–8。
+
 ### 8.3 无障碍与性能
 
 - 状态不只靠颜色：附 SF Symbol / 文案  
@@ -435,7 +438,18 @@ AIWorkflowRule
 
 | 文档 | 用途 |
 |------|------|
-| 本文 | 设计权威 |
-| [ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md) | Issue 与阶段顺序 |
+| 本文 | v1 设计权威（模式 / Schema / 规则库） |
+| [ai-guided-workflow-plan.md](./ai-guided-workflow-plan.md) | GWP-01~14（已完成） |
+| [ai-guided-workflow-observability-design.md](./ai-guided-workflow-observability-design.md) | Phase 2 设计（验收对齐 / Trace / 详情面板） |
+| [ai-guided-workflow-observability-plan.md](./ai-guided-workflow-observability-plan.md) | GWP-15+ Issue |
 | [ai-task-acceptance-plan.md](./ai-task-acceptance-plan.md) | TAP 验收引擎（复用） |
 | `.cursor/rules/ai-guided-workflow-plan.mdc` | 实现 GWP 时 Agent 约束 |
+
+## 13. Phase 2 摘要（可观测性与验收对齐）
+
+详见独立文档；此处仅作索引：
+
+1. **验收语义**：rubric 注入续跑与 Judge；静态多页用可验证 check，避免图表型 Judge 假失败。  
+2. **`AIWorkflowNodeTrace`**：门禁快照、wire 提示、证据、Judge 结论。  
+3. **节点详情面板**：说明 / 状态 / 结果；悬停摘要 + 点击钉住。  
+4. **控件**：失败原因条、强制通过、暂停自动续跑、重跑失败节点。

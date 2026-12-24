@@ -61,8 +61,20 @@ enum AIWorkflowNodeEvaluator {
             }
         case .check:
             run.nodeStatuses[focusID] = .verifying
-            let verdict = evaluateChecks(node.verify.checkIds, evidence: evidence, actionsHint: node.actionsHint, parsed: parsed)
-            switch verdict {
+            let (aggregate, checkTraces) = evaluateChecksDetailed(
+                node.verify.checkIds,
+                evidence: evidence,
+                actionsHint: node.actionsHint,
+                parsed: parsed
+            )
+            run.upsertTrace(nodeId: focusID) { trace in
+                trace.lastCheckResults = checkTraces
+                trace.lastEvidenceExcerpt = AIWorkflowNodeTrace.truncate(
+                    evidenceExcerpt(from: evidence),
+                    limit: AIWorkflowNodeTrace.maxExcerptChars
+                )
+            }
+            switch aggregate {
             case .passed:
                 run.nodeStatuses[focusID] = .passed
                 run.phase = .running
@@ -73,8 +85,24 @@ enum AIWorkflowNodeEvaluator {
                 blockDownstream(of: focusID, in: &run)
                 changed = true
             case .inconclusive:
-                // 保持 verifying，交 Judge
-                changed = true
+                // 静态多页：shell 互链脚本已成功时勿等 Judge（避免 judge_unavailable 死循环）。
+                if AITaskAcceptanceChecks.shellLinkVerifyLooksOK(evidence)
+                    || (node.kind == .verifyRuntime
+                        && evidence.lastOpen.map { $0.outcome == .ok || $0.outcome == .needsAttention } == true
+                        && !parsed.needsAIIntervention) {
+                    run.nodeStatuses[focusID] = .passed
+                    run.phase = .running
+                    run.upsertTrace(nodeId: focusID) { trace in
+                        trace.lastJudgeStatus = "soft_pass"
+                        trace.lastJudgeReason = AITaskAcceptanceChecks.shellLinkVerifyLooksOK(evidence)
+                            ? "shell_link_verify"
+                            : "open_ok_skip_weak_page_text"
+                    }
+                    changed = true
+                } else {
+                    // 保持 verifying，交 Judge
+                    changed = true
+                }
             }
         }
 
@@ -148,11 +176,16 @@ enum AIWorkflowNodeEvaluator {
     }
 
     /// Judge complete → 当前 verifying 节点通过。
-    static func applyJudgeComplete(on run: inout AIGuidedWorkflowRun) {
+    static func applyJudgeComplete(
+        on run: inout AIGuidedWorkflowRun,
+        reason: String? = nil,
+        rawJSON: String? = nil
+    ) {
         let id = run.currentNodeID
             ?? run.nodeStatuses.first(where: { $0.value == .verifying })?.key
         guard let id else { return }
         run.nodeStatuses[id] = .passed
+        run.recordJudge(nodeId: id, status: "complete", reason: reason, rawJSON: rawJSON)
         run.phase = .running
         run.unlockReadyNodes()
         if run.allRequiredSatisfied {
@@ -162,11 +195,16 @@ enum AIWorkflowNodeEvaluator {
     }
 
     /// Judge missing → 当前节点失败。
-    static func applyJudgeMissing(on run: inout AIGuidedWorkflowRun) {
+    static func applyJudgeMissing(
+        on run: inout AIGuidedWorkflowRun,
+        reason: String? = nil,
+        rawJSON: String? = nil
+    ) {
         let id = run.currentNodeID
             ?? run.nodeStatuses.first(where: { $0.value == .verifying })?.key
         guard let id else { return }
         run.nodeStatuses[id] = .failed
+        run.recordJudge(nodeId: id, status: "missing", reason: reason, rawJSON: rawJSON)
         run.phase = .repairLoop
         blockDownstream(of: id, in: &run)
         run.updatedAt = Date()
@@ -220,26 +258,36 @@ enum AIWorkflowNodeEvaluator {
         actionsHint: [String],
         parsed: AILocalActionResultParser.Parsed
     ) -> CheckAggregate {
+        evaluateChecksDetailed(checkIds, evidence: evidence, actionsHint: actionsHint, parsed: parsed).0
+    }
+
+    private static func evaluateChecksDetailed(
+        _ checkIds: [String],
+        evidence: AITaskAcceptanceEvidence,
+        actionsHint: [String],
+        parsed: AILocalActionResultParser.Parsed
+    ) -> (CheckAggregate, [AIWorkflowCheckTrace]) {
         if checkIds.isEmpty {
             // 无 checkIds：按 actionsHint 粗判
             if actionsHint.contains("write"),
                parsed.blocks.contains(where: { $0.kind == .write && $0.outcome == .ok }) {
-                return .passed
+                return (.passed, [.init(checkId: "actionsHint:write", verdict: "passed", detail: nil)])
             }
             if actionsHint.contains("open"),
                parsed.blocks.contains(where: { $0.kind == .open && ($0.outcome == .ok || $0.outcome == .needsAttention) }) {
-                return .passed
+                return (.passed, [.init(checkId: "actionsHint:open", verdict: "passed", detail: nil)])
             }
             if actionsHint.contains("shell"),
                parsed.blocks.contains(where: { $0.kind == .shell && $0.outcome == .ok }) {
-                return .passed
+                return (.passed, [.init(checkId: "actionsHint:shell", verdict: "passed", detail: nil)])
             }
-            return .inconclusive
+            return (.inconclusive, [.init(checkId: "actionsHint", verdict: "inconclusive", detail: nil)])
         }
 
         var anyFailed = false
         var anyInconclusive = false
         var anyPassed = false
+        var traces: [AIWorkflowCheckTrace] = []
         let temp = AITaskAcceptancePlan(
             goal: "",
             kind: .generic,
@@ -254,18 +302,30 @@ enum AIWorkflowNodeEvaluator {
                 plan: temp
             )
             switch verdict {
-            case .passed, .skipped:
+            case .passed(let detail):
                 anyPassed = true
-            case .failed:
+                traces.append(.init(checkId: rawID, verdict: "passed", detail: detail))
+            case .skipped(let detail):
+                anyPassed = true
+                traces.append(.init(checkId: rawID, verdict: "skipped", detail: detail))
+            case .failed(let detail):
                 anyFailed = true
-            case .inconclusive:
+                traces.append(.init(checkId: rawID, verdict: "failed", detail: detail))
+            case .inconclusive(let detail):
                 anyInconclusive = true
+                traces.append(.init(checkId: rawID, verdict: "inconclusive", detail: detail))
             }
         }
-        if anyFailed { return .failed }
-        if anyInconclusive { return .inconclusive }
-        if anyPassed { return .passed }
-        return .inconclusive
+        if anyFailed { return (.failed, traces) }
+        if anyInconclusive { return (.inconclusive, traces) }
+        if anyPassed { return (.passed, traces) }
+        return (.inconclusive, traces)
+    }
+
+    private static func evidenceExcerpt(from evidence: AITaskAcceptanceEvidence) -> String {
+        let page = evidence.pageText
+        if !page.isEmpty { return page }
+        return evidence.parsed.blocks.map(\.raw).joined(separator: "\n---\n")
     }
 
     private static func blockDownstream(of failedID: String, in run: inout AIGuidedWorkflowRun) {
