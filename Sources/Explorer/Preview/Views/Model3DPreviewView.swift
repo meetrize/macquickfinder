@@ -33,7 +33,7 @@ struct Model3DPreviewView: View {
                 content.metadata.boundingBoxSize.z
             ))
             .font(.caption.monospacedDigit())
-            Text(L10n.Preview.Model3D.unitHint)
+            Text(content.metadata.unitHint)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -75,12 +75,15 @@ private struct Model3DSceneRepresentable: NSViewRepresentable {
             context.coordinator.appliedWireframe = wireframe
             context.coordinator.lastFitFrameToken = fitFrameToken
 
+            let preserveMaterials = content.metadata.format == .glTF
             let scene = Model3DEnvironmentBuilder.makeStudioScene(
                 from: content.sourceURL,
                 boundingSize: content.metadata.boundingBoxSize,
-                wireframe: wireframe
+                wireframe: wireframe,
+                preserveSourceMaterials: preserveMaterials
             )
             view.scene = scene
+            context.coordinator.preserveSourceMaterials = preserveMaterials
             frameModel(in: view)
             return
         }
@@ -88,7 +91,11 @@ private struct Model3DSceneRepresentable: NSViewRepresentable {
         if context.coordinator.appliedWireframe != wireframe {
             context.coordinator.appliedWireframe = wireframe
             if let modelRoot = Model3DEnvironmentBuilder.modelRoot(in: view.scene) {
-                Model3DEnvironmentBuilder.applyPreviewMaterials(to: modelRoot, wireframe: wireframe)
+                Model3DEnvironmentBuilder.applyPreviewMaterials(
+                    to: modelRoot,
+                    wireframe: wireframe,
+                    preserveSourceMaterials: context.coordinator.preserveSourceMaterials
+                )
             }
             Model3DEnvironmentBuilder.setGroundGridVisible(!wireframe, in: view.scene)
         }
@@ -115,6 +122,7 @@ private struct Model3DSceneRepresentable: NSViewRepresentable {
     final class Coordinator {
         var loadedPath: String?
         var appliedWireframe = false
+        var preserveSourceMaterials = false
         var lastFitFrameToken: UInt = 0
         var lastCameraActionToken: UInt = 0
     }

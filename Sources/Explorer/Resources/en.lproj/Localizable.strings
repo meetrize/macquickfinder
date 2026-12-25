@@ -1182,6 +1182,7 @@
 "preview.model3d.dimensions %.1f %.1f %.1f" = "Size: %.1f × %.1f × %.1f";
 "preview.model3d.triangles %lld" = "Triangles: %lld";
 "preview.model3d.unit_hint" = "STL has no unit metadata; values are relative.";
+"preview.model3d.unit_hint_gltf" = "glTF units are typically meters.";
 "preview.next" = "Next";
 "preview.not_available" = "Preview not available for this file type";
 "preview.previous" = "Previous";

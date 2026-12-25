@@ -91,6 +91,13 @@ copy_spm_bundle() {
 copy_spm_bundle "Explorer_Explorer.bundle"
 copy_spm_bundle "Explorer_FileList.bundle"
 
+# Embed SPM binary frameworks (e.g. GLTFKit2) and point @rpath at Contents/Frameworks
+bash Scripts/embed_spm_frameworks.sh "$BUILD_CONFIG" "$FRAMEWORKS_DIR"
+if [ -d "$FRAMEWORKS_DIR/GLTFKit2.framework" ]; then
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/Explorer" 2>/dev/null \
+        || true
+fi
+
 # Copy Info.plist localizations
 for lproj in Explorer/Resources/*.lproj; do
     if [ -d "$lproj" ]; then
@@ -168,6 +175,10 @@ sign_meofind_app() {
     for bundle in "$MACOS_DIR"/Explorer_*.bundle; do
         [ -d "$bundle" ] || continue
         codesign --force --sign "$identity" "$bundle"
+    done
+    for framework in "$FRAMEWORKS_DIR"/*.framework; do
+        [ -d "$framework" ] || continue
+        codesign --force --sign "$identity" --timestamp=none "$framework"
     done
     codesign --force --sign "$identity" "${entitlements_arg[@]}" "$MACOS_DIR/Explorer" \
         && codesign --force --sign "$identity" "$HELPER_BINARY" \

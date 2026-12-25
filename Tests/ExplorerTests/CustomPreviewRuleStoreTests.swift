@@ -143,6 +143,10 @@ final class CustomPreviewRuleStoreTests: XCTestCase {
         XCTAssertTrue(BuiltinPreviewExtensions.matchesBuiltIn("stl"))
         XCTAssertTrue(PreviewTypeClassifier.isModel3DFile("stl"))
         XCTAssertFalse(PreviewTypeClassifier.isTextFile("stl"))
+        XCTAssertTrue(BuiltinPreviewExtensions.matchesBuiltIn("glb"))
+        XCTAssertTrue(PreviewTypeClassifier.isModel3DFile("glb"))
+        XCTAssertTrue(BuiltinPreviewExtensions.matchesBuiltIn("gltf"))
+        XCTAssertTrue(PreviewTypeClassifier.isModel3DFile("gltf"))
 
         for ext in ["aac", "flac", "m4a"] {
             XCTAssertTrue(BuiltinPreviewExtensions.matchesBuiltIn(ext), "Expected built-in match for .\(ext)")

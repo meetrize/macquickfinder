@@ -1182,6 +1182,7 @@
 "preview.model3d.dimensions %.1f %.1f %.1f" = "尺寸：%.1f × %.1f × %.1f";
 "preview.model3d.triangles %lld" = "三角面：%lld";
 "preview.model3d.unit_hint" = "STL 文件不含单位信息，所示尺寸为相对值。";
+"preview.model3d.unit_hint_gltf" = "glTF 单位通常为米。";
 "preview.next" = "下一个";
 "preview.not_available" = "无法预览此文件类型";
 "preview.previous" = "上一个";

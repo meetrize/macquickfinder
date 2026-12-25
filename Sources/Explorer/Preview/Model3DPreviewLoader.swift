@@ -2,10 +2,25 @@ import Foundation
 import ModelIO
 import simd
 
+enum Model3DPreviewFormat: Equatable {
+    case stl
+    case glTF
+}
+
 struct Model3DPreviewMetadata: Equatable {
     let triangleCount: Int
     let boundingBoxSize: SIMD3<Float>
     let fileSize: Int64
+    let format: Model3DPreviewFormat
+
+    var unitHint: String {
+        switch format {
+        case .stl:
+            return L10n.Preview.Model3D.unitHintSTL
+        case .glTF:
+            return L10n.Preview.Model3D.unitHintGLTF
+        }
+    }
 }
 
 struct Model3DPreviewContent: Equatable {
@@ -24,12 +39,12 @@ struct Model3DPreviewContent: Equatable {
                 metadata.boundingBoxSize.y,
                 metadata.boundingBoxSize.z
             ),
-            L10n.Preview.Model3D.unitHint,
+            metadata.unitHint,
         ].joined(separator: "\n")
     }
 }
 
-/// 使用 ModelIO 解析 STL 等三角网格并提取预览元数据。
+/// 使用 ModelIO（STL）或 GLTFKit2（glb/gltf）解析三角网格并提取预览元数据。
 enum Model3DPreviewLoader {
     static let maxPreviewFileSize: Int64 = 80 * 1024 * 1024
     static let maxTriangleCount = 2_000_000
@@ -44,6 +59,22 @@ enum Model3DPreviewLoader {
             throw LoaderError.fileTooLarge
         }
 
+        let ext = url.pathExtension.lowercased()
+        let metadata: Model3DPreviewMetadata
+        if Model3DGLTFSupport.isGLTFExtension(ext) {
+            let asset = try Model3DGLTFSupport.loadAsset(from: url)
+            metadata = try Model3DGLTFSupport.metadata(from: asset, fileSize: fileSize)
+        } else {
+            metadata = try loadModelIOMetadata(from: url, fileSize: fileSize)
+        }
+
+        return Model3DPreviewContent(
+            sourcePath: url.path,
+            metadata: metadata
+        )
+    }
+
+    private static func loadModelIOMetadata(from url: URL, fileSize: Int64) throws -> Model3DPreviewMetadata {
         let asset = MDLAsset(url: url)
         guard asset.count > 0 else {
             throw LoaderError.emptyModel
@@ -74,13 +105,11 @@ enum Model3DPreviewLoader {
             throw LoaderError.unableToLoad
         }
 
-        return Model3DPreviewContent(
-            sourcePath: url.path,
-            metadata: Model3DPreviewMetadata(
-                triangleCount: triangleCount,
-                boundingBoxSize: size,
-                fileSize: fileSize
-            )
+        return Model3DPreviewMetadata(
+            triangleCount: triangleCount,
+            boundingBoxSize: size,
+            fileSize: fileSize,
+            format: .stl
         )
     }
 

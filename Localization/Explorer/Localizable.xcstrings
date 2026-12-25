@@ -16661,6 +16661,23 @@
         }
       }
     },
+    "preview.model3d.unit_hint_gltf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "glTF units are typically meters."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "glTF 单位通常为米。"
+          }
+        }
+      }
+    },
     "preview.next": {
       "extractionState": "manual",
       "localizations": {

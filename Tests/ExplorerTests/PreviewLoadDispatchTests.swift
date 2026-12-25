@@ -114,6 +114,8 @@ final class PreviewLoadDispatchTests: XCTestCase {
 
     func testResolveModel3DUsesDedicatedRoute() {
         XCTAssertEqual(PreviewLoadDispatch.resolve(input(ext: "stl")), .model3D)
+        XCTAssertEqual(PreviewLoadDispatch.resolve(input(ext: "glb")), .model3D)
+        XCTAssertEqual(PreviewLoadDispatch.resolve(input(ext: "gltf")), .model3D)
     }
 
     func testOverrideRuleTakesPrecedenceOverBuiltIn() {

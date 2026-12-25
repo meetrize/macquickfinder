@@ -13,7 +13,8 @@ enum Model3DEnvironmentBuilder {
     static func makeStudioScene(
         from url: URL,
         boundingSize: SIMD3<Float>,
-        wireframe: Bool
+        wireframe: Bool,
+        preserveSourceMaterials: Bool = false
     ) -> SCNScene {
         let scene = SCNScene()
         let modelRoot = Model3DSceneBuilder.makeModelRoot(from: url)
@@ -24,16 +25,29 @@ enum Model3DEnvironmentBuilder {
         applyStudioLighting(to: scene.rootNode)
         applyGroundGrid(to: scene.rootNode, boundingSize: boundingSize, visible: !wireframe)
         addAxisHelper(to: scene.rootNode, boundingSize: boundingSize)
-        applyPreviewMaterials(to: modelRoot, wireframe: wireframe)
+        applyPreviewMaterials(
+            to: modelRoot,
+            wireframe: wireframe,
+            preserveSourceMaterials: preserveSourceMaterials
+        )
 
         return scene
     }
 
-    static func applyPreviewMaterials(to node: SCNNode, wireframe: Bool) {
+    static func applyPreviewMaterials(
+        to node: SCNNode,
+        wireframe: Bool,
+        preserveSourceMaterials: Bool = false
+    ) {
         if let geometry = node.geometry {
             geometry.materials = geometry.materials.map { material in
                 let styled = (material.copy() as? SCNMaterial) ?? material
                 styled.isDoubleSided = true
+                if preserveSourceMaterials {
+                    // glTF 等保留贴图 / PBR；线框仅改 fillMode。
+                    styled.fillMode = wireframe ? .lines : .fill
+                    return styled
+                }
                 styled.lightingModel = .physicallyBased
                 if wireframe {
                     styled.diffuse.contents = NSColor(srgbRed: 0.28, green: 0.38, blue: 0.55, alpha: 1)
@@ -48,7 +62,11 @@ enum Model3DEnvironmentBuilder {
             }
         }
         for child in node.childNodes where child.name != axisHelperName {
-            applyPreviewMaterials(to: child, wireframe: wireframe)
+            applyPreviewMaterials(
+                to: child,
+                wireframe: wireframe,
+                preserveSourceMaterials: preserveSourceMaterials
+            )
         }
     }
 

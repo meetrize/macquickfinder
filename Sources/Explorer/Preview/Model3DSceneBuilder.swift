@@ -4,6 +4,21 @@ import simd
 
 enum Model3DSceneBuilder {
     static func makeModelRoot(from url: URL) -> SCNNode {
+        let ext = url.pathExtension.lowercased()
+        if Model3DGLTFSupport.isGLTFExtension(ext) {
+            do {
+                return try Model3DGLTFSupport.makeModelRoot(from: url)
+            } catch {
+                // 失败时返回空根节点，上层仍会展示工作室环境；元数据阶段通常已拦截坏文件。
+                let empty = SCNNode()
+                empty.name = Model3DEnvironmentBuilder.modelRootName
+                return empty
+            }
+        }
+        return makeModelIORoot(from: url)
+    }
+
+    private static func makeModelIORoot(from url: URL) -> SCNNode {
         let asset = MDLAsset(url: url)
         let root = SCNNode()
         root.name = Model3DEnvironmentBuilder.modelRootName

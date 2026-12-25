@@ -3821,7 +3821,8 @@ enum L10n {
         }
 
         enum Model3D {
-            static var unitHint: String { ModuleLocalization.localized("preview.model3d.unit_hint", bundle: .module) }
+            static var unitHintSTL: String { ModuleLocalization.localized("preview.model3d.unit_hint", bundle: .module) }
+            static var unitHintGLTF: String { ModuleLocalization.localized("preview.model3d.unit_hint_gltf", bundle: .module) }
 
             static func triangles(_ count: Int) -> String {
                 String(

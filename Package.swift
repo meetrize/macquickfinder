@@ -10,7 +10,9 @@ let package = Package(
         .executable(name: "DocumentOpener", targets: ["DocumentOpener"]),
         .executable(name: "meofind", targets: ["MeoFindCLI"]),
     ],
-    dependencies: [],
+    dependencies: [
+        .package(url: "https://github.com/warrenm/GLTFKit2.git", from: "0.5.14"),
+    ],
     targets: [
         .target(
             name: "FileList",
@@ -22,7 +24,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "Explorer",
-            dependencies: ["FileList"],
+            dependencies: [
+                "FileList",
+                .product(name: "GLTFKit2", package: "GLTFKit2"),
+            ],
             resources: [.process("Resources")],
             swiftSettings: [
                 .unsafeFlags(["-O"], .when(configuration: .release))
