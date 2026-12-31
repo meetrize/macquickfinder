@@ -1,12 +1,10 @@
 import Combine
 import Foundation
 
-extension Notification.Name {
-    /// 停靠布局 JSON 已写入 UserDefaults；其它窗口的 Store 应重新加载。
-    static let dockLayoutDidChange = Notification.Name("dockLayoutDidChange")
-}
-
 /// `WindowDockLayout` 的加载 / 迁移 / 持久化与 trailing/bottom 变更入口。
+///
+/// 每个 Explorer 窗口持有独立 Store；运行期内存态互不影响。
+/// 写入 UserDefaults 仍 last-writer-wins，仅影响之后新开的窗口 / 下次启动。
 @MainActor
 final class WindowDockLayoutStore: ObservableObject {
     /// 不用 `@Published`：其 objectWillChange 在 willSet 触发，订阅方会读到旧 document。
@@ -16,8 +14,6 @@ final class WindowDockLayoutStore: ObservableObject {
 
     private let defaults: UserDefaults
     private var isPersisting = false
-    private var isApplyingExternalDocument = false
-    private var cancellables = Set<AnyCancellable>()
 
     /// 底部分栏时的焦点列（非持久；点击标签时更新）。
     var focusedBottomColumnID: DockColumnID?
@@ -25,25 +21,6 @@ final class WindowDockLayoutStore: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.document = Self.loadOrMigrate(defaults: defaults)
-        NotificationCenter.default.publisher(for: .dockLayoutDidChange)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] notification in
-                guard let self else { return }
-                if notification.object as AnyObject? === self { return }
-                self.reloadFromDefaultsIfNeeded()
-            }
-            .store(in: &cancellables)
-    }
-
-    private func reloadFromDefaultsIfNeeded() {
-        guard let data = defaults.data(forKey: AppPreferences.Layout.dockLayoutV1),
-              let decoded = try? JSONDecoder().decode(WindowDockLayout.self, from: data)
-        else { return }
-        let normalized = DockLayoutValidator.normalized(decoded)
-        guard normalized != document else { return }
-        isApplyingExternalDocument = true
-        document = normalized
-        isApplyingExternalDocument = false
     }
 
     /// 替换整份文档并持久化。
@@ -568,13 +545,12 @@ final class WindowDockLayoutStore: ObservableObject {
     }
 
     private func persist() {
-        guard !isPersisting, !isApplyingExternalDocument else { return }
+        guard !isPersisting else { return }
         isPersisting = true
         defer { isPersisting = false }
         do {
             let data = try JSONEncoder().encode(document)
             UserDefaultsStorage.set(data, forKey: AppPreferences.Layout.dockLayoutV1, in: defaults)
-            NotificationCenter.default.post(name: .dockLayoutDidChange, object: self)
         } catch {
             assertionFailure("Failed to encode WindowDockLayout: \(error)")
         }

@@ -242,7 +242,7 @@ Preview / AI 进非默认区仅通过「移到右侧/底部」或拖放等显式
 |----|------|
 | 权威键 | `AppPreferences.Layout.dockLayoutV1`（`dock.layout.v1`） |
 | 迁移 | 首次无 JSON 时从 primary 旧键 + Output 旧键构建；secondary 几何丢弃 |
-| 多窗口 | 仍 last-writer-wins：各窗共享同一 UserDefaults 文档；`rightPanel.mode` 仍单独键 + 通知跨窗同步 |
+| 多窗口 | 运行期各窗独立内存态（拖预览宽度等互不影响）；持久化 last-writer-wins；`rightPanel.mode` 仍单独键 + 通知跨窗同步 |
 | 代码 | `Sources/Explorer/DockLayout/*` |
 
 ### P1 — 右侧 Tabs ↔ Stack
@@ -258,7 +258,7 @@ Preview / AI 进非默认区仅通过「移到右侧/底部」或拖放等显式
 |----|------|
 | 切换入口 | 设置 → 通用 →「右侧面板布局」；右侧面板菜单按钮 |
 | Stack 视觉顺序 | 仍固定 Preview→Snippets→Git（高度算法依赖角色）；`orderedIDs` 自定义序主要服务 Tabs |
-| 通知 | `dockLayoutDidChange` 跨 Store/窗口同步 JSON |
+| 多窗口 | 运行期不广播 dock JSON；各窗 Store 独立，避免拖预览宽度等联动 |
 
 ### P2 — 面板身份统一 + 跨区移动（菜单）
 

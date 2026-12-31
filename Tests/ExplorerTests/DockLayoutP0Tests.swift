@@ -97,4 +97,23 @@ struct DockLayoutP0Tests {
         #expect(restored.outputPanelHeight == 333)
         #expect(restored.isOutputPanelContentCollapsed == true)
     }
+
+    @Test func openWindowsDoNotLiveSyncPreviewPanelWidth() async {
+        let defaults = makeDefaults("DockMultiWindowWidth")
+        let windowA = ExplorerWindowLayoutState(defaults: defaults)
+        let windowB = ExplorerWindowLayoutState(defaults: defaults)
+        windowA.previewPanelWidth = 280
+        windowB.previewPanelWidth = 280
+
+        windowA.previewPanelWidth = 420
+
+        // 给 RunLoop 一拍，确保即便旧通知路径仍在也不会误同步。
+        await Task.yield()
+        #expect(windowA.previewPanelWidth == 420)
+        #expect(windowB.previewPanelWidth == 280)
+
+        // 持久化仍 last-writer-wins，供新窗口 / 下次启动读取。
+        let restored = ExplorerWindowLayoutState(defaults: defaults)
+        #expect(restored.previewPanelWidth == 420)
+    }
 }
